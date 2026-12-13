@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 $fw = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
-$src = 'Owieczka.cs XmlPet.cs Social.cs Surfaces.cs Life.cs LifeMore.cs Fun.cs Neon.cs Perf.cs Bela.cs Lights.cs LightsController.cs LightStyles.cs XmasMusic.cs PetLook.cs PetsController.cs Snow.cs Fireworks.cs Behaviors.cs Snowballs.cs Affection.cs' -split ' '
+$src = 'Owieczka.cs XmlPet.cs Social.cs Surfaces.cs Life.cs LifeMore.cs Fun.cs Neon.cs Perf.cs Bela.cs Lights.cs LightsController.cs LightStyles.cs XmasMusic.cs PetLook.cs PetsController.cs Snow.cs Fireworks.cs Behaviors.cs Snowballs.cs Affection.cs Theme.cs MusicList.cs SoundFont.cs' -split ' '
 $refs = '/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Xml.dll','/r:System.Core.dll','/r:UIAutomationClient.dll','/r:UIAutomationTypes.dll','/r:WindowsBase.dll'
 $out = Join-Path $PSScriptRoot 'out'
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -13,7 +13,8 @@ New-Item -ItemType Directory -Force $out | Out-Null
 & "$fw\csc.exe" /nologo /target:winexe /codepage:65001 /nowarn:414,649 "/lib:$fw\WPF" $refs "/out:$out\Owieczka.exe" $src
 if ($LASTEXITCODE) { throw 'program compilation failed' }
 $ico = Join-Path $PSScriptRoot 'owieczka.ico'
-Start-Process "$out\Owieczka.exe" -ArgumentList '--ikona', "`"$ico`"" -Wait
+# ikona z paczki grafik (installer\owieczka.ico); gdy jej brak, program rysuje wlasna
+if (-not (Test-Path $ico)) { Start-Process "$out\Owieczka.exe" -ArgumentList '--ikona', "`"$ico`"" -Wait }
 & "$fw\csc.exe" /nologo /target:winexe /codepage:65001 /nowarn:414,649 "/lib:$fw\WPF" $refs "/win32icon:$ico" "/out:$out\Owieczka.exe" $src
 if ($LASTEXITCODE) { throw 'program compilation failed' }
 
@@ -21,6 +22,7 @@ if ($LASTEXITCODE) { throw 'program compilation failed' }
 $files = @(@{ Path = "$out\Owieczka.exe"; Rel = 'Owieczka.exe' })
 foreach ($f in Get-ChildItem pets -File -Filter *.xml) { $files += @{ Path = $f.FullName; Rel = "pets/$($f.Name)" } }
 foreach ($f in Get-ChildItem muzyka -File) { $files += @{ Path = $f.FullName; Rel = "muzyka/$($f.Name)" } }
+if (Test-Path brzmienia) { foreach ($f in Get-ChildItem brzmienia -File) { $files += @{ Path = $f.FullName; Rel = "brzmienia/$($f.Name)" } } }
 # file names may contain commas (csc /resource syntax), so: numbered copies + a manifest with real names
 $stage = Join-Path $PSScriptRoot 'stage'
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory $stage | Out-Null
@@ -28,6 +30,7 @@ $res = @(); $manifest = @(); $i = 0
 foreach ($f in $files) { $i++; $n = "f$i"; Copy-Item -LiteralPath $f.Path (Join-Path $stage $n); $res += "/resource:$stage\$n,$n"; $manifest += "$n`t$($f.Rel)" }
 [IO.File]::WriteAllLines((Join-Path $stage 'manifest.txt'), $manifest, (New-Object Text.UTF8Encoding $false))
 $res += "/resource:$stage\manifest.txt,manifest.txt"
+$res += "/resource:$PSScriptRoot\baner.png,baner.png"
 
 # 3. installer
 & "$fw\csc.exe" /nologo /target:winexe /codepage:65001 /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll "/win32icon:$ico" "/out:$PSScriptRoot\OwieczkaSetup.exe" $res "$PSScriptRoot\Setup.cs"

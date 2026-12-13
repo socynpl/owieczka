@@ -32,10 +32,9 @@ namespace Owieczka
             Text = "Sterownik zwierzaków";
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
-            TopMost = true;
+            // zawsze na wierzchu przez styl okna (WS_EX_TOPMOST), nie przez TopMost - TopMost aktywowal okno i zamykal otwarte menu
             StartPosition = FormStartPosition.Manual;
             DoubleBuffered = true;
-            BackColor = Color.FromArgb(26, 32, 44);
             ClientSize = new Size((int)(BW * u), (int)(BH * u));
             var wa = Screen.PrimaryScreen.WorkingArea;
             Point p = PetLook.ControllerPos;
@@ -44,20 +43,33 @@ namespace Owieczka
             var area = Screen.FromPoint(new Point(p.X + 40, p.Y + 20)).WorkingArea;
             p = new Point(Math.Max(area.Left, Math.Min(area.Right - Width, p.X)), Math.Max(area.Top, Math.Min(area.Bottom - Height, p.Y)));
             Location = p;
-            using (var path = Round(new RectangleF(0, 0, Width, Height), 14 * u)) Region = new Region(path);
+            ApplyTheme();
+            Theme.Changed += ApplyTheme;
             Build();
             refresh = new Timer { Interval = 1000 };
             refresh.Tick += (s, e) => Invalidate();
             refresh.Start();
         }
 
+        void ApplyTheme()
+        {
+            if (IsDisposed) return;
+            BackColor = Theme.XP ? Theme.Face : Color.FromArgb(26, 32, 44);
+            var old = Region;
+            if (Theme.XP) Region = Theme.WindowRegion(Width, Height, u);
+            else using (var path = Round(new RectangleF(0, 0, Width, Height), 14 * u)) Region = new Region(path);
+            if (old != null) old.Dispose();
+            Invalidate();
+        }
+
+
         protected override CreateParams CreateParams
         {
-            get { var cp = base.CreateParams; cp.ExStyle |= 0x80 | 0x08000000; return cp; }   // TOOLWINDOW | NOACTIVATE
+            get { var cp = base.CreateParams; cp.ExStyle |= 0x80 | 0x08000000 | 0x8; return cp; }   // TOOLWINDOW | NOACTIVATE | TOPMOST
         }
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
-        protected override void OnFormClosed(FormClosedEventArgs e) { refresh.Stop(); base.OnFormClosed(e); }
+        protected override void OnFormClosed(FormClosedEventArgs e) { refresh.Stop(); Theme.Changed -= ApplyTheme; base.OnFormClosed(e); }
 
         string Kind { get { var k = app.Kinds(); if (kind >= k.Count) kind = 0; return k[kind]; } }
 
@@ -149,6 +161,7 @@ namespace Owieczka
         void Button(Graphics g, string id, bool on, Color onColor, bool enabled = true)
         {
             var b = Find(id);
+            if (Theme.XP) { Theme.Button(g, b.R, u, on, onColor, enabled, hover == id, pressed == id); return; }
             Color c = on ? onColor : Color.FromArgb(50, 60, 80);
             if (!enabled) c = Color.FromArgb(38, 44, 58);
             else if (hover == id) c = Mix(c, Color.White, 0.15f);
@@ -185,28 +198,35 @@ namespace Owieczka
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            var white = Color.FromArgb(255, 238, 244, 252);
-            var dim = Color.FromArgb(255, 150, 165, 190);
+            var white = Theme.XP ? Theme.Text : Color.FromArgb(255, 238, 244, 252);
+            var dim = Theme.XP ? Theme.Dim : Color.FromArgb(255, 150, 165, 190);
+            var off = Theme.XP ? Theme.Disabled : dim;
             var accent = Color.FromArgb(255, 90, 200, 255);
             string k = Kind;
             var def = app.DefOf(k);
-            using (var fTitle = new Font("Segoe UI", 10f * u, FontStyle.Bold))
-            using (var fSmall = new Font("Segoe UI", 7.5f * u, FontStyle.Bold))
+            using (var fTitle = new Font(Theme.FontName, 10f * u, FontStyle.Bold))
+            using (var fSmall = new Font(Theme.FontName, (Theme.XP ? 7.2f : 7.5f) * u, FontStyle.Bold))
             using (var fBig = new Font("Segoe UI", 14f * u, FontStyle.Bold))
-            using (var fBtn = new Font("Segoe UI", 8.5f * u, FontStyle.Bold))
+            using (var fBtn = new Font(Theme.FontName, 8f * u + (Theme.XP ? 0 : 0.5f * u), Theme.XP ? FontStyle.Regular : FontStyle.Bold))
             {
+                if (Theme.XP) Theme.DrawWindow(g, Width, Height, u, "Sterownik zwierzaków", 48 * u, Find("close").R, hover == "close", pressed == "close");
+                else
                 using (var path = Round(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 14 * u))
                 using (var pen = new Pen(accent, 1.5f * u)) g.DrawPath(pen, path);
                 // mala lapka przy tytule
-                using (var br = new SolidBrush(accent))
+                using (var br = new SolidBrush(Theme.XP ? (Theme.Style == 3 ? Color.FromArgb(255, 40, 60, 110) : Color.White) : accent))
                 {
                     g.FillEllipse(br, 20 * u, 14 * u, 12 * u, 10 * u);
                     foreach (var t in new[] { new PointF(17, 8), new PointF(23, 5), new PointF(30, 5), new PointF(36, 8) })
                         g.FillEllipse(br, t.X * u - 2.5f * u, t.Y * u, 5 * u, 5.5f * u);
                 }
+                if (!Theme.XP)
+                {
                 Label(g, "Sterownik zwierzaków", new RectangleF(48 * u, 4 * u, 220 * u, 28 * u), fTitle, white, StringAlignment.Near);
                 Button(g, "close", false, Color.Empty);
+                }
                 var cb = Find("close").R;
+                if (!Theme.XP)
                 using (var pen = new Pen(white, 1.6f * u))
                 {
                     float m = 8 * u;
@@ -246,7 +266,7 @@ namespace Owieczka
                 Button(g, "add", false, Color.Empty);
                 Label(g, "+  Dodaj", Find("add").R, fBtn, white, StringAlignment.Center);
                 Button(g, "remove", false, Color.Empty, cnt > 0);
-                Label(g, "−  Zabierz", Find("remove").R, fBtn, cnt > 0 ? white : dim, StringAlignment.Center);
+                Label(g, "−  Zabierz", Find("remove").R, fBtn, cnt > 0 ? white : off, StringAlignment.Center);
                 Button(g, "info", false, Color.Empty);
                 Label(g, "Informacje", Find("info").R, fBtn, white, StringAlignment.Center);
 
@@ -269,21 +289,22 @@ namespace Owieczka
                 // szalik
                 Label(g, "Szalik", new RectangleF(14 * u, 266 * u, 70 * u, 22 * u), fBtn, dim, StringAlignment.Near);
                 bool sc2 = def != null && def.HasScarf;
-                foreach (var id in new[] { "sprev", "snext" }) { Button(g, id, false, Color.Empty, sc2); Arrow(g, id, sc2 ? white : dim, 4.5f); }
+                foreach (var id in new[] { "sprev", "snext" }) { Button(g, id, false, Color.Empty, sc2); Arrow(g, id, sc2 ? white : off, 4.5f); }
                 if (sc2)
                 {
                     var sw = new RectangleF(112 * u, 270 * u, 14 * u, 14 * u);
                     using (var br = new SolidBrush(PetDef.ScarfColor(def.Scarf))) g.FillEllipse(br, sw);
-                    using (var pen = new Pen(white, 1)) g.DrawEllipse(pen, sw);
+                    using (var pen = new Pen(Theme.XP ? Color.FromArgb(255, 60, 60, 60) : white, 1)) g.DrawEllipse(pen, sw);
                     Label(g, PetDef.ScarfNames[def.Scarf], new RectangleF(130 * u, 266 * u, 162 * u, 22 * u), fBtn, white, StringAlignment.Center);
                 }
                 else Label(g, k == "Owieczka" ? "owieczka ma obróżkę z dzwonkiem" : "ten zwierzak nie ma szalika", new RectangleF(108 * u, 266 * u, 184 * u, 22 * u), fSmall, dim, StringAlignment.Center);
                 Button(g, "sall", false, Color.Empty, sc2);
                 Label(g, "Ten kolor wszystkim", new RectangleF(84 * u, 294 * u, 140 * u, 24 * u), fSmall, dim, StringAlignment.Near);
-                Label(g, "Ustaw", Find("sall").R, fSmall, sc2 ? white : dim, StringAlignment.Center);
+                Label(g, "Ustaw", Find("sall").R, fSmall, sc2 ? white : off, StringAlignment.Center);
 
                 // zabawy
-                using (var pen = new Pen(Color.FromArgb(60, 255, 255, 255), 1)) g.DrawLine(pen, 14 * u, 328 * u, (BW - 14) * u, 328 * u);
+                if (Theme.XP) Theme.Separator(g, 14 * u, (BW - 14) * u, 328 * u);
+                else using (var pen = new Pen(Color.FromArgb(60, 255, 255, 255), 1)) g.DrawLine(pen, 14 * u, 328 * u, (BW - 14) * u, 328 * u);
                 Label(g, "Zabawy (dla wszystkich)", new RectangleF(14 * u, 330 * u, 200 * u, 14 * u), fSmall, dim, StringAlignment.Near);
                 Button(g, "apple", false, Color.Empty); Label(g, "Jabłko", Find("apple").R, fBtn, white, StringAlignment.Center);
                 Button(g, "ball", false, Color.Empty); Label(g, "Piłka", Find("ball").R, fBtn, white, StringAlignment.Center);
@@ -316,6 +337,7 @@ namespace Owieczka
 
         void Bar(Graphics g, RectangleF r, float v)
         {
+            if (Theme.XP) { Theme.Bar(g, r, v, u); return; }
             using (var path = Round(r, r.Height / 2))
             using (var br = new SolidBrush(Color.FromArgb(255, 16, 20, 30))) g.FillPath(br, path);
             var f = new RectangleF(r.Left, r.Top, Math.Max(r.Height, r.Width * Math.Max(0, Math.Min(1, v))), r.Height);

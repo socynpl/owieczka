@@ -142,7 +142,7 @@ namespace Owieczka
         {
             if (Snowball.All.Count >= Snowball.Max || !from.Alive || !target.Alive || from == target || !from.Grounded || from.Dragged) return false;
             from.FaceTo(Math.Sign(target.CX - from.CX));
-            if (!from.Play("stomp")) from.Bop();
+            if (!from.Play("throw") && !from.Play("stomp")) from.Bop();
             var b = new Snowball(from, target, ScaleK);
             b.OnHit = SnowHit;
             b.Launch();
@@ -166,6 +166,7 @@ namespace Owieczka
             if (t.Playful > 0.55 || snowFightUntil != 0)
             {
                 EmoteBubble.Show(p, "snow");
+                if (p.Play("hit")) Later(450, () => { if (p.Alive && !p.Sleeping) p.Play("shake"); });    // otrzepuje sie ze sniegu
                 Bond(p, b.From, 0.02);
                 IPet from = b.From;
                 if (rnd.Next(100) < (snowFightUntil != 0 ? 45 : 35) && Cd(p, "odwet", Environment.TickCount, snowFightUntil != 0 ? 2500 : 15000)) Later(700 + rnd.Next(700), () => { if (p.Alive && from.Alive && !p.Sleeping) Throw(p, from); });   // throws back!
@@ -178,7 +179,7 @@ namespace Owieczka
             else
             {
                 if (rnd.Next(100) < 35) { p.Dizzy(); EmoteBubble.Show(p, "spiral"); }
-                else EmoteBubble.Show(p, Of(p).Happy < 0.35 ? "anger" : "snow");
+                else { EmoteBubble.Show(p, Of(p).Happy < 0.35 ? "anger" : "snow"); if (p.Play("hit")) Later(450, () => { if (p.Alive && !p.Sleeping) p.Play("shake"); }); }
                 Bond(p, b.From, Of(p).Happy < 0.35 ? -0.03 : 0.01);
             }
             Social.Log("snowball: " + Of(b.From).Name + " hit " + t.Name);

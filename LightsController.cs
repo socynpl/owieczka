@@ -19,6 +19,7 @@ namespace Owieczka
         readonly float u;
         RectangleF display;
         string hover, pressed;
+        float seekX = -1;       // gdzie jest myszka przy przeciaganiu paska odtwarzania
         bool dragging; Point dragOff;
 
         const int BW = 330, BH = 444;
@@ -30,10 +31,9 @@ namespace Owieczka
             Text = "Sterownik lampek";
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
-            TopMost = true;
+            // zawsze na wierzchu przez styl okna (WS_EX_TOPMOST), nie przez TopMost - TopMost aktywowal okno i zamykal otwarte menu
             StartPosition = FormStartPosition.Manual;
             DoubleBuffered = true;
-            BackColor = Color.FromArgb(34, 26, 40);
             ClientSize = new Size((int)(BW * u), (int)(BH * u));
             var wa = Screen.PrimaryScreen.WorkingArea;
             Point p = Lights.ControllerPos;
@@ -42,13 +42,27 @@ namespace Owieczka
             var area = Screen.FromPoint(new Point(p.X + 40, p.Y + 20)).WorkingArea;      // caly sterownik na ekranie
             p = new Point(Math.Max(area.Left, Math.Min(area.Right - Width, p.X)), Math.Max(area.Top, Math.Min(area.Bottom - Height, p.Y)));
             Location = p;
-            using (var path = Round(new RectangleF(0, 0, Width, Height), 14 * u)) Region = new Region(path);
+            ApplyTheme();
+            Theme.Changed += ApplyTheme;
             Build();
         }
 
+        void ApplyTheme()
+        {
+            if (IsDisposed) return;
+            BackColor = Theme.XP ? Theme.Face : Color.FromArgb(34, 26, 40);
+            var old = Region;
+            if (Theme.XP) Region = Theme.WindowRegion(Width, Height, u);
+            else using (var path = Round(new RectangleF(0, 0, Width, Height), 14 * u)) Region = new Region(path);
+            if (old != null) old.Dispose();
+            Invalidate();
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e) { Theme.Changed -= ApplyTheme; base.OnFormClosed(e); }
+
         protected override CreateParams CreateParams
         {
-            get { var cp = base.CreateParams; cp.ExStyle |= 0x80 | 0x08000000; return cp; }   // TOOLWINDOW | NOACTIVATE
+            get { var cp = base.CreateParams; cp.ExStyle |= 0x80 | 0x08000000 | 0x8; return cp; }   // TOOLWINDOW | NOACTIVATE | TOPMOST
         }
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
@@ -78,6 +92,8 @@ namespace Owieczka
             int nb = LightStyles.BulbNames.Length, nw = LightStyles.WireNames.Length;
             btns.Add(new Btn { Id = "mplay", R = R(72, 276, 22, 22), Do = () => { XmasMusic.Set(!XmasMusic.Playing); Changed(); } });
             btns.Add(new Btn { Id = "mnext", R = R(294, 276, 22, 22), Do = () => { XmasMusic.Next(1); Changed(); } });
+            btns.Add(new Btn { Id = "mlist", R = R(14, 276, 54, 22), Do = () => { MusicList.Toggle(save); Invalidate(); } });
+            btns.Add(new Btn { Id = "mseek", R = R(100, 289, 190, 15), Do = () => { } });      // pasek odtwarzania: przewijanie myszka
             btns.Add(new Btn { Id = "gdim", R = R(72, 248, 22, 22), Do = () => { LightStyles.GlowIdx = Math.Max(0, LightStyles.GlowIdx - 1); Changed(); } });
             btns.Add(new Btn { Id = "gmore", R = R(140, 248, 22, 22), Do = () => { LightStyles.GlowIdx = Math.Min(LightStyles.GlowNames.Length - 1, LightStyles.GlowIdx + 1); Changed(); } });
             int nd = LightStyles.Density.Length;
@@ -114,6 +130,7 @@ namespace Owieczka
         void Button(Graphics g, string id, bool on, Color onColor)
         {
             var b = Find(id);
+            if (Theme.XP) { Theme.Button(g, b.R, u, on, onColor, true, hover == id, pressed == id); return; }
             Color c = on ? onColor : Color.FromArgb(62, 50, 72);
             if (hover == id) c = Mix(c, Color.White, 0.15f);
             if (pressed == id) c = Mix(c, Color.Black, 0.25f);
@@ -141,22 +158,29 @@ namespace Owieczka
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            var white = Color.FromArgb(255, 245, 236, 250);
-            var dim = Color.FromArgb(255, 170, 155, 185);
-            using (var fTitle = new Font("Segoe UI", 10f * u, FontStyle.Bold))
-            using (var fSmall = new Font("Segoe UI", 7.5f * u, FontStyle.Bold))
+            var white = Theme.XP ? Theme.Text : Color.FromArgb(255, 245, 236, 250);
+            var dim = Theme.XP ? Theme.Dim : Color.FromArgb(255, 170, 155, 185);
+            var off = Theme.XP ? Theme.Disabled : dim;
+            using (var fTitle = new Font(Theme.FontName, 10f * u, FontStyle.Bold))
+            using (var fSmall = new Font(Theme.FontName, (Theme.XP ? 7.2f : 7.5f) * u, FontStyle.Bold))
             using (var fBig = new Font("Segoe UI", 15f * u, FontStyle.Bold))
-            using (var fBtn = new Font("Segoe UI", 8.5f * u, FontStyle.Bold))
+            using (var fBtn = new Font(Theme.FontName, 8f * u + (Theme.XP ? 0 : 0.5f * u), Theme.XP ? FontStyle.Regular : FontStyle.Bold))
             {
                 // obramowanie i pasek tytulu
+                if (Theme.XP) Theme.DrawWindow(g, Width, Height, u, "Sterownik lampek", 62 * u, Find("close").R, hover == "close", pressed == "close");
+                else
                 using (var path = Round(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), 14 * u))
                 using (var pen = new Pen(Color.FromArgb(255, 255, 80, 200), 1.5f * u)) g.DrawPath(pen, path);
                 var pal0 = new[] { Color.FromArgb(235, 45, 45), Color.FromArgb(40, 190, 70), Color.FromArgb(250, 200, 40), Color.FromArgb(45, 110, 245) };
                 for (int i = 0; i < 4; i++)                                   // mini lampki przy tytule
                     Lights.DrawBulb(g, (18 + i * 10) * u, 8 * u, pal0[i], Lights.Level(Lights.Pattern, i, 4, Lights.Clock), u * 0.85f);
+                if (!Theme.XP)
+                {
                 Label(g, "Sterownik lampek", new RectangleF(62 * u, 4 * u, 200 * u, 28 * u), fTitle, white, StringAlignment.Near);
                 Button(g, "close", false, Color.Empty);
+                }
                 var cb = Find("close").R;
+                if (!Theme.XP)
                 using (var pen = new Pen(white, 1.6f * u))
                 {
                     float m = 8 * u;
@@ -267,7 +291,8 @@ namespace Owieczka
                 Label(g, LightStyles.GlowNames[LightStyles.GlowIdx], new RectangleF(170 * u, 248 * u, 140 * u, 22 * u), fBtn, white, StringAlignment.Near);
 
                 // muzyka swiateczna (pliki .mid z folderu "muzyka")
-                Label(g, "Muzyka", new RectangleF(14 * u, 276 * u, 58 * u, 22 * u), fBtn, dim, StringAlignment.Near);
+                Button(g, "mlist", MusicList.IsOpen, Color.FromArgb(255, 110, 70, 130));
+                Label(g, "♪ Lista", Find("mlist").R, fSmall, white, StringAlignment.Center);
                 Button(g, "mplay", XmasMusic.Playing, Color.FromArgb(255, 40, 150, 80));
                 {
                     var r = Find("mplay").R;
@@ -287,18 +312,31 @@ namespace Owieczka
                     }
                 }
                 if (XmasMusic.Count == 0) XmasMusic.Scan();
-                bool timed = XmasMusic.Playing && XmasMusic.LengthMs > 0;
+                bool timed = XmasMusic.Playing && !XmasMusic.Loading && XmasMusic.LengthMs > 0;
                 using (var sfT = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-                using (var brT = new SolidBrush(XmasMusic.Count == 0 ? dim : white))
-                    g.DrawString((XmasMusic.Playing ? "♪ " : "") + XmasMusic.Title, fBtn, brT, new RectangleF(100 * u, 274 * u, (timed ? 120 : 190) * u, 20 * u), sfT);
+                using (var brT = new SolidBrush(XmasMusic.Count == 0 ? off : white))
+                    g.DrawString((XmasMusic.Playing ? "♪ " : "") + XmasMusic.Title, fBtn, brT, new RectangleF(100 * u, 274 * u, (timed || XmasMusic.Loading ? 120 : 190) * u, 20 * u), sfT);
+                if (XmasMusic.Playing && XmasMusic.Loading)
+                    Label(g, "wczytuję…", new RectangleF(218 * u, 274 * u, 74 * u, 20 * u), fSmall, dim, StringAlignment.Far);
                 if (timed)
                 {
-                    Label(g, XmasMusic.Fmt(XmasMusic.PositionMs) + " / " + XmasMusic.Fmt(XmasMusic.LengthMs),
-                        new RectangleF(218 * u, 274 * u, 74 * u, 20 * u), fSmall, dim, StringAlignment.Far);
-                    Bar(g, new RectangleF(100 * u, 295 * u, 190 * u, 5 * u), XmasMusic.PositionMs / (float)XmasMusic.LengthMs);
+                    var br2 = new RectangleF(100 * u, 295 * u, 190 * u, 5 * u);
+                    bool seeking = pressed == "mseek" && seekX >= 0;
+                    float frac = seeking ? Math.Max(0, Math.Min(1, (seekX - br2.Left) / br2.Width)) : XmasMusic.PositionMs / (float)XmasMusic.LengthMs;
+                    int shownMs = seeking ? (int)(frac * XmasMusic.LengthMs) : XmasMusic.PositionMs;
+                    Label(g, XmasMusic.Fmt(shownMs) + " / " + XmasMusic.Fmt(XmasMusic.LengthMs),
+                        new RectangleF(218 * u, 274 * u, 74 * u, 20 * u), fSmall, seeking ? white : dim, StringAlignment.Far);
+                    Bar(g, br2, frac);
+                    if (hover == "mseek" || seeking)        // uchwyt: mozna kliknac albo przeciagnac
+                    {
+                        float kx = br2.Left + frac * br2.Width, ky = br2.Top + br2.Height / 2, kr = 5 * u;
+                        using (var kb = new SolidBrush(Theme.XP ? Color.White : Color.FromArgb(255, 255, 160, 225))) g.FillEllipse(kb, kx - kr, ky - kr, 2 * kr, 2 * kr);
+                        using (var kp = new Pen(Theme.XP ? Color.FromArgb(0, 60, 116) : Color.White, 1.2f * u)) g.DrawEllipse(kp, kx - kr, ky - kr, 2 * kr, 2 * kr);
+                    }
                 }
 
-                using (var pen = new Pen(Color.FromArgb(60, 255, 255, 255), 1)) g.DrawLine(pen, 14 * u, 307 * u, (BW - 14) * u, 307 * u);
+                if (Theme.XP) Theme.Separator(g, 14 * u, (BW - 14) * u, 307 * u);
+                else using (var pen = new Pen(Color.FromArgb(60, 255, 255, 255), 1)) g.DrawLine(pen, 14 * u, 307 * u, (BW - 14) * u, 307 * u);
                 Label(g, "Nowe sznury", new RectangleF(14 * u, 308 * u, 120 * u, 12 * u), fSmall, dim, StringAlignment.Near);
                 Label(g, "Lampki", new RectangleF(14 * u, 320 * u, 66 * u, 22 * u), fBtn, dim, StringAlignment.Near);
                 Label(g, "Sznur", new RectangleF(14 * u, 348 * u, 66 * u, 22 * u), fBtn, dim, StringAlignment.Near);
@@ -327,6 +365,7 @@ namespace Owieczka
 
         void Bar(Graphics g, RectangleF r, float v)
         {
+            if (Theme.XP) { Theme.Bar(g, r, v, u); return; }
             using (var path = Round(r, r.Height / 2))
             using (var br = new SolidBrush(Color.FromArgb(255, 20, 14, 26))) g.FillPath(br, path);
             var f = new RectangleF(r.Left, r.Top, Math.Max(r.Height, r.Width * Math.Max(0, Math.Min(1, v))), r.Height);
@@ -342,7 +381,7 @@ namespace Owieczka
             base.OnMouseDown(e);
             if (e.Button != MouseButtons.Left) return;
             var b = Hit(e.Location);
-            if (b != null) { pressed = b.Id; Invalidate(); return; }
+            if (b != null) { pressed = b.Id; if (b.Id == "mseek") seekX = e.X; Invalidate(); return; }
             dragging = true;                                   // przeciaganie za tlo
             dragOff = new Point(Cursor.Position.X - Left, Cursor.Position.Y - Top);
         }
@@ -351,6 +390,7 @@ namespace Owieczka
         {
             base.OnMouseMove(e);
             if (dragging) { Location = new Point(Cursor.Position.X - dragOff.X, Cursor.Position.Y - dragOff.Y); return; }
+            if (pressed == "mseek") { seekX = e.X; Invalidate(); return; }
             var b = Hit(e.Location);
             string h = b == null ? null : b.Id;
             if (h != hover) { hover = h; Invalidate(); Cursor = h != null ? Cursors.Hand : Cursors.SizeAll; }
@@ -366,6 +406,15 @@ namespace Owieczka
             string was = pressed;
             pressed = null;
             Invalidate();
+            if (was == "mseek")
+            {
+                // przewiniecie w miejsce puszczenia myszki (takze gdy zjechala troche z paska)
+                var r = Find("mseek").R;
+                float f = Math.Max(0, Math.Min(1, (e.X - (r.Left)) / r.Width));
+                if (XmasMusic.Playing && XmasMusic.LengthMs > 0) XmasMusic.Seek((int)(f * XmasMusic.LengthMs));
+                seekX = -1;
+                return;
+            }
             if (b != null && b.Id == was) b.Do();
         }
     }

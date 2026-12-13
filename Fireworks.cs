@@ -218,7 +218,7 @@ namespace Owieczka
             buf = new int[W * H];
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
-            TopMost = true;
+            // zawsze na wierzchu przez styl okna (WS_EX_TOPMOST), nie przez TopMost - TopMost aktywowal okno i zamykal otwarte menu
             StartPosition = FormStartPosition.Manual;
             Bounds = b;
             Text = "fajerwerki";
@@ -229,7 +229,7 @@ namespace Owieczka
 
         protected override CreateParams CreateParams
         {
-            get { var cp = base.CreateParams; cp.ExStyle |= 0x80000 | 0x20 | 0x80 | 0x08000000; return cp; }  // LAYERED|TRANSPARENT|TOOLWINDOW|NOACTIVATE
+            get { var cp = base.CreateParams; cp.ExStyle |= 0x80000 | 0x20 | 0x80 | 0x08000000 | 0x8; return cp; }  // LAYERED|TRANSPARENT|TOOLWINDOW|NOACTIVATE|TOPMOST
         }
         protected override bool ShowWithoutActivation { get { return true; } }
 

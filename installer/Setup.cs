@@ -109,9 +109,16 @@ namespace OwieczkaSetup
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
             var head = new Panel { Dock = DockStyle.Top, Height = 78, BackColor = Color.FromArgb(28, 36, 58) };
+            try
+            {
+                // baner z zwierzakami pod lampkami (prawa strona), lewa strona ciemna pod napisy
+                var bs = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("baner.png");
+                if (bs != null) { head.BackgroundImage = Image.FromStream(bs); head.BackgroundImageLayout = ImageLayout.Stretch; }
+            }
+            catch (Exception) { }
             var pic = new PictureBox { Image = Icon != null ? Icon.ToBitmap() : null, SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(18, 15, 48, 48), BackColor = Color.Transparent };
             var t1 = new Label { Text = "Owieczka", ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 16f), AutoSize = true, Location = new Point(78, 12), BackColor = Color.Transparent };
-            var t2 = new Label { Text = "Zwierzaki na pulpit – lampki, śnieg i fajerwerki", ForeColor = Color.FromArgb(190, 205, 235), AutoSize = true, Location = new Point(80, 46), BackColor = Color.Transparent };
+            var t2 = new Label { Text = "Zwierzaki na pulpit", ForeColor = Color.FromArgb(190, 205, 235), AutoSize = true, Location = new Point(80, 46), BackColor = Color.Transparent };
             head.Controls.Add(pic); head.Controls.Add(t1); head.Controls.Add(t2);
             Controls.Add(head);
 

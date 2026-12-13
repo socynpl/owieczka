@@ -255,13 +255,13 @@ namespace Owieczka
                 IPet kisser = Of(a).Social >= Of(b).Social ? a : b, kissed = kisser == a ? b : a;
                 int d = Math.Sign(kissed.CX - kisser.CX); if (d == 0) d = 1;
                 kisser.FaceTo(d); kissed.FaceTo(-d);
-                kisser.Bop();
+                if (!kisser.Play("kiss")) kisser.Bop();          // nowe klatki: cmok (gdy zwierzak je ma)
                 Later(350, () =>
                 {
                     if (!kisser.Alive || !kissed.Alive) return;
                     EmoteBubble.Show(kisser, "kiss");
                     HeartPuff.Burst((kisser.CX + kissed.CX) / 2, Math.Min(kisser.TopY, kissed.TopY) + 6, 5, true, ScaleK);
-                    if (Of(kissed).Brave < 0.35) { EmoteBubble.Show(kissed, "blush"); kissed.FaceTo(d); }     // wstydliwy - odwraca sie zarumieniony
+                    if (Of(kissed).Brave < 0.35) { EmoteBubble.Show(kissed, "blush"); kissed.FaceTo(d); kissed.Play("shy"); }     // wstydliwy - odwraca sie zarumieniony
                     else { EmoteBubble.Show(kissed, "heart"); kissed.Cuddle(); }
                 });
                 Bond(a, b, 0.05); Cheer(a, 0.06); Cheer(b, 0.06);
@@ -272,7 +272,8 @@ namespace Owieczka
             if (aff > 0.35 && r < 40 && PairCd(key, "przytulas", now, 40000))
             {
                 a.FaceTo(toB); b.FaceTo(-toB);
-                a.Cuddle(); b.Cuddle();
+                if (!a.Play("hug")) a.Cuddle();
+                if (!b.Play("hug")) b.Cuddle();
                 EmoteBubble.Show(a, "hug"); Later(250, () => EmoteBubble.Show(b, "hug"));
                 HeartPuff.Burst(mx, top + 4, 7, false, ScaleK);
                 Later(1700, () => { if (a.Alive && b.Alive && !a.Sleeping && !b.Sleeping && prnd.Next(2) == 0) { a.Bop(); b.Bop(); } });   // kolysanie w objeciach
@@ -356,7 +357,7 @@ namespace Owieczka
             Later(cat ? 1300 : 600, () =>
             {
                 if (!p.Alive || p.Dragged || !p.Grounded) { pottyStage.Remove(p); return; }
-                if (!p.Play(poop ? "curl" : "wait")) p.Play("look");                     // kucniecie / postoj
+                if (!p.Play(poop ? "poop" : "pee") && !p.Play(poop ? "curl" : "wait")) p.Play("look");                     // kucniecie / postoj
                 Later(900, () =>
                 {
                     if (!p.Alive || !p.Grounded) { pottyStage.Remove(p); return; }
@@ -375,7 +376,7 @@ namespace Owieczka
                         {
                             // kot zakopuje: odwraca sie i grzebie
                             p.FaceTo(Math.Sign(d.CX - p.CX) == 0 ? -p.Facing : Math.Sign(p.CX - d.CX));
-                            if (!p.Play("kick")) p.Play("stomp");
+                            if (!p.Play("bury") && !p.Play("kick")) p.Play("stomp");
                             Later(1100, () => { if (!d.IsDisposed) d.Bury(); if (p.Alive) EmoteBubble.Show(p, "star"); });
                         }
                         else
@@ -424,7 +425,7 @@ namespace Owieczka
                         p.FaceTo(-away);
                         if (!p.Play("sniff")) p.Play("look");
                         EmoteBubble.Show(p, "?");
-                        Later(1200, () => { if (p.Alive) { EmoteBubble.Show(p, "stink"); p.Startle(away); } });
+                        Later(1200, () => { if (p.Alive) { EmoteBubble.Show(p, "stink"); if (p.Play("stink")) Later(650, () => { if (p.Alive) p.Startle(away); }); else p.Startle(away); } });
                     }
                     else if (d.Poop) { EmoteBubble.Show(p, "stink"); p.Startle(away); }
                     else { EmoteBubble.Show(p, "sweat"); p.HopOver(p.Facing, p.BodyWidth); }      // przeskakuje kaluze

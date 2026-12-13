@@ -1,0 +1,8 @@
+Brzmienia muzyki (SoundFont)
+
+GeneralUser-GS.sf2 - GeneralUser GS, autor: S. Christian Collins
+Strona i pelna licencja: https://schristiancollins.com/generaluser
+
+Autor pozwala uzywac tego SoundFontu w programach i rozpowszechniac go razem z nimi.
+Owieczka sklada z niego dzwiek wlasnym syntezatorem (SoundFont.cs).
+Mozna tu wrzucic inny plik .sf2 - program uzyje pierwszego w kolejnosci alfabetycznej.

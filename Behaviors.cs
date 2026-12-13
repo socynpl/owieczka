@@ -743,7 +743,7 @@ namespace Owieczka
 
         // ------------------------------------------------- 19. dyskoteka z lampkami / 21. sen pod lampkami / 23. kabel
         int discoBeat, discoAt, lastPattern = -1, prankCd = Environment.TickCount + 120000;
-        static readonly string[] fastPatterns = { "Błyski", "Pościg", "Iskierki" };
+        static readonly string[] fastPatterns = { "Błyski", "Pościg", "Iskierki", "W rytm muzyki" };
 
         static bool CableAbove(IPet p, int maxDist, out int cableX)
         {

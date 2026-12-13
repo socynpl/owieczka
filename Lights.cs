@@ -277,7 +277,11 @@ namespace Owieczka
         public static bool Shown = true;
         public static float Scale = 1;
         public const int Spacing = 22;
-        public static readonly string[] PatternNames = { "Migotanie", "Pościg", "Na zmianę", "Stałe", "Fala", "Oddech", "Iskierki", "Kolejno", "Błyski" };
+        public static readonly string[] PatternNames = { "Migotanie", "Pościg", "Na zmianę", "Stałe", "Fala", "Oddech", "Iskierki", "Kolejno", "Błyski", "W rytm muzyki" };
+        public const int MusicPattern = 9;
+        static readonly float[] beatPc = new float[12];     // [W rytm muzyki] sila nut C..H w tej chwili
+        static float beatDrum, drumPeak = 0.3f;
+        static bool beatOn;
         public static readonly string[] ThemeNames = { "Kolorowe", "Ciepłe białe", "Różowe", "Lodowe" };
         static readonly List<string[]> pending = new List<string[]>();
         static Timer timer;
@@ -327,6 +331,13 @@ namespace Owieczka
                         return (k < m ? i <= k : i > k - m) ? 1 : off;
                     }
                 case 8: { int k = (int)(c / 0.18) % 8; return k == 0 || k == 2 ? 1 : 0.2f; }               // blyski
+                case 9:                                                                                      // w rytm muzyki
+                    {
+                        if (!beatOn) return (float)(0.12 + 0.5 * (0.5 + 0.5 * Math.Sin(2 * Math.PI * c / 3.2)));   // cisza: spokojny oddech
+                        // kazda lampka "slucha" jednej nuty (sasiednie roznych - kolejnosc jak w kole kwintowym), perkusja blyska wszystkimi
+                        float e = Math.Min(1f, beatPc[(i * 7) % 12]);
+                        return Math.Max(off, Math.Min(1f, off + 0.92f * e + 0.6f * beatDrum));
+                    }
             }
             return 1;
         }
@@ -437,6 +448,16 @@ namespace Owieczka
             lastSec = now;
             phase++;
             Clock += dt * Speeds[SpeedIdx];
+            if (Pattern == MusicPattern)
+            {
+                beatOn = XmasMusic.Energy(beatPc, out beatDrum);
+                // perkusja wzgledem najglosniejszych ostatnich uderzen: uderzenie w takt = wyrazny blysk calego sznura
+                drumPeak = Math.Max(drumPeak * 0.995f, beatDrum);
+                float d = beatDrum / Math.Max(0.15f, drumPeak);
+                beatDrum = d * d;
+            }
+            int want = Pattern == MusicPattern && beatOn ? 40 : 80;            // w rytm muzyki: czesciej, zeby blyski trafialy w takt
+            if (timer.Interval != want) timer.Interval = want;
             if (Auto)
             {
                 autoT += dt;

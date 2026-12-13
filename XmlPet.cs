@@ -493,7 +493,7 @@ namespace Owieczka
         {
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
-            TopMost = true;
+            // zawsze na wierzchu przez styl okna (WS_EX_TOPMOST), nie przez TopMost - TopMost aktywowal okno i zamykal otwarte menu
             StartPosition = FormStartPosition.Manual;
             Size = new Size(1, 1);
         }
@@ -503,7 +503,7 @@ namespace Owieczka
             get
             {
                 var cp = base.CreateParams;
-                cp.ExStyle |= 0x80000 | 0x80 | 0x08000000;   // LAYERED | TOOLWINDOW | NOACTIVATE
+                cp.ExStyle |= 0x80000 | 0x80 | 0x08000000 | 0x8;   // LAYERED | TOOLWINDOW | NOACTIVATE | TOPMOST
                 return cp;
             }
         }

@@ -56,6 +56,9 @@ namespace Owieczka
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "sniezki") SnowballsAuto = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "potrzeby") PottyOn = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "hukfw") Fireworks.SoundOn = f[2] == "1";
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "brzmienia") XmasMusic.Sound = f[2] == "0" ? 3 : 0;          // stary zapis
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "brzmienie") { int sm; if (int.TryParse(f[2], out sm) && sm >= 0 && sm <= 3) XmasMusic.Sound = sm; }
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "styl") { int st; if (int.TryParse(f[2], out st)) Theme.Set(st); }
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "lampkizabawa") Lights.PetsPlay = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "kabel") Lights.CableWalk = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "swieta") holidayDone = f[2];
@@ -137,6 +140,8 @@ namespace Owieczka
                 lines.Add("set\tsniezki\t" + (SnowballsAuto ? "1" : "0"));
                 lines.Add("set\tpotrzeby\t" + (PottyOn ? "1" : "0"));
                 lines.Add("set\thukfw\t" + (Fireworks.SoundOn ? "1" : "0"));
+                lines.Add("set\tstyl\t" + Theme.Style);
+                lines.Add("set\tbrzmienie\t" + XmasMusic.Sound);
                 lines.Add("set\tswieta\t" + holidayDone);
                 lines.Add("set\tlampkizabawa\t" + (Lights.PetsPlay ? "1" : "0"));
                 lines.Add("set\tkabel\t" + (Lights.CableWalk ? "1" : "0"));

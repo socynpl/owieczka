@@ -406,7 +406,7 @@ namespace Owieczka
             w = Sprites.W * k; h = Sprites.H * k;
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
-            TopMost = true;
+            // zawsze na wierzchu przez styl okna (WS_EX_TOPMOST), nie przez TopMost - TopMost aktywowal okno i zamykal otwarte menu
             StartPosition = FormStartPosition.Manual;
             BackColor = Color.Magenta;
             TransparencyKey = Color.Magenta;
@@ -431,7 +431,7 @@ namespace Owieczka
             get
             {
                 var cp = base.CreateParams;
-                cp.ExStyle |= 0x80 | 0x08000000;   // TOOLWINDOW (bez Alt+Tab) | NOACTIVATE
+                cp.ExStyle |= 0x80 | 0x08000000 | 0x8;   // TOOLWINDOW (bez Alt+Tab) | NOACTIVATE | TOPMOST
                 return cp;
             }
         }
@@ -805,6 +805,86 @@ namespace Owieczka
             if (Array.IndexOf(args, "--mecz") >= 0) StartFootball();
             if (Array.IndexOf(args, "--deszcz") >= 0) AppleRain();
             if (Array.IndexOf(args, "--sniezki") >= 0) SnowFight();
+            {
+                int si = Array.IndexOf(args, "--styl"), st;
+                if (si >= 0 && si + 1 < args.Length && int.TryParse(args[si + 1], out st)) Theme.Set(st);      // test wygladu okien
+            }
+            {
+                int bi = Array.IndexOf(args, "--brzmienie"), bm;
+                if (bi >= 0 && bi + 1 < args.Length && int.TryParse(args[bi + 1], out bm) && bm >= 0 && bm <= 3) XmasMusic.Sound = bm;     // test brzmien muzyki
+            }
+            if (Array.IndexOf(args, "--animacje") >= 0)
+            {
+                // test nowych klatek: co 2,5 s kazdy zwierzak gra kolejna nowa animacje
+                var names = new[] { "hug", "kiss", "pee", "poop", "throw", "hit", "shy", "shake", "stink", "bury", "kick", "dance" };
+                int ai = 0;
+                var at = new Timer { Interval = 2500 };
+                at.Tick += (s, e) =>
+                {
+                    if (ai >= names.Length) { at.Stop(); Social.Log("test animacji: koniec"); return; }
+                    string n = names[ai++];
+                    var res = new List<string>();
+                    foreach (var pet in LivePets()) res.Add(KindOf(pet) + "=" + (pet.Play(n) ? "ok" : "-"));
+                    Social.Log("test animacji: " + n + ": " + string.Join(", ", res));
+                };
+                at.Start();
+            }
+            if (Array.IndexOf(args, "--lista-test") >= 0)
+            {
+                // test listy i przewijania: lista -> utwor 17 -> po 3 s skok na 1/3 -> po 3 s na 3/4
+                MusicList.Toggle(() => social.Life.Save(LivePets()));
+                int step = 0;
+                var lt = new Timer { Interval = 3000 };
+                lt.Tick += (s, e) =>
+                {
+                    step++;
+                    if (step == 1) MusicList.TestPick(16);
+                    else if (step == 2 || step == 3)
+                    {
+                        int to = (int)(XmasMusic.LengthMs * (step == 2 ? 0.33 : 0.75));
+                        Social.Log("test listy: skok do " + XmasMusic.Fmt(to) + " w " + XmasMusic.Title);
+                        XmasMusic.Seek(to);
+                    }
+                    else Social.Log("test listy: gra " + XmasMusic.Title + " pozycja " + XmasMusic.Fmt(XmasMusic.PositionMs) + " / " + XmasMusic.Fmt(XmasMusic.LengthMs));
+                    if (step >= 6) lt.Stop();
+                };
+                lt.Start();
+            }
+            if (Array.IndexOf(args, "--rytm-test") >= 0)
+            {
+                // test programu "W rytm muzyki": co 100 ms zapisuje jasnosc 6 lampek i sile perkusji
+                Lights.Pattern = Lights.MusicPattern;
+                XmasMusic.Set(true);
+                int ticks = 0;
+                var rt = new Timer { Interval = 100 };
+                rt.Tick += (s, e) =>
+                {
+                    if (++ticks < 30) return;      // najpierw niech utwor ruszy
+                    var pc = new float[12]; float dr;
+                    bool on = XmasMusic.Energy(pc, out dr);
+                    var sb = new System.Text.StringBuilder("test rytmu: " + XmasMusic.Fmt(XmasMusic.PositionMs) + (on ? "" : " (cisza)") + " lampki");
+                    for (int i = 0; i < 6; i++) sb.Append(" " + Lights.Level(i, 30).ToString("0.00"));
+                    sb.Append("  perkusja " + dr.ToString("0.00"));
+                    Social.Log(sb.ToString());
+                    if (ticks >= 90) { rt.Stop(); XmasMusic.Set(false); }
+                };
+                rt.Start();
+            }
+            if (Array.IndexOf(args, "--muzyka-test") >= 0)
+            {
+                // test odtwarzacza: wlacza muzyke i co 3 s zmienia utwor, mierzac czas wywolania w watku okien
+                XmasMusic.Set(true);
+                int n = 0;
+                var mt = new Timer { Interval = 6000 };
+                mt.Tick += (s, e) =>
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    XmasMusic.Next(1);
+                    Social.Log("test muzyki: Next() trwal " + sw.ElapsedMilliseconds + " ms, pozycja poprzedniego " + XmasMusic.PositionMs + " ms");
+                    if (++n >= XmasMusic.Count) { mt.Stop(); XmasMusic.Set(false); Social.Log("test muzyki: koniec, gra dalej " + XmasMusic.Title + ", dlugosc " + XmasMusic.Fmt(XmasMusic.LengthMs)); }
+                };
+                mt.Start();
+            }
             if (Lights.ControllerShown || Array.IndexOf(args, "--sterownik") >= 0) Lights.ShowController(true, () => social.Life.Save(LivePets()));
             if (Array.IndexOf(args, "--lampki-test") >= 0) Lights.Demo();
             if (Array.IndexOf(args, "--lampki-edytor") >= 0) Lights.Edit(() => { });
@@ -1029,6 +1109,7 @@ namespace Owieczka
         {
             menu.Items.Clear();
             Action save = () => social.Life.Save(LivePets());
+            menu.Font = Theme.XP ? new Font("Tahoma", 8.25f) : SystemFonts.MenuFont;
 
             // --- the two controllers, on top
             menu.Items.Add(new ToolStripMenuItem("Sterownik zwierzaków", null, (s, e) => ShowPetsController(!PetLook.ControllerShown)) { Checked = PetLook.ControllerShown, Font = new Font(menu.Font, FontStyle.Bold) });
@@ -1094,6 +1175,21 @@ namespace Owieczka
             lamp.DropDownItems.Add(new ToolStripMenuItem("Automatyczna zmiana programów", null, (s, e) => { Lights.Auto = !Lights.Auto; Lights.ResetAuto(); social.Life.Save(LivePets()); }) { Checked = Lights.Auto });
             lamp.DropDownItems.Add(new ToolStripMenuItem("Chowaj lampki za oknami na wierzchu", null, (s, e) => { Lights.Occlude = !Lights.Occlude; Lights.Refresh(true); social.Life.Save(LivePets()); }) { Checked = Lights.Occlude });
             lamp.DropDownItems.Add(new ToolStripMenuItem("Świąteczna muzyka w tle", null, (s, e) => { XmasMusic.Set(!XmasMusic.Playing); social.Life.Save(LivePets()); }) { Checked = XmasMusic.Playing });
+            {
+                var snd = new ToolStripMenuItem("Brzmienia muzyki");
+                string sfn = XmasMusic.SoundFontName;
+                int cur = XmasMusic.Sound;
+                if (sfn == null && cur <= 1) cur = 3;          // bez pliku .sf2 gra syntezator Windows
+                for (int m = 0; m < 4; m++)
+                {
+                    int mode = m;
+                    string label = m == 0 ? (sfn != null ? "Obecne (SoundFont: " + sfn + ")" : "Obecne (brak pliku .sf2 w folderze „brzmienia”)") : XmasMusic.SoundNames[m];
+                    snd.DropDownItems.Add(new ToolStripMenuItem(label, null, (s, e) => { XmasMusic.SetSound(mode); social.Life.Save(LivePets()); })
+                    { Checked = cur == m, Enabled = m >= 2 || sfn != null });
+                }
+                lamp.DropDownItems.Add(snd);
+            }
+            lamp.DropDownItems.Add(new ToolStripMenuItem("Lista utworów…", null, (s, e) => MusicList.Toggle(() => social.Life.Save(LivePets()))) { Checked = MusicList.IsOpen });
             lamp.DropDownItems.Add(new ToolStripMenuItem("Otwórz folder z muzyką…", null, (s, e) => { Directory.CreateDirectory(XmasMusic.Folder); Process.Start("explorer.exe", "\"" + XmasMusic.Folder + "\""); }));
             lamp.DropDownItems.Add(new ToolStripMenuItem("Pokazuj lampki", null, (s, e) => { Lights.SetShown(!Lights.Shown); social.Life.Save(LivePets()); }) { Checked = Lights.Shown });
             lamp.DropDownItems.Add(new ToolStripSeparator());
@@ -1146,6 +1242,13 @@ namespace Owieczka
             opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki robią potrzeby (siku, kupa)", null, (s, e) => { Life.PottyOn = !Life.PottyOn; save(); }) { Checked = Life.PottyOn });
             opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki mogą bawić się lampkami", null, (s, e) => { Lights.PetsPlay = !Lights.PetsPlay; save(); }) { Checked = Lights.PetsPlay });
             opt.DropDownItems.Add(new ToolStripMenuItem("Dźwięk fajerwerków", null, (s, e) => { Fireworks.SoundOn = !Fireworks.SoundOn; save(); }) { Checked = Fireworks.SoundOn });
+            var winLook = new ToolStripMenuItem("Wygląd okien");
+            for (int i = 0; i < Theme.Names.Length; i++)
+            {
+                int st = i;
+                winLook.DropDownItems.Add(new ToolStripMenuItem(Theme.Names[i], null, (s, e) => { Theme.Set(st); save(); }) { Checked = Theme.Style == i });
+            }
+            opt.DropDownItems.Add(winLook);
             opt.DropDownItems.Add(new ToolStripSeparator());
             opt.DropDownItems.Add(new ToolStripMenuItem("Uruchamiaj razem z Windows", null, (s, e) => SetAutostart(!Autostart)) { Checked = Autostart });
             opt.DropDownItems.Add("Otwórz folder programu", null, (s, e) => Process.Start("explorer.exe", "\"" + Application.StartupPath + "\""));
