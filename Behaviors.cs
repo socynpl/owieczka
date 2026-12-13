@@ -71,6 +71,7 @@ namespace Owieczka
             Birthdays(all, now);
             FireworkReactions(all, now);
             ContestTick(all, now);
+            SnowFightTick(all, now);
             FootballTick(all, now);
         }
 
@@ -234,6 +235,9 @@ namespace Owieczka
                     Social.Log("pora obiadu: jablko z litosci");
                 }
             }
+
+            // sniezki (gdy pada snieg)
+            if (MaybeSnowball(p, all, now)) return;
 
             // 26. lapanie platkow sniegu
             if (SnowOverlay.Level > 0 && rnd.Next(100) < 6 + SnowOverlay.Level * 3)

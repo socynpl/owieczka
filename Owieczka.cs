@@ -804,6 +804,7 @@ namespace Owieczka
             if (Array.IndexOf(args, "--laser") >= 0) Life.SetLaser(true);
             if (Array.IndexOf(args, "--mecz") >= 0) StartFootball();
             if (Array.IndexOf(args, "--deszcz") >= 0) AppleRain();
+            if (Array.IndexOf(args, "--sniezki") >= 0) SnowFight();
             if (Lights.ControllerShown || Array.IndexOf(args, "--sterownik") >= 0) Lights.ShowController(true, () => social.Life.Save(LivePets()));
             if (Array.IndexOf(args, "--lampki-test") >= 0) Lights.Demo();
             if (Array.IndexOf(args, "--lampki-edytor") >= 0) Lights.Edit(() => { });
@@ -964,6 +965,8 @@ namespace Owieczka
         public void ToggleFootball() { if (social.Life.FootballOn) social.Life.StopFootball(); else StartFootball(); }
         public bool FootballOn { get { return social != null && social.Life.FootballOn; } }
         public void CursorTag() { social.Life.StartCursorTag(LivePets()); }
+        public void SnowFight() { social.Life.StartSnowFight(LivePets()); }
+        public bool SnowFightOn { get { return social != null && social.Life.SnowFightOn; } }
 
         // test: klatki kazdego zwierzaka w czapce (i z biezacym szalikiem) na jednym obrazku
         void HatSheet(string path)
@@ -1025,60 +1028,68 @@ namespace Owieczka
         void FillTrayMenu(ContextMenuStrip menu)
         {
             menu.Items.Clear();
-            menu.Items.Add("Dodaj owieczkę", null, (s, e) => Add());
+            Action save = () => social.Life.Save(LivePets());
+
+            // --- the two controllers, on top
+            menu.Items.Add(new ToolStripMenuItem("Sterownik zwierzaków", null, (s, e) => ShowPetsController(!PetLook.ControllerShown)) { Checked = PetLook.ControllerShown, Font = new Font(menu.Font, FontStyle.Bold) });
+            menu.Items.Add(new ToolStripMenuItem("Sterownik lampek", null, (s, e) => { Lights.ShowController(!Lights.ControllerShown, save); save(); }) { Checked = Lights.ControllerShown });
+            menu.Items.Add(new ToolStripSeparator());
+
+            // --- Pets
+            var pets = new ToolStripMenuItem("Zwierzaki");
+            pets.DropDownItems.Add("Dodaj owieczkę", null, (s, e) => Add());
+            var others = new ToolStripMenuItem("Inne zwierzaki (eSheep)");
             foreach (var d in defs)
             {
                 var def = d;
-                menu.Items.Add("Dodaj: " + def.DisplayName, null, (s, e) => AddPet(def));
+                bool esheep = def.Path != null && def.Path.IndexOf("esheep", StringComparison.OrdinalIgnoreCase) >= 0;
+                var it = new ToolStripMenuItem("Dodaj: " + def.DisplayName, null, (s, e) => AddPet(def));
+                if (esheep) others.DropDownItems.Add(it); else pets.DropDownItems.Add(it);
             }
-            menu.Items.Add("Wczytaj zwierzaka z pliku XML…", null, (s, e) => OpenXml());
-            var snow = new ToolStripMenuItem("Śnieg");
-            for (int i = 0; i < SnowOverlay.LevelNames.Length; i++)
-            {
-                int ii = i;
-                snow.DropDownItems.Add(new ToolStripMenuItem(SnowOverlay.LevelNames[i], null, (s, e) => { SnowOverlay.Set(ii); SaveAll(); }) { Checked = SnowOverlay.Level == i });
-            }
-            menu.Items.Add(snow);
-            var fun = new ToolStripMenuItem("Zabawy");
-            fun.DropDownItems.Add("Pokaz fajerwerków", null, (s, e) => FireworksShow());
-            fun.DropDownItems.Add(new ToolStripMenuItem("Dźwięk fajerwerków", null, (s, e) => Fireworks.SoundOn = !Fireworks.SoundOn) { Checked = Fireworks.SoundOn });
-            fun.DropDownItems.Add(new ToolStripMenuItem("Wskaźnik laserowy", null, (s, e) => Life.SetLaser(!Life.LaserOn)) { Checked = Life.LaserOn });
-            fun.DropDownItems.Add("Deszcz jabłek (konkurs)", null, (s, e) => AppleRain());
-            fun.DropDownItems.Add(new ToolStripMenuItem("Piłkarzyki", null, (s, e) => ToggleFootball()) { Checked = FootballOn });
-            fun.DropDownItems.Add("Berek z kursorem (30 s)", null, (s, e) => CursorTag());
-            fun.DropDownItems.Add(new ToolStripSeparator());
-            fun.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki mogą bawić się lampkami", null, (s, e) => { Lights.PetsPlay = !Lights.PetsPlay; SaveAll(); }) { Checked = Lights.PetsPlay });
-            fun.DropDownItems.Add(new ToolStripMenuItem("Spacery po kablu lampek", null, (s, e) => { Lights.CableWalk = !Lights.CableWalk; SaveAll(); }) { Checked = Lights.CableWalk });
-            menu.Items.Add(fun);
-            menu.Items.Add(new ToolStripMenuItem("Sterownik zwierzaków na ekranie", null, (s, e) => ShowPetsController(!PetLook.ControllerShown)) { Checked = PetLook.ControllerShown });
-            menu.Items.Add(new ToolStripMenuItem("Czapki Mikołaja dla wszystkich", null, (s, e) =>
+            if (others.DropDownItems.Count > 0) pets.DropDownItems.Add(others);
+            pets.DropDownItems.Add("Wczytaj zwierzaka z pliku XML…", null, (s, e) => OpenXml());
+            pets.DropDownItems.Add(new ToolStripSeparator());
+            pets.DropDownItems.Add(new ToolStripMenuItem("Czapki Mikołaja dla wszystkich", null, (s, e) =>
             {
                 bool on = Kinds().Exists(kk => !PetLook.HasHat(kk));
                 foreach (var kk in Kinds()) PetLook.SetHat(kk, on);
                 RefreshLooks(); SaveAll();
             }) { Checked = !Kinds().Exists(kk => !PetLook.HasHat(kk)) });
+            var look = new ToolStripMenuItem("Wygląd owieczki");
+            look.DropDownItems.Add(new ToolStripMenuItem("Bela (nowa)", null, (s, e) => { Sprites.Classic = false; tray.Icon = Sprites.MakeIcon(); save(); }) { Checked = !Sprites.Classic });
+            look.DropDownItems.Add(new ToolStripMenuItem("Klasyczna (stara wersja)", null, (s, e) => { Sprites.Classic = true; tray.Icon = Sprites.MakeIcon(); save(); }) { Checked = Sprites.Classic });
+            pets.DropDownItems.Add(look);
             var size = new ToolStripMenuItem("Rozmiar zwierzaków z XML");
             foreach (int p in new[] { 50, 75, 100, 150, 200, 300 })
             {
                 int pc = p;
-                var it = new ToolStripMenuItem(pc + "%", null, (s, e) => SetSize(pc));
-                it.Checked = pc == sizePercent;
-                size.DropDownItems.Add(it);
+                size.DropDownItems.Add(new ToolStripMenuItem(pc + "%", null, (s, e) => SetSize(pc)) { Checked = pc == sizePercent });
             }
-            menu.Items.Add(size);
-            var ledges = new ToolStripMenuItem("Po czym chodzą");
-            var it0 = new ToolStripMenuItem("Pasek zadań i dół ekranu (zawsze)") { Checked = true, Enabled = false };
-            var it1 = new ToolStripMenuItem("Okna (górne krawędzie)", null, (s, e) => { LedgeMap.UseWindows = !LedgeMap.UseWindows; social.Life.Save(LivePets()); }) { Checked = LedgeMap.UseWindows };
-            var it2 = new ToolStripMenuItem("Elementy programów (przyciski, paski, panele)", null, (s, e) => { LedgeMap.UseElements = !LedgeMap.UseElements; social.Life.Save(LivePets()); }) { Checked = LedgeMap.UseElements };
-            var it3 = new ToolStripMenuItem("Krawędzie wykryte na obrazie ekranu", null, (s, e) => { LedgeMap.SetVisual(!LedgeMap.UseVisual); social.Life.Save(LivePets()); }) { Checked = LedgeMap.UseVisual };
-            ledges.DropDownItems.Add(it0);
-            ledges.DropDownItems.Add(it1);
-            ledges.DropDownItems.Add(it2);
-            ledges.DropDownItems.Add(it3);
-            menu.Items.Add(ledges);
+            pets.DropDownItems.Add(size);
+            pets.DropDownItems.Add(new ToolStripSeparator());
+            pets.DropDownItems.Add("Wszyscy spać", null, (s, e) => AllSleep());
+            pets.DropDownItems.Add("Pobudka!", null, (s, e) => AllWake());
+            pets.DropDownItems.Add("Usuń wszystkie zwierzaki", null, (s, e) => { foreach (var f in flock.ToArray()) f.Close(); });
+            menu.Items.Add(pets);
+
+            // --- Games
+            var fun = new ToolStripMenuItem("Zabawy");
+            fun.DropDownItems.Add("Rzuć jabłko", null, (s, e) => DropApple());
+            fun.DropDownItems.Add("Rzuć piłkę", null, (s, e) => social.Life.ThrowBall());
+            if (Ball.All.Count > 0) fun.DropDownItems.Add("Schowaj piłki", null, (s, e) => social.Life.HideBalls());
+            fun.DropDownItems.Add(new ToolStripSeparator());
+            fun.DropDownItems.Add(new ToolStripMenuItem("Bitwa na śnieżki (45 s)", null, (s, e) => SnowFight()) { Enabled = !SnowFightOn });
+            fun.DropDownItems.Add("Pokaz fajerwerków", null, (s, e) => FireworksShow());
+            fun.DropDownItems.Add("Deszcz jabłek (konkurs)", null, (s, e) => AppleRain());
+            fun.DropDownItems.Add(new ToolStripMenuItem("Piłkarzyki", null, (s, e) => ToggleFootball()) { Checked = FootballOn });
+            fun.DropDownItems.Add("Berek z kursorem (30 s)", null, (s, e) => CursorTag());
+            fun.DropDownItems.Add(new ToolStripMenuItem("Wskaźnik laserowy", null, (s, e) => Life.SetLaser(!Life.LaserOn)) { Checked = Life.LaserOn });
+            menu.Items.Add(fun);
+
+            // --- Decorations
+            var deco = new ToolStripMenuItem("Dekoracje");
             var lamp = new ToolStripMenuItem("Lampki choinkowe");
             lamp.DropDownItems.Add(new ToolStripMenuItem("Rozkładaj lampki (tryb edycji)…", null, (s, e) => Lights.Edit(() => social.Life.Save(LivePets()))));
-            lamp.DropDownItems.Add(new ToolStripMenuItem("Sterownik lampek na ekranie", null, (s, e) => { Lights.ShowController(!Lights.ControllerShown, () => social.Life.Save(LivePets())); social.Life.Save(LivePets()); }) { Checked = Lights.ControllerShown });
             lamp.DropDownItems.Add(new ToolStripMenuItem("Automatyczna zmiana programów", null, (s, e) => { Lights.Auto = !Lights.Auto; Lights.ResetAuto(); social.Life.Save(LivePets()); }) { Checked = Lights.Auto });
             lamp.DropDownItems.Add(new ToolStripMenuItem("Chowaj lampki za oknami na wierzchu", null, (s, e) => { Lights.Occlude = !Lights.Occlude; Lights.Refresh(true); social.Life.Save(LivePets()); }) { Checked = Lights.Occlude });
             lamp.DropDownItems.Add(new ToolStripMenuItem("Świąteczna muzyka w tle", null, (s, e) => { XmasMusic.Set(!XmasMusic.Playing); social.Life.Save(LivePets()); }) { Checked = XmasMusic.Playing });
@@ -1109,29 +1120,55 @@ namespace Owieczka
                 if (MessageBox.Show("Zdjąć wszystkie sznury lampek (" + Lights.Strings.Count + ")?", "Lampki choinkowe", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
                 Lights.ClearAll(); social.Life.Save(LivePets());
             }) { Enabled = Lights.Strings.Count > 0 });
-            menu.Items.Add(lamp);
-            var look = new ToolStripMenuItem("Wygląd owieczki");
-            look.DropDownItems.Add(new ToolStripMenuItem("Bela (nowa)", null, (s, e) => { Sprites.Classic = false; tray.Icon = Sprites.MakeIcon(); social.Life.Save(LivePets()); }) { Checked = !Sprites.Classic });
-            look.DropDownItems.Add(new ToolStripMenuItem("Klasyczna (stara wersja)", null, (s, e) => { Sprites.Classic = true; tray.Icon = Sprites.MakeIcon(); social.Life.Save(LivePets()); }) { Checked = Sprites.Classic });
-            menu.Items.Add(look);
-            menu.Items.Add(new ToolStripMenuItem("Neonowe podświetlenie półek", null, (s, e) => { Neon.Set(!Neon.Enabled); social.Life.Save(LivePets()); })
-                { Checked = Neon.Enabled });
-            menu.Items.Add(new ToolStripMenuItem("Ledy na możliwych półkach", null, (s, e) => { Leds.Set(!Leds.Enabled); social.Life.Save(LivePets()); })
-                { Checked = Leds.Enabled });
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Rzuć jabłko", null, (s, e) =>
+            deco.DropDownItems.Add(lamp);
+            var snow = new ToolStripMenuItem("Śnieg");
+            for (int i = 0; i < SnowOverlay.LevelNames.Length; i++)
             {
-                var all = LivePets();
-                int cx = all.Count > 0 ? all[new Random().Next(all.Count)].CX + new Random().Next(-300, 300) : Screen.PrimaryScreen.Bounds.Width / 2;
-                social.Life.DropApple(cx);
-            });
-            menu.Items.Add("Rzuć piłkę", null, (s, e) => social.Life.ThrowBall());
-            if (Ball.All.Count > 0) menu.Items.Add("Schowaj piłki", null, (s, e) => social.Life.HideBalls());
-            menu.Items.Add("Owieczki spać", null, (s, e) => { foreach (var f in flock) { var sh = f as Sheep; if (sh != null) sh.GoSleep(); } });
-            menu.Items.Add("Pobudka!", null, (s, e) => { foreach (var f in flock) { var sh = f as Sheep; if (sh != null) sh.WakeUp(); } });
-            menu.Items.Add("Usuń wszystkie zwierzaki", null, (s, e) => { foreach (var f in flock.ToArray()) f.Close(); });
+                int ii = i;
+                snow.DropDownItems.Add(new ToolStripMenuItem(SnowOverlay.LevelNames[i], null, (s, e) => { SnowOverlay.Set(ii); SaveAll(); }) { Checked = SnowOverlay.Level == i });
+            }
+            deco.DropDownItems.Add(snow);
+            deco.DropDownItems.Add(new ToolStripMenuItem("Neonowe podświetlenie półek", null, (s, e) => { Neon.Set(!Neon.Enabled); save(); }) { Checked = Neon.Enabled });
+            deco.DropDownItems.Add(new ToolStripMenuItem("Ledy na możliwych półkach", null, (s, e) => { Leds.Set(!Leds.Enabled); save(); }) { Checked = Leds.Enabled });
+            menu.Items.Add(deco);
+
+            // --- Settings
+            var opt = new ToolStripMenuItem("Ustawienia");
+            var ledges = new ToolStripMenuItem("Po czym chodzą");
+            ledges.DropDownItems.Add(new ToolStripMenuItem("Pasek zadań i dół ekranu (zawsze)") { Checked = true, Enabled = false });
+            ledges.DropDownItems.Add(new ToolStripMenuItem("Okna (górne krawędzie)", null, (s, e) => { LedgeMap.UseWindows = !LedgeMap.UseWindows; save(); }) { Checked = LedgeMap.UseWindows });
+            ledges.DropDownItems.Add(new ToolStripMenuItem("Elementy programów (przyciski, paski, panele)", null, (s, e) => { LedgeMap.UseElements = !LedgeMap.UseElements; save(); }) { Checked = LedgeMap.UseElements });
+            ledges.DropDownItems.Add(new ToolStripMenuItem("Krawędzie wykryte na obrazie ekranu", null, (s, e) => { LedgeMap.SetVisual(!LedgeMap.UseVisual); save(); }) { Checked = LedgeMap.UseVisual });
+            ledges.DropDownItems.Add(new ToolStripMenuItem("Kabel lampek choinkowych", null, (s, e) => { Lights.CableWalk = !Lights.CableWalk; save(); }) { Checked = Lights.CableWalk });
+            opt.DropDownItems.Add(ledges);
+            opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki rzucają śnieżkami, gdy pada", null, (s, e) => { Life.SnowballsAuto = !Life.SnowballsAuto; save(); }) { Checked = Life.SnowballsAuto });
+            opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki mogą bawić się lampkami", null, (s, e) => { Lights.PetsPlay = !Lights.PetsPlay; save(); }) { Checked = Lights.PetsPlay });
+            opt.DropDownItems.Add(new ToolStripMenuItem("Dźwięk fajerwerków", null, (s, e) => { Fireworks.SoundOn = !Fireworks.SoundOn; save(); }) { Checked = Fireworks.SoundOn });
+            opt.DropDownItems.Add(new ToolStripSeparator());
+            opt.DropDownItems.Add(new ToolStripMenuItem("Uruchamiaj razem z Windows", null, (s, e) => SetAutostart(!Autostart)) { Checked = Autostart });
+            opt.DropDownItems.Add("Otwórz folder programu", null, (s, e) => Process.Start("explorer.exe", "\"" + Application.StartupPath + "\""));
+            menu.Items.Add(opt);
+
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Zamknij", null, (s, e) => Quit());
+        }
+
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        static bool Autostart
+        {
+            get
+            {
+                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey))
+                    return k != null && k.GetValue("Owieczka") != null;
+            }
+        }
+        static void SetAutostart(bool on)
+        {
+            using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
+            {
+                if (on) k.SetValue("Owieczka", "\"" + Application.ExecutablePath + "\"");
+                else k.DeleteValue("Owieczka", false);
+            }
         }
 
         void Track(Form f)
@@ -1302,6 +1339,7 @@ namespace Owieczka
             if (Array.IndexOf(args, "--visual") >= 0) LedgeMap.UseVisual = true;
             if (Array.IndexOf(args, "--elements") >= 0) LedgeMap.UseElements = true;
             if (Array.IndexOf(args, "--log") >= 0) Social.LogPath = Path.Combine(Application.StartupPath, "owieczka-log.txt");
+            if (args.Length == 2 && args[0] == "--ikona") { using (var f = File.Create(args[1])) Sprites.MakeIcon().Save(f); return; }
             if (args.Length == 2 && args[0] == "--lampki-arkusz") { Lights.Scale = 1; Lights.SaveSheet(args[1]); return; }
             if (args.Length == 3 && args[0] == "--sheet" && args[2] == "--classic") Sprites.Classic = true;
             if (args.Length >= 2 && args[0] == "--sheet")

@@ -5,3 +5,7 @@ owieczka-blad.txt
 Owieczka-new.exe
 # zwierzaki eSheep od innych autorow (pobierane osobno)
 pets/esheep/
+# instalator: pliki robocze i gotowy plik (do wydan na GitHubie)
+installer/out/
+installer/stage/
+installer/OwieczkaSetup.exe

@@ -114,7 +114,7 @@ namespace Owieczka
             btns.Add(new Btn { Id = "rain", R = R(220, 422, 96, 30), Do = () => app.AppleRain() });
             btns.Add(new Btn { Id = "foot", R = R(14, 460, 96, 30), Do = () => { app.ToggleFootball(); Changed(); } });
             btns.Add(new Btn { Id = "tag", R = R(117, 460, 96, 30), Do = () => app.CursorTag() });
-            btns.Add(new Btn { Id = "fwsnd", R = R(220, 460, 96, 30), Do = () => { Fireworks.SoundOn = !Fireworks.SoundOn; Changed(); } });
+            btns.Add(new Btn { Id = "snowfight", R = R(220, 460, 96, 30), Do = () => { app.SnowFight(); Changed(); } });
             btns.Add(new Btn { Id = "lights", R = R(220, 384, 96, 30), Do = () => { Lights.ShowController(!Lights.ControllerShown, app.SaveAll); Changed(); } });
         }
 
@@ -309,7 +309,7 @@ namespace Owieczka
                 Button(g, "rain", false, Color.Empty); Label(g, "Deszcz jabłek", Find("rain").R, fSmall, white, StringAlignment.Center);
                 Button(g, "foot", app.FootballOn, Color.FromArgb(255, 40, 150, 80)); Label(g, app.FootballOn ? "Koniec meczu" : "Piłkarzyki", Find("foot").R, fSmall, white, StringAlignment.Center);
                 Button(g, "tag", false, Color.Empty); Label(g, "Berek", Find("tag").R, fBtn, white, StringAlignment.Center);
-                Button(g, "fwsnd", Fireworks.SoundOn, Color.FromArgb(255, 60, 90, 170)); Label(g, Fireworks.SoundOn ? "Huk: wł." : "Huk: wył.", Find("fwsnd").R, fSmall, white, StringAlignment.Center);
+                Button(g, "snowfight", app.SnowFightOn, Color.FromArgb(255, 60, 110, 190)); Label(g, "Śnieżki!", Find("snowfight").R, fBtn, white, StringAlignment.Center);
                 Button(g, "lights", Lights.ControllerShown, Color.FromArgb(255, 200, 50, 140)); Label(g, "Lampki…", Find("lights").R, fBtn, white, StringAlignment.Center);
             }
         }
