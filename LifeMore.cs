@@ -54,6 +54,7 @@ namespace Owieczka
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "chwilowy") PetLook.SetPermanent(f[2], false);
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "rano") morningDone = f[2];
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "sniezki") SnowballsAuto = f[2] == "1";
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "potrzeby") PottyOn = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "hukfw") Fireworks.SoundOn = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "lampkizabawa") Lights.PetsPlay = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "kabel") Lights.CableWalk = f[2] == "1";
@@ -134,6 +135,7 @@ namespace Owieczka
                 lines.Add("set\tsnieg\t" + SnowOverlay.Level);
                 lines.Add("set\trano\t" + morningDone);
                 lines.Add("set\tsniezki\t" + (SnowballsAuto ? "1" : "0"));
+                lines.Add("set\tpotrzeby\t" + (PottyOn ? "1" : "0"));
                 lines.Add("set\thukfw\t" + (Fireworks.SoundOn ? "1" : "0"));
                 lines.Add("set\tswieta\t" + holidayDone);
                 lines.Add("set\tlampkizabawa\t" + (Lights.PetsPlay ? "1" : "0"));

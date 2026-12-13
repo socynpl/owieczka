@@ -1067,6 +1067,7 @@ namespace Owieczka
             }
             pets.DropDownItems.Add(size);
             pets.DropDownItems.Add(new ToolStripSeparator());
+            if (Life.DroppingCount > 0) pets.DropDownItems.Add("Sprzątnij kupki i kałuże (" + Life.DroppingCount + ")", null, (s, e) => Life.CleanAll());
             pets.DropDownItems.Add("Wszyscy spać", null, (s, e) => AllSleep());
             pets.DropDownItems.Add("Pobudka!", null, (s, e) => AllWake());
             pets.DropDownItems.Add("Usuń wszystkie zwierzaki", null, (s, e) => { foreach (var f in flock.ToArray()) f.Close(); });
@@ -1142,6 +1143,7 @@ namespace Owieczka
             ledges.DropDownItems.Add(new ToolStripMenuItem("Kabel lampek choinkowych", null, (s, e) => { Lights.CableWalk = !Lights.CableWalk; save(); }) { Checked = Lights.CableWalk });
             opt.DropDownItems.Add(ledges);
             opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki rzucają śnieżkami, gdy pada", null, (s, e) => { Life.SnowballsAuto = !Life.SnowballsAuto; save(); }) { Checked = Life.SnowballsAuto });
+            opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki robią potrzeby (siku, kupa)", null, (s, e) => { Life.PottyOn = !Life.PottyOn; save(); }) { Checked = Life.PottyOn });
             opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki mogą bawić się lampkami", null, (s, e) => { Lights.PetsPlay = !Lights.PetsPlay; save(); }) { Checked = Lights.PetsPlay });
             opt.DropDownItems.Add(new ToolStripMenuItem("Dźwięk fajerwerków", null, (s, e) => { Fireworks.SoundOn = !Fireworks.SoundOn; save(); }) { Checked = Fireworks.SoundOn });
             opt.DropDownItems.Add(new ToolStripSeparator());
@@ -1335,6 +1337,7 @@ namespace Owieczka
                 return;
             }
             if (Array.IndexOf(args, "--apples") >= 0) Life.DemoApples = true;
+            if (Array.IndexOf(args, "--siku") >= 0) Life.PottyFast = true;
             if (Array.IndexOf(args, "--fast") >= 0) { Life.Fast = true; Life.GrowMs = 60000; }
             if (Array.IndexOf(args, "--visual") >= 0) LedgeMap.UseVisual = true;
             if (Array.IndexOf(args, "--elements") >= 0) LedgeMap.UseElements = true;

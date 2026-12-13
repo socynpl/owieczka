@@ -72,6 +72,7 @@ namespace Owieczka
             FireworkReactions(all, now);
             ContestTick(all, now);
             SnowFightTick(all, now);
+            PottyTick(all, now, busy);
             FootballTick(all, now);
         }
 
@@ -82,6 +83,8 @@ namespace Owieczka
 
         public string ReactExtra(IPet a, IPet b, int toB, double aff, int r)
         {
+            string love = AffectionReact(a, b, toB, aff, r);           // przytulanie i calusy
+            if (love != null) return love;
             long key = Key(a, b);
             if (Math.Abs(aff) < 0.1 && !sniffed.Contains(key) && r < 60)
             {
@@ -243,6 +246,7 @@ namespace Owieczka
             if (SnowOverlay.Level > 0 && rnd.Next(100) < 6 + SnowOverlay.Level * 3)
             {
                 p.Eat();
+                Fed(p, 0, 0.06);
                 if (rnd.Next(2) == 0) EmoteBubble.Show(p, "snow");
                 return;
             }
@@ -391,6 +395,7 @@ namespace Owieczka
 
         void AteApple(IPet e)
         {
+            Fed(e, 0.3, 0.1);
             if (grudgeUntil.Remove(e)) { EmoteBubble.Show(e, "heart"); Social.Log("jablko: " + Of(e).Name + " wybacza potrzasanie"); }
             IPet giver;
             if (sharedBy.TryGetValue(e, out giver))

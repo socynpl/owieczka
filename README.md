@@ -18,7 +18,7 @@ Wystarczy kompilator C# dołączony do .NET Framework 4 w Windows:
 
 ```powershell
 $fw='C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
-& "$fw\csc.exe" /nologo /target:winexe /codepage:65001 /nowarn:414 /lib:"$fw\WPF" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Xml.dll /r:System.Core.dll /r:UIAutomationClient.dll /r:UIAutomationTypes.dll /r:WindowsBase.dll /out:Owieczka.exe Owieczka.cs XmlPet.cs Social.cs Surfaces.cs Life.cs LifeMore.cs Fun.cs Neon.cs Perf.cs Bela.cs Lights.cs LightsController.cs LightStyles.cs XmasMusic.cs PetLook.cs PetsController.cs Snow.cs Fireworks.cs Behaviors.cs Snowballs.cs
+& "$fw\csc.exe" /nologo /target:winexe /codepage:65001 /nowarn:414 /lib:"$fw\WPF" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Xml.dll /r:System.Core.dll /r:UIAutomationClient.dll /r:UIAutomationTypes.dll /r:WindowsBase.dll /out:Owieczka.exe Owieczka.cs XmlPet.cs Social.cs Surfaces.cs Life.cs LifeMore.cs Fun.cs Neon.cs Perf.cs Bela.cs Lights.cs LightsController.cs LightStyles.cs XmasMusic.cs PetLook.cs PetsController.cs Snow.cs Fireworks.cs Behaviors.cs Snowballs.cs Affection.cs
 ```
 
 ## Foldery

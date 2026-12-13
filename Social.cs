@@ -71,6 +71,12 @@ namespace Owieczka
             { "cake",  new[] { "...Y...", "...R...", ".PPPPP.", ".KPKPK.", "RRRRRRR", "YYYYYYY", "RRRRRRR" } },
             { "boom",  new[] { "Y..R..Y", ".Y.R.Y.", "..YYY..", "RRY.YRR", "..YYY..", ".Y.R.Y.", "Y..R..Y" } },
             { "moon",  new[] { "..YYY..", ".YY....", "YY.....", "YY.....", "YY.....", ".YY....", "..YYY.." } },
+            { "kiss",  new[] { ".RR.RR.", "RRRRRRR", "KKKKKKK", "RRRRRRR", ".RRRRR." } },
+            { "hug",   new[] { "RR.RR.NN.NN", "RRRRR.NNNNN", ".RRR...NNN.", "..R.....N.." } },
+            { "blush", new[] { ".K...K.", "K.K.K.K", ".......", "NN...NN", "NN...NN" } },
+            { "stink", new[] { ".G..G..G.", "G..G..G..", ".G..G..G.", "..G..G..G", ".G..G..G." } },
+            { "pee",   new[] { "...Y..", "..YY..", ".YYYY.", "YYYYYY", "YYYYYY", ".YYYY." } },
+            { "poop",  new[] { "....O..", "...O...", "..OOO..", ".OOOOO.", "OOOOOOO" } },
             { "goal",  new[] { "KKKKKKK", "K.....K", "K.KKK.K", "K.K.K.K", "K.KKK.K", "K.....K", "KKKKKKK" } },
         };
 
@@ -116,6 +122,8 @@ namespace Owieczka
                             case 'Y': c = Color.FromArgb(245, 190, 30); break;
                             case 'P': c = Color.FromArgb(150, 70, 200); break;
                             case 'G': c = Color.FromArgb(70, 150, 50); break;
+                            case 'N': c = Color.FromArgb(255, 120, 170); break;
+                            case 'O': c = Color.FromArgb(125, 75, 35); break;
                             default: continue;
                         }
                         using (var br = new SolidBrush(c)) g.FillRectangle(br, (x + pad) * K, (y + pad) * K, K, K);
