@@ -280,10 +280,23 @@ namespace Owieczka
 
         public static readonly Dictionary<IPet, KeyValuePair<string, int>> LastEmote = new Dictionary<IPet, KeyValuePair<string, int>>();
 
+        // limit piktogramow (obserwacja: 15-30 na minute): najwyzej 1 na 8 s u zwierzaka i 1 na 2,5 s na calym ekranie.
+        // Bez limitu: potrzeby (glod, pragnienie), prezenty, fajerwerki i reakcje na klikniecie czlowieka.
+        static readonly HashSet<string> wazne = new HashSet<string> { "hungry", "sweat", "gift", "cake", "boom", "goal" };
+        static readonly Dictionary<IPet, int> ostatniU = new Dictionary<IPet, int>();
+        static readonly Dictionary<IPet, int> kliknietyO = new Dictionary<IPet, int>();
+        static int ostatniEkran = Environment.TickCount - 10000;
+        public static void OdUzytkownika(IPet p) { if (p != null) kliknietyO[p] = Environment.TickCount; }
         public static void Show(IPet p, string kind)
         {
             LastEmote[p] = new KeyValuePair<string, int>(kind, Environment.TickCount);
             if (p == null || !p.Alive || !icons.ContainsKey(kind) || SpeechBubble.Has(p)) return;
+            int now = Environment.TickCount, t;
+            bool zawsze = wazne.Contains(kind) || kliknietyO.TryGetValue(p, out t) && now - t < 3000;
+            if (!zawsze && (now - ostatniEkran < 2500 || ostatniU.TryGetValue(p, out t) && now - t < 8000)) return;
+            ostatniU[p] = now; ostatniEkran = now;
+            if (ostatniU.Count > 200) { ostatniU.Clear(); kliknietyO.Clear(); }
+            Social.Log("dymek: " + kind + " " + p + (zawsze ? " (wazny)" : ""));
             EmoteBubble old;
             if (active.TryGetValue(p, out old) && !old.IsDisposed) old.Close();
             var e = new EmoteBubble(p, kind);
@@ -389,6 +402,7 @@ namespace Owieczka
                         }
                         continue;
                     }
+                    if (a.Sleeping || b.Sleeping) continue;              // spiacy (np. dwoje na pietrowym lozku) sie nie spotykaja
                     if (!a.Free || !b.Free || !Ready(a, now) || !Ready(b, now) || Life.Following(a) && Life.Following(b)) continue;
                     long key = Key(a, b);
                     int until;
@@ -401,7 +415,7 @@ namespace Owieczka
                     if (what != null)
                     {
                         Log("spotkanie: " + Life.Of(a).Name + "/" + a + " + " + Life.Of(b).Name + "/" + b + " -> " + what + "  (sympatia " + Life.Affinity(a, b).ToString("0.00") + ")");
-                        pairCooldown[key] = now + 20000;             // spotkania tej samej pary rzadziej (bylo co 7 s)
+                        pairCooldown[key] = now + 90000 + rnd.Next(30000);   // ta sama para najwyzej co 1,5-2 min (obserwacja: 10 spotkan w 10 min)
                         Rest(a, now, 6000);
                         Rest(b, now, 6000);
                     }
@@ -415,14 +429,15 @@ namespace Owieczka
                 if (now - t < 0) continue;
                 var tr = Life.Of(p);
                 nextThink[p] = now + (int)((9000 + rnd.Next(14000)) * (1.4 - tr.Energy * 0.8));   // spokojniej (bylo 5-14 s)
-                if (!p.Free || !Ready(p, now) || InChase(p)) continue;
+                if (!p.Free || p.Sleeping || !Ready(p, now) || InChase(p)) continue;
                 Life.Think(p, all, now);
                 IPet best = null;
                 int bestD = int.MaxValue;
                 foreach (var o in all)
                 {
-                    if (o == p || !SameLevel(o, p) || !o.Alive) continue;
+                    if (o == p || o.Sleeping || !SameLevel(o, p) || !o.Alive) continue;
                     int d = Math.Abs(o.CX - p.CX);
+                    int pc; if (pairCooldown.TryGetValue(Key(p, o), out pc) && now - pc < 0) d += 700;   // niedawno sie widzieli: chetniej ktos inny
                     if (d < bestD && d < 900 && d > p.BodyWidth) { bestD = d; best = o; }
                 }
                 if (best == null) continue;
@@ -439,7 +454,6 @@ namespace Owieczka
                 else if (r < visit)
                 {
                     p.WalkTowards(Math.Sign(best.CX - p.CX));
-                    if (rnd.Next(3) == 0) EmoteBubble.Show(p, "note");
                     Log("idzie do kolegi: " + p + " -> " + best);
                 }
             }

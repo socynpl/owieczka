@@ -146,21 +146,22 @@ namespace Owieczka
         {
             IPet ip = xp;
             if (WRuchu(xp.AnimName) && xp.AnimName.StartsWith("run")) xp.WalkTowards(L.Dir);    // na spacerze sie nie biega
+            if (L.Steps % 2 == 1 && L.Cel == null && now - L.NextStep < 0 && WRuchu(xp.AnimName)) xp.ProwadzRuch();   // krok trwa: XML nie przerywa chodu
             if (now - L.NextStep < 0) return;
             if (L.Cel != null) { DoCelu(xp, t, L, now); return; }
             var scr = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(ip.CX, ip.Feet)).WorkingArea;
             if (ip.CX < scr.Left + 150) L.Dir = 1; else if (ip.CX > scr.Right - 150) L.Dir = -1;
             if (L.Steps % 2 == 0)
             {
-                if (rnd.Next(100) < 25) L.Dir = -L.Dir;                                           // czasem zawraca
+                if (rnd.Next(100) < 10) L.Dir = -L.Dir;                                           // czasem zawraca
                 xp.WalkTowards(L.Dir);
-                L.NextStep = now + 2500 + rnd.Next(4500);
+                L.NextStep = now + 5000 + rnd.Next(7000);                                         // dluzsze kroki, mniej szarpania
             }
             else
             {
                 string stop = xp.Has("look") && rnd.Next(100) < 60 ? "look" : xp.Has("idle") ? "idle" : "look";
                 if (t.Curious > 0.5 && xp.Has("sniff") && rnd.Next(100) < 30) stop = "sniff";
-                int ms = 1500 + rnd.Next(2500);
+                int ms = 3000 + rnd.Next(4000);
                 xp.PlayFor(stop, ms);
                 L.NextStep = now + ms;
             }
@@ -186,7 +187,8 @@ namespace Owieczka
                 var b = PrzySpiacym(p);
                 if (b == null) continue;
                 if (t.Tired > 0.7 || t.Cold > 0.4 && b.FreeFor(p, t.Baby)) continue;        // sam chce spac (albo jest mu zimno) - zajmie wolne miejsce
-                int c; if (ciszaAt.TryGetValue(p, out c) && now - c < 3000) continue;
+                if (WRuchu(xp.AnimName)) continue;                                            // tylko przechodzi obok - nie zawracamy go
+                int c; if (ciszaAt.TryGetValue(p, out c) && now - c < 60000) continue;        // po odejsciu minute spokoju
                 ciszaAt[p] = now;
                 Lenie L;
                 if (lenie.TryGetValue(p, out L)) { if (L.Spacer) L.Dir = Math.Sign(p.CX - b.CX) == 0 ? 1 : Math.Sign(p.CX - b.CX); else { WstanZLenienia(p, "ktos spi obok", false); } }
@@ -386,7 +388,7 @@ namespace Owieczka
                 if (!p.Free || busy(p) || lenie.ContainsKey(p) || p.Dragged) continue;
                 var t = Of(p);
                 if (t.Tired > 0.7 || PilnePotrzeby(p, t)) continue;
-                double groove = 0.25 + t.Playful * 0.4 + t.Energy * 0.3 - t.Tired * 0.4 + (FavSongPlaying(t) ? 0.4 : 0);
+                double groove = 0.1 + t.Playful * 0.4 + t.Energy * 0.3 - t.Tired * 0.4 + (FavSongPlaying(t) ? 0.4 : 0);
                 if (rnd.NextDouble() < groove && xp.Has("dance"))
                 {
                     int dur = 20000 + rnd.Next(40000);
@@ -420,7 +422,7 @@ namespace Owieczka
                 else if (xp.AnimName != "dance") { int u; danceUntil.TryGetValue(p, out u); xp.PlayFor("dance", Math.Max(1000, u - Environment.TickCount)); }
                 else if (beatNo % 16 == 0) p.FaceTo(-p.Facing);
                 Note(p, "dance");
-                if (rnd.Next(100) < 4) EmoteBubble.Show(p, "note");
+                if (rnd.Next(100) < 1) EmoteBubble.Show(p, "note");
                 t.Tired = Math.Min(1, t.Tired + 0.002);
                 Cheer(p, 0.005);
             }

@@ -355,6 +355,7 @@ namespace Owieczka
         // ------------------------------------------------- klikniecie = glaskanie
         public void Clicked(IPet p, List<IPet> all)
         {
+            EmoteBubble.OdUzytkownika(p);
             int now = Environment.TickCount;
             if (GrudgeBlocks(p)) return;
             if (SoulRefuses(p)) return;
@@ -449,7 +450,7 @@ namespace Owieczka
                 var t = Of(p);
                 if (p.Sleeping)
                 {
-                    t.Tired = Math.Max(0, t.Tired - dt / 40);
+                    t.Tired = Math.Max(0, t.Tired - dt / 180);     // regeneracja wolniej: sen trwa minuty, nie sekundy
                     t.Happy += (0.6 - t.Happy) * dt / 120;     // sen poprawia humor
                     Dream(p, all, now);
                     continue;
@@ -715,10 +716,9 @@ namespace Owieczka
             }
             else lonely[p] = 0;
             // chodzenie krok w krok za przyjacielem
-            if (friend != null && !following.ContainsKey(p) && p.Free && rnd.Next(100) < (int)(20 + t.Social * 30))
+            if (friend != null && !friend.Sleeping && !following.ContainsKey(p) && p.Free && rnd.Next(100) < (int)(8 + t.Social * 15))
             {
                 following[p] = new KeyValuePair<IPet, int>(friend, now + 9000 + rnd.Next(6000));
-                EmoteBubble.Show(p, "note");
                 Social.Log("idzie za przyjacielem: " + t.Name + " -> " + Of(friend).Name);
             }
             ThinkMore(p, all, now, friend);
@@ -729,8 +729,8 @@ namespace Owieczka
             foreach (var kv in following.ToList())
             {
                 IPet p = kv.Key, lead = kv.Value.Key;
-                if (now - kv.Value.Value >= 0 || !p.Alive || !lead.Alive || p.Sleeping || p.Dragged) { following.Remove(p); continue; }
-                if (!p.Free || busy(p) || !SameLevel(p, lead)) continue;
+                if (now - kv.Value.Value >= 0 || !p.Alive || !lead.Alive || p.Sleeping || lead.Sleeping || p.Dragged) { following.Remove(p); continue; }
+                if (!p.Free || busy(p) || errands.ContainsKey(p) || !SameLevel(p, lead)) continue;
                 int nd; nudge.TryGetValue(p, out nd);
                 if (now - nd < 0) continue;
                 nudge[p] = now + 900;
@@ -748,8 +748,8 @@ namespace Owieczka
             if (now - partyCd < 0 || all.Count < 3) return;
             foreach (var p in all)
             {
-                if (!p.Free) continue;
-                var group = all.Where(o => o.Free && !busy(o) && SameLevel(o, p) && Math.Abs(o.CX - p.CX) < 260).ToList();
+                if (!p.Free || p.Sleeping) continue;
+                var group = all.Where(o => o.Free && !o.Sleeping && !busy(o) && SameLevel(o, p) && Math.Abs(o.CX - p.CX) < 260).ToList();
                 if (group.Count < 3) continue;
                 partyCd = now + 90000;
                 int mid = (int)group.Average(o => o.CX);

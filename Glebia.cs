@@ -41,6 +41,7 @@ namespace Owieczka
             if (p.Dragged) { powod = "niesiony przez człowieka"; return false; }
             if (o is Bowl && (an == "eat" || an.StartsWith("eat"))) { powod = "je z miski"; return true; }
             if (o is WaterBowl && (an == "drink" || an.StartsWith("eat"))) { powod = "pije z miski"; return true; }
+            if (o is Bowl || o is WaterBowl) { powod = "przy misce: z przodu (za miską tylko przy jedzeniu)"; return false; }
             if (o is Fire && t.Cold > 0.4) { powod = "grzeje się przy ognisku"; return false; }
             if (o is Bunk) { powod = "łóżko: zawsze z przodu"; return false; }                   // za lozkiem zwierzaka nie widac (spiacych rysuje samo lozko)
             if (Leni(p)) { powod = "odpoczywa: siedzi z przodu"; return false; }
@@ -48,13 +49,19 @@ namespace Owieczka
             if (Duzy(o) && t.Baby) { powod = "maluch zagląda za " + Nazwa(o); return frnd.Next(100) < 65; }
             // nawyk: zwierzak zwykle wybiera tak jak poprzednio przy takim przedmiocie
             bool was; string key = t.Name + "|" + o.Kind;
-            if (nawyk.TryGetValue(key, out was) && frnd.Next(100) < 70) { powod = was ? "jak zwykle, za" : "jak zwykle, przed"; return was; }
+            if (nawyk.TryGetValue(key, out was) && frnd.Next(100) < 50) { powod = was ? "jak zwykle, za" : "jak zwykle, przed"; return was; }
             // charakter: niesmiale i ciekawskie zagladaja za, smiale i towarzyskie ida przodem
             double za = 0.45 + (0.5 - t.Brave) * 0.5 + (t.Curious - 0.5) * 0.3 - (t.Social - 0.5) * 0.3;
             if (o is Fire) za -= 0.15;                         // przy ogniu raczej z przodu, gdzie cieplo i widac
             bool wybor = frnd.NextDouble() < Math.Max(0.1, Math.Min(0.9, za));
             powod = wybor ? (t.Brave < 0.45 ? "nieśmiało, za" : "z ciekawości, za") : (t.Social > 0.55 ? "żeby go było widać, przed" : "przed");
             return wybor;
+        }
+
+        static bool Stoi(XmlPet xp)
+        {
+            string a = xp.AnimName ?? "";
+            return a == "idle" || a == "look" || a == "breathe_idle" || a == "sit" || a == "lie" || a == "sniff" || a == "talk" || a == "wait";
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
@@ -94,6 +101,7 @@ namespace Owieczka
                 }
                 else if (p.Dragged && s.Za) { s.Za = false; s.Powod = "niesiony przez człowieka"; nowy = true; }
                 else if (s.Za && (Leni(p) || na is Bunk)) { s.Za = false; s.Powod = "odpoczywa: siedzi z przodu"; nowy = true; }   // usiadl na dluzej - wychodzi przed przedmiot
+                else if (s.Za && now - s.Od > 4000 && now - strachAt > 20000 && Stoi(xp)) { s.Za = false; s.Powod = "stał schowany: wychodzi przed"; nowy = true; }
                 if (nowy || force)
                 {
                     if (s.Za) SetWindowPos(xp.Handle, na.Handle, 0, 0, 0, 0, 0x13);          // zwierzak tuz pod przedmiotem

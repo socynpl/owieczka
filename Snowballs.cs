@@ -196,8 +196,9 @@ namespace Owieczka
             var targets = all.Where(o => o != p && o.Alive && !o.Dragged && Math.Abs(o.CX - p.CX) > 60 && Math.Abs(o.CX - p.CX) < 900 && Math.Abs(o.Feet - p.Feet) < 400).ToList();
             if (targets.Count == 0) return false;
             // mostly friends (for fun), sometimes a sleeper (prank)
-            var tgt = targets.OrderByDescending(o => Affinity(p, o) + (o.Sleeping ? 0.3 : 0) + rnd.NextDouble() * 0.6).First();
-            if (tgt.Sleeping && Of(p).Playful < 0.75) return false;
+            targets.RemoveAll(o => o.Sleeping);                 // spiacych sie nie budzi sniezka
+            if (targets.Count == 0) return false;
+            var tgt = targets.OrderByDescending(o => Affinity(p, o) + rnd.NextDouble() * 0.6).First();
             return Throw(p, tgt);
         }
 

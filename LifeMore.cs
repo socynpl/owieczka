@@ -400,7 +400,7 @@ namespace Owieczka
                         Note(p, "hit");
                         continue;
                     }
-                    if (!p.Grounded || p.Sleeping || busy(p)) continue;
+                    if (!p.Grounded || p.Sleeping || busy(p) || !p.Free || errands.ContainsKey(p)) continue;     // zajety czyms innym: pilka go nie przestawia
                     if (Math.Abs(p.Feet - b.Bottom) > 8 && !(touch && b.Bottom >= p.Feet - 10)) continue;
                     double interest = t.Playful * 0.7 + t.Energy * 0.3 + (t.Baby ? 0.2 : 0);
                     if (interest < 0.4 || t.Tired > 0.85) continue;
@@ -446,14 +446,14 @@ namespace Owieczka
             if (pk > 0.04) { quietSince = 0; if (musicSince == 0) musicSince = now; }
             else if (quietSince == 0) quietSince = now;
             bool music = musicSince != 0 && now - musicSince > 3000;
-            if (quietSince != 0 && now - quietSince > 2500) { musicSince = 0; music = false; }
+            if (quietSince != 0 && now - quietSince > (XmasMusic.Playing ? 15000 : 2500)) { musicSince = 0; music = false; }     // przerwa miedzy koledami nie konczy tanca
 
             if (music && !dancing) { dancing = true; Social.Log("muzyka! zwierzaki tancza"); }
             if (!music && dancing)
             {
                 dancing = false;
                 MuzykaKoniec();
-                foreach (var p in all) if (p.Free && rnd.Next(100) < 50) EmoteBubble.Show(p, "star");
+                foreach (var p in all) if (p.Free && rnd.Next(100) < 15) EmoteBubble.Show(p, "star");
                 Social.Log("muzyka ucichla");
             }
             if (!dancing) return;

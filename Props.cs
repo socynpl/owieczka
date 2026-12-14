@@ -1246,7 +1246,7 @@ namespace Owieczka
         public static readonly bool[] SelfCare = { true, true, true, true };
         public static readonly string[] PropKinds = { "miska", "kocyk", "ognisko", "balia", "choinka", "domek", "skrzynia", "woda", "lozko" };
 
-        class Errand { public Prop Target; public int Until; public int Sign; }
+        class Errand { public Prop Target; public int Until; public int Sign; public bool Run; public int TurnAt; }
         readonly Dictionary<IPet, Errand> errands = new Dictionary<IPet, Errand>();
         readonly List<string[]> pendingProps = new List<string[]>();
         int treeAt;
@@ -1315,8 +1315,12 @@ namespace Owieczka
                 UseProp(p, t, e.Target, now);
                 return true;
             }
+            // histereza bieg/chod 300/200 i najwyzej jeden obrot na 600 ms (obserwacja: obrot co ~1 s)
+            if (sign != 0 && sign != p.Facing && now - e.TurnAt < 600) return true;
+            if (sign != 0 && sign != p.Facing) e.TurnAt = now;
             e.Sign = sign;
-            if (Math.Abs(dx) > 250) p.RunTowards(sign); else p.WalkTowards(sign);
+            if (Math.Abs(dx) > 300) e.Run = true; else if (Math.Abs(dx) < 200) e.Run = false;
+            if (e.Run) p.RunTowards(sign); else p.WalkTowards(sign);
             return true;
         }
 

@@ -667,7 +667,7 @@ namespace Owieczka
             randS = rnd.Next(100);
             Text = def.DisplayName;
             CacheBitmap = true;          // klatki pochodza z pamieci podrecznej PetDef i sie nie zmieniaja
-            ContextMenuStrip = app.BuildPetMenu(this);
+            ContextMenuStrip = app.BuildPetMenu(this, false);       // wypelniane przy otwarciu
             timer = new Timer { Interval = 100 };
             timer.Tick += (s, e) => Step();
         }
@@ -1229,6 +1229,7 @@ namespace Owieczka
             if (step == 0) y += (int)y1; else y += (int)y1 + (int)((y2 - y1) * frac);
 
             step++;
+            if (step >= steps && Petla(cur)) step = nf;       // kod trzyma poze / sen jeszcze trwa: zapetl bez <next> z XML
             if (step >= steps)
             {
                 if (Pivot24(cur.Name)) { flipped=face24==0 ? !flipped : face24>0; face24=0; }
@@ -1466,10 +1467,32 @@ namespace Owieczka
         public bool Sleeping { get { return anim != null && (anim.Name.ToLowerInvariant().Contains("sleep") || (InTransition && bridgeTo != null && bridgeTo.Name.ToLowerInvariant().Contains("sleep"))); } }
         public bool Free
         {
-            get { return !dead && !dragging && !phys && !isChild && sup != null && anim != null && anim.Gravity != null && Environment.TickCount - holdUntil >= 0; }
+            get { return !dead && !dragging && !phys && !isChild && sup != null && anim != null && anim.Gravity != null && Environment.TickCount - holdUntil >= 0 && !Veil; }
         }
         int holdUntil = Environment.TickCount;
         public void Hold(int ms) { holdUntil = Environment.TickCount + ms; }      // scena (kapiel, krzaczek, domek): inne zachowania nie przerywaja
+        // --- poprawki z obserwacji (2026-12-14): XML nie przerywa tego, co prowadzi kod
+        int sleepUntil, ruchKoduDo; bool sleepSet;
+        static readonly HashSet<string> PetlaPozy = new HashSet<string> { "sit", "lie", "idle", "breathe_idle", "walk", "run", "dance", "eat", "drink",
+            "look", "sniff", "talk", "knit", "curl", "warm_paws", "groom_self", "shiver", "hammer", "tailwag", "listen" };
+        public void ProwadzRuch(int ms = 2500) { ruchKoduDo = Environment.TickCount + ms; }
+        public bool SenTrwa { get { return sleepSet && Environment.TickCount - sleepUntil < 0; } }
+        public void SpijConajmniej(int ms) { int u = Environment.TickCount + ms; if (!sleepSet || u - sleepUntil > 0) { sleepUntil = u; sleepSet = true; } }
+        bool Petla(AnimDef cur)
+        {
+            if (cur == null || cur.Gravity == null || isChild || mode != null || bridgeAnim != null && cur == bridgeAnim) return false;
+            string n = cur.Name.Trim().ToLowerInvariant();
+            if (n.StartsWith("sleep") && !n.EndsWith("_enter") && !n.EndsWith("_exit"))
+            {
+                if (!sleepSet) SpijConajmniej(180000 + rnd.Next(120000));       // drzemka trwa 3-5 min, budza tylko silne bodzce
+                if (SenTrwa) return true;
+                sleepSet = false; return false;
+            }
+            sleepSet = false;
+            if (!PetlaPozy.Contains(n)) return false;
+            if (Environment.TickCount - holdUntil < 0) return true;
+            return (n == "walk" || n == "run") && Environment.TickCount - ruchKoduDo < 0;
+        }
 
         public int TopY { get { return y + (int)Math.Round((mode == "baby" ? 58 : Def.TopInset) * scale); } }
         public bool Grounded { get { return sup != null && !phys && !dragging && !dead; } }
@@ -1480,6 +1503,7 @@ namespace Owieczka
         public void RunTowards(int d)
         {
             var a = Def.ByName("run") ?? Def.ByName("walk");
+            ruchKoduDo = Environment.TickCount + 2500;
             if(Direct24(d,a))return;
             FaceTo(d);
             if (a != null && anim != a) StartAnim(a.Id, true);
@@ -1547,6 +1571,7 @@ namespace Owieczka
         {
             var w = Def.ByName("walk");
             if (w == null) return;
+            ruchKoduDo = Environment.TickCount + 2500;
             if(Direct24(d,w))return;
             FaceTo(d);
             if(HasN24() && anim==w && !InTransition)return;
@@ -1648,6 +1673,7 @@ namespace Owieczka
 
         public void WakeUp()
         {
+            sleepSet = false;
             if (!Sleeping) return;
             var a = Def.ByName("look") ?? Def.ByName("idle") ?? Def.ByName("walk");
             if (a != null) { StartAnim(a.Id, true); timer.Interval = 30; }
