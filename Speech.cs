@@ -378,6 +378,7 @@ namespace Owieczka
             haveSpeechDeadline=false;
             return true;
         }
+        int thoughtAnyAt; bool thoughtAnyDone;      // ostatnia myśl dowolnego zwierzaka (wspólny limit myśli)
         void MarkGlobalSpeech(int until) { haveSpeechDeadline=true; globalSpeechUntil = until + (Talk >= 3 ? 20000 : Talk == 1 ? 120000 : 45000); }
 
         void QueueSay(IPet p, Mind m, string intent, double prio, string slotKey, string slotVal, bool thought)
@@ -438,6 +439,7 @@ namespace Owieczka
                 StopSupport();
             }
             if (!p.Alive || SpeechBubble.Asking(p)) return false;
+            if (thought && !force && thoughtAnyDone && unchecked(Environment.TickCount - thoughtAnyAt) < (SoulSpeed > 1 ? 8000 : ThoughtGapS[Math.Max(0, Math.Min(2, Thoughts))] * 1000)) return false;   // wspólny limit myśli
             if (Stage(m)==1 && (intent.StartsWith("figiel") || intent=="sekret" ||
                 intent.StartsWith("odp_figiel") || intent=="odp_sekret")) return false;
             if (thought)
@@ -457,7 +459,7 @@ namespace Owieczka
             }
             SpeechBubble.Show(p, text, thought, null, null);
             Spoken(m,line,question,thought);
-            if (thought) m.LastThought = now; else { Listeners(p); }      // ci obok odwracaja sie do mowiacego
+            if (thought) { m.LastThought = now; thoughtAnyAt = now; thoughtAnyDone = true; } else { Listeners(p); }      // ci obok odwracaja sie do mowiacego
             // gest do slow (animacje zlozone z czesci; kto ich nie ma, po prostu mowi bez gestu)
             if (!sayNoGesture && p.Free && !p.Sleeping && !SpeechBubble.Asking(p))
             {

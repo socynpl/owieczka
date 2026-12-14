@@ -128,6 +128,16 @@ namespace Owieczka
         {
             return WatchApps && SoulOn && epoch==pageEpoch && key==windowKey && key!="";
         }
+        // okno prywatne rozpoznane po nazwie dostepnosci okna albo po przycisku trybu prywatnego na pasku przegladarki
+        static readonly string[] privateNames = { "Incognito", "Tryb incognito", "InPrivate", "Przeglądanie InPrivate", "Okno prywatne", "Private", "Private window", "Prywatne", "Gość", "Guest" };
+        static bool OknoPrywatne(AutomationElement root)
+        {
+            string n = (root.Current.Name ?? "").ToLowerInvariant();
+            if (privateMarks.Take(4).Any(x => n.Contains(x))) return true;
+            var conds = privateNames.Select(x => (Condition)new PropertyCondition(AutomationElement.NameProperty, x)).ToArray();
+            return root.FindFirst(TreeScope.Descendants, new OrCondition(conds)) != null;
+        }
+
         void ReadPage(IntPtr hwnd,string key,string title,string exe,string cat)
         {
             int epoch;
@@ -146,6 +156,7 @@ namespace Owieczka
                         lock(pageLock) { if (!AcceptResult(epoch,key)) return; }
                         if (!StillCurrent(hwnd,key)) return;
                         var root=AutomationElement.FromHandle(hwnd);
+                        if (OknoPrywatne(root)) return;      // incognito / InPrivate: Chrome nie zawsze dopisuje to do tytulu okna
                         var doc=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document));
                         object pat;
                         if (doc==null || !doc.TryGetCurrentPattern(TextPattern.Pattern,out pat)) return;

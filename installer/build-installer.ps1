@@ -36,7 +36,7 @@ $res += "/resource:$stage\manifest.txt,manifest.txt"
 $res += "/resource:$PSScriptRoot\baner.png,baner.png"
 
 # 3. installer
-& "$fw\csc.exe" /nologo /target:winexe /codepage:65001 /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll "/win32icon:$ico" "/out:$PSScriptRoot\OwieczkaSetup.exe" $res "$PSScriptRoot\Setup.cs"
+& "$fw\csc.exe" /nologo /target:winexe /codepage:65001 /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll "/win32icon:$ico" "/out:$PSScriptRoot\OwieczkaSetup.exe" $res "$PSScriptRoot\Setup.cs" "$PSScriptRoot\..\Wersja.cs"
 if ($LASTEXITCODE) { throw 'installer compilation failed' }
 Remove-Item $stage -Recurse -Force
 "Gotowe: $PSScriptRoot\OwieczkaSetup.exe ($([math]::Round((Get-Item "$PSScriptRoot\OwieczkaSetup.exe").Length/1KB)) KB, plików: $($files.Count))"

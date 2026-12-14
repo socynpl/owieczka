@@ -22,3 +22,13 @@ owieczka-dusze*.txt.*
 owieczka-dzienniki.txt.*
 profil-test/
 profil-narzedzi/
+# kopie, pliki tymczasowe i robocze (nigdy do repozytorium)
+*.bak
+*.original
+*.tmp
+*.pending
+owieczka-log.txt*
+owieczka-blad.txt*
+.owieczka-pakiet.sha256
+.owieczka-instalacja
+tools/kreator/INSTRUKCJA-DLA-AI.md

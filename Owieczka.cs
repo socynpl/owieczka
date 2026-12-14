@@ -168,6 +168,10 @@ namespace Owieczka
             if (isn >= 0 && isn + 1 < args.Length) { int sl; if (int.TryParse(args[isn + 1], out sl)) SnowOverlay.Level = sl; }
             if (SnowOverlay.Level > 0) SnowOverlay.Set(SnowOverlay.Level);
             Life.TrayNote += s => { try { tray.ShowBalloonTip(4000, "Owieczka", s, ToolTipIcon.None); } catch (Exception) { } };
+            Aktualizacje.Start(this, Hidden || Life.IsDiagnostic(args) || Array.IndexOf(args, "--cicho") >= 0);   // testy nie lacza sie z siecia
+            if (Array.IndexOf(args, "--aktualizacje-test") >= 0) Aktualizacje.Test();
+            if (Array.IndexOf(args, "--animacje-log") >= 0) XmlPet.AnimLog = true;
+            Microsoft.Win32.SystemEvents.SessionEnding += (s, e) => { try { social.Life.Save(LivePets()); } catch (Exception) { } };   // wylogowanie / wylaczanie Windows: zapis przed koncem
             if (Array.IndexOf(args, "--fajerwerki") >= 0) Fireworks.Show(10, 6);
             if (Array.IndexOf(args, "--rakietka") >= 0) Life.RocketTestMs = 20000;          // test: zwierzak odpala rakietke co 20 s
             if (Array.IndexOf(args, "--laser") >= 0) Life.SetLaser(true);
@@ -813,9 +817,18 @@ namespace Owieczka
                 soul.DropDownItems.Add(new ToolStripMenuItem(talkNames[i], null, (s, e) => { Life.Talk = ti; if(ti==0) social.Life.ResetSupport(); save(); }) { Checked = Life.Talk == i });
             }
             soul.DropDownItems.Add(new ToolStripSeparator());
+            var myslMenu = new ToolStripMenuItem("Myśli (chmurki)");
+            string[] myslNames = { "Rzadko", "Normalnie", "Często" };
+            for (int i = 0; i < myslNames.Length; i++)
+            {
+                int mi = i;
+                myslMenu.DropDownItems.Add(new ToolStripMenuItem(myslNames[i], null, (s, e) => { Life.Thoughts = mi; save(); }) { Checked = Life.Thoughts == i });
+            }
+            soul.DropDownItems.Add(myslMenu);
+            soul.DropDownItems.Add(new ToolStripSeparator());
             soul.DropDownItems.Add(new ToolStripMenuItem("Dostosuj rozmowy do pracy i przerw",null,(s,e)=>{Life.AutoTalk=!Life.AutoTalk; save();}){Checked=Life.AutoTalk});
             soul.DropDownItems.Add(new ToolStripMenuItem("Po uruchomieniu odtwórz też życie po zamknięciu programu",null,(s,e)=>{Life.OfflineStories=!Life.OfflineStories; save();}){Checked=Life.OfflineStories});
-            soul.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki patrzą na Twój ekran (program, tytuł okna, treść strony)", null, (s, e) => { Life.WatchApps = !Life.WatchApps; if(social!=null) { social.Life.ResetSupport(); social.Life.ClearPage(); } save(); }) { Checked = Life.WatchApps });
+            soul.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki patrzą na Twój ekran (program, tytuł okna, treść strony)", null, (s, e) => { Life.WatchApps = !Life.WatchApps; if(social!=null) { social.Life.ResetSupport(); social.Life.ClearPage(); } if (!Life.WatchApps) Life.UserTopics.Clear(); save(); }) { Checked = Life.WatchApps });
             var support=new ToolStripMenuItem("Chwila dla mnie");
             var modes=new[]{"Wyłączone","Na życzenie","Rozpoznawaj nastrój i pytaj w dogodnej chwili"};
             for(int j=0;j<modes.Length;j++)
@@ -939,6 +952,10 @@ namespace Owieczka
             opt.DropDownItems.Add(winLook);
             opt.DropDownItems.Add(new ToolStripSeparator());
             opt.DropDownItems.Add(new ToolStripMenuItem("Uruchamiaj razem z Windows", null, (s, e) => SetAutostart(!Autostart)) { Checked = Autostart });
+            var akt = new ToolStripMenuItem("Aktualizacje (wersja " + Wersja.Nr + ")");
+            akt.DropDownItems.Add(new ToolStripMenuItem(Aktualizacje.Opis, null, (s, e) => Aktualizacje.Menu()));
+            akt.DropDownItems.Add(new ToolStripMenuItem("Sprawdzaj automatycznie raz dziennie", null, (s, e) => { Aktualizacje.Auto = !Aktualizacje.Auto; save(); }) { Checked = Aktualizacje.Auto });
+            opt.DropDownItems.Add(akt);
             opt.DropDownItems.Add("Otwórz folder programu", null, (s, e) => Process.Start("explorer.exe", "\"" + Application.StartupPath + "\""));
             menu.Items.Add(opt);
 
@@ -1029,6 +1046,8 @@ namespace Owieczka
                 if (d != null) AddPet(d);
             }
         }
+
+        public void SaveSettings() { social.Life.Save(LivePets()); }
 
         public void Quit()
         {

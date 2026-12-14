@@ -473,6 +473,17 @@ namespace Owieczka
             return d;
         }
 
+        // rozmowa dwoch zwierzakow siedzacych obok siebie (lenistwo): bez warunku "Free", bo siedzacy sa wstrzymani
+        bool RozmowaNaSiedzaco(IPet a, IPet b, List<IPet> all, int now)
+        {
+            if (!SoulOn || Supporting || Quiet() || conv.Count > 0 || Talk < 2 || Fullscreen || !GlobalSpeechFree(now)) return false;
+            var ma = MindOf(a); var mb = MindOf(b);
+            if (Stage(ma) < 3) { if (Stage(mb) < 3) return false; var x = a; a = b; b = x; var mx = ma; ma = mb; mb = mx; }   // zaczyna ten, kto mowi slowami; drugi odpowiada na swoim poziomie (jak w rozmowach stada)
+            Converse(a, ma, b, mb, all, now);
+            convCd = now + 60000 + rnd.Next(60000);
+            return true;
+        }
+
         void Converse(IPet a, Mind ma, IPet b, Mind mb, List<IPet> all, int now)
         {
             string an = ma.T.Name, bn = mb.T.Name;

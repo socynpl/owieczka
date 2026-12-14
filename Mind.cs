@@ -118,6 +118,8 @@ namespace Owieczka
     partial class Life
     {
         public static bool SoulOn = true;
+        public static int Thoughts = 1;             // myśli (chmurki): 0 rzadko, 1 normalnie, 2 często - wspólny limit dla wszystkich zwierzaków
+        public static readonly int[] ThoughtGapS = { 180, 90, 45 };       // co najmniej tyle sekund między dowolnymi dwiema myślami
         public static int Talk = 2;                 // 0 cisza, 1 tylko wazne, 2 zwykle, 3 gadatliwe
         public static bool TuptusFoto;                 // wyglad Tuptusia: false = rysunkowy, true = realistyczny
         public static bool WatchApps = true;        // zwierzaki patrza na ekran czlowieka: rodzaj programu, tytul okna, tresc strony
@@ -270,7 +272,7 @@ namespace Owieczka
         {
             if (!SoulOn || Social.Instance == null || what == null || what.StartsWith("dusza") || what.StartsWith("PERF") || what.StartsWith("test")) return;
             var q = Social.Instance.Life.logQueue;
-            if (q.Count < 200) q.Enqueue(what);
+            lock (q) if (q.Count < 200) q.Enqueue(what);          // wpisy przychodza tez z watku muzyki i polek
         }
 
         IPet PetByName(string n) { foreach (var kv in traits) if (kv.Value.Name == n && kv.Key.Alive) return kv.Key; return null; }
@@ -281,7 +283,7 @@ namespace Owieczka
             Mind m;
             if (minds.TryGetValue(t, out m)) return m;
             if (string.IsNullOrEmpty(t.Id)) t.Id = Guid.NewGuid().ToString("N").Substring(0, 10);
-            m = loadedMinds.FirstOrDefault(x => x.Id == t.Id && x.ArchLine == "") ?? loadedMinds.FirstOrDefault(x => x.Name == t.Name && x.ArchLine == "");
+            m = loadedMinds.FirstOrDefault(x => x.Id == t.Id && x.ArchLine == "") ?? loadedMinds.FirstOrDefault(x => string.IsNullOrEmpty(x.Id) && x.Name == t.Name && x.ArchLine == "");   // po imieniu tylko stare dusze bez Id (nie cudza dusza po zwierzaku o tym samym imieniu)
             if (m != null) { m.Id = t.Id; }
             if (m != null) { loadedMinds.Remove(m); m.T = t; }
             else m = NewMind(t);
@@ -395,7 +397,7 @@ namespace Owieczka
         void SoulTick(List<IPet> all, int now, Func<IPet, bool> busy)
         {
             soulAll = all;
-            if (!SoulOn) { if(Supporting) ResetSupport(); logQueue.Clear(); return; }
+            if (!SoulOn) { if(Supporting) ResetSupport(); lock (logQueue) logQueue.Clear(); return; }
             if (soulStarted && unchecked((uint)(now - soulTickAt)) < 1000u) return;
             soulTickAt = now;
             if (!soulStarted) { soulStarted = true; soulStartAt = now; SoulLoad(); }
@@ -411,7 +413,8 @@ namespace Owieczka
             lastSnow = snow;
             SoulWorld(all, now);
 
-            while (logQueue.Count > 0) { var pc = Parse(logQueue.Dequeue()); if (pc != null) Deliver(pc); }
+            string[] wpisy; lock (logQueue) { wpisy = logQueue.ToArray(); logQueue.Clear(); }
+            foreach (var w in wpisy) { var pc = Parse(w); if (pc != null) Deliver(pc); }
 
             foreach (var p in all)
             {

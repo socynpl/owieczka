@@ -18,7 +18,7 @@ namespace OwieczkaSetup
     static class Program
     {
         public const string AppName = "Owieczka";
-        public const string Version = "1.7";
+        public const string Version = Owieczka.Wersja.Nr;
         public const string UninstKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Owieczka";
         public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -35,6 +35,14 @@ namespace OwieczkaSetup
                 f.Quiet(args[1]);
                 return;
             }
+            if (args.Length > 1 && args[0].Equals("/aktualizacja", StringComparison.OrdinalIgnoreCase))
+            {
+                // aktualizacja uruchomiona z programu: ten sam folder, autostart i skroty bez zmian, potem start Owieczki
+                var f = new SetupForm();
+                f.Aktualizuj(args[1]);
+                Application.Run(f);
+                return;
+            }
             Application.Run(new SetupForm());
         }
 
@@ -42,8 +50,36 @@ namespace OwieczkaSetup
         public static string StartMenuLnk { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), AppName + ".lnk"); } }
         public static string DesktopLnk { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), AppName + ".lnk"); } }
 
+        // Dokad prowadzi istniejacy skrot (null, gdy brak albo nie da sie odczytac).
+        public static string ShortcutTarget(string lnk)
+        {
+            try
+            {
+                if (!File.Exists(lnk)) return null;
+                var t = Type.GetTypeFromProgID("WScript.Shell");
+                object sh = Activator.CreateInstance(t);
+                object sc = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { lnk });
+                return sc.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, sc, null) as string;
+            }
+            catch (Exception) { return null; }
+        }
+        // Czy plik (skrot, wpis autostartu) nalezy do tej instalacji: pusty/nieistniejacy albo wskazuje do jej folderu.
+        public static bool Ours(string path, string dir)
+        {
+            if (string.IsNullOrEmpty(path)) return true;
+            try { return Path.GetFullPath(path.Trim().Trim('"')).StartsWith(Path.GetFullPath(dir).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase); }
+            catch (Exception) { return false; }
+        }
+        public static void DeleteShortcutIfOurs(string lnk, string dir) { if (File.Exists(lnk) && ShortcutTarget(lnk) != null && Ours(ShortcutTarget(lnk), dir)) try { File.Delete(lnk); } catch (Exception) { } }
+        public static void RemoveRunIfOurs(string dir)
+        {
+            using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true))
+                if (k != null && k.GetValue("Owieczka") is string && Ours((string)k.GetValue("Owieczka"), dir)) k.DeleteValue("Owieczka", false);
+        }
+
         public static void Shortcut(string lnk, string target, string dir)
         {
+            if (!Ours(ShortcutTarget(lnk), dir)) return;          // skrot do innej kopii Owieczki zostaje
             var t = Type.GetTypeFromProgID("WScript.Shell");
             object sh = Activator.CreateInstance(t);
             object sc = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { lnk });
@@ -200,9 +236,10 @@ namespace OwieczkaSetup
                 "?\nProfil, własne pliki i sam deinstalator pozostaną.", "Owieczka", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
             try { RemovePackaged(dir, Assembly.GetExecutingAssembly()); }
             catch (Exception ex) { Environment.ExitCode = 1; if (!quiet) MessageBox.Show(ex.Message); return; }
-            try { File.Delete(StartMenuLnk); } catch (Exception) { }
-            try { File.Delete(DesktopLnk); } catch (Exception) { }
-            using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true)) if (k != null) k.DeleteValue("Owieczka", false);
+            DeleteShortcutIfOurs(StartMenuLnk, dir);              // skroty i autostart innej kopii zostaja
+            DeleteShortcutIfOurs(DesktopLnk, dir);
+            RemoveRunIfOurs(dir);
+            try { File.Delete(Path.Combine(dir, ".owieczka-instalacja")); } catch (Exception) { }
             Registry.CurrentUser.DeleteSubKeyTree(UninstKey, false);
             if (!quiet) MessageBox.Show("Owieczka została odinstalowana. Do zobaczenia!", "Owieczka", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -284,7 +321,28 @@ namespace OwieczkaSetup
             quiet = true;
             Install();
         }
-        bool quiet;
+        bool quiet, update;
+
+        public void Aktualizuj(string dir)
+        {
+            dirBox.Text = dir; update = true;
+            cbStart.Checked = true; cbDesk.Checked = File.Exists(Program.DesktopLnk); cbRun.Checked = true;
+            Text = "Owieczka – aktualizacja do wersji " + Program.Version;
+            Shown += (s, e) =>
+            {
+                status.Text = "Czekam, aż Owieczka się zamknie…";
+                var t = new Timer { Interval = 500 }; int waited = 0;
+                t.Tick += (s2, e2) =>
+                {
+                    waited += 500;
+                    if (Program.Running().Count != 0 && waited < 30000) return;
+                    t.Stop(); t.Dispose();
+                    Install();
+                    if (done) { var c = new Timer { Interval = 2500 }; c.Tick += (s3, e3) => { c.Stop(); Close(); }; c.Start(); }
+                };
+                t.Start();
+            };
+        }
 
         void Install()
         {
@@ -298,10 +356,13 @@ namespace OwieczkaSetup
                     throw new IOException("Zamknij Owieczkę z menu w zasobniku, potem ponów instalację.");
                 dir = Path.GetFullPath(dir);
                 Program.SafeFile(dir, "Owieczka.exe");
+                // znacznik ".owieczka-instalacja": folder zaczety przez ten instalator (np. przerwana pierwsza instalacja) mozna dokonczyc
                 if (Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any() &&
-                    !(Program.Same(dir, Program.Installed()) && File.Exists(Program.SafeFile(dir,"Odinstaluj.exe"))))
+                    !(Program.Same(dir, Program.Installed()) && File.Exists(Program.SafeFile(dir,"Odinstaluj.exe"))) &&
+                    !File.Exists(Path.Combine(dir, ".owieczka-instalacja")))
                     throw new IOException("Wybierz nowy, pusty podfolder dla Owieczki.");
                 Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, ".owieczka-instalacja"), Program.Version);
                 Program.SafeFile(dir, "Odinstaluj.exe");
                 if (cbMove.Checked && oldMemory != null) Program.CopyProfile(Path.GetDirectoryName(oldMemory), dir);
 
@@ -352,7 +413,11 @@ namespace OwieczkaSetup
                 if (cbDesk.Checked) Program.Shortcut(Program.DesktopLnk, exe, dir);
                 using (var k = Registry.CurrentUser.CreateSubKey(Program.RunKey))
                 {
-                    if (cbAuto.Checked) k.SetValue("Owieczka", "\"" + exe + "\""); else k.DeleteValue("Owieczka", false);
+                    object cur = k.GetValue("Owieczka");
+                    bool ours = Program.Ours(cur as string, dir);                  // wpis innej kopii (np. przenosnej) zostaje
+                    if (update) { }                                              // aktualizacja: autostart zostaje taki, jaki byl
+                    else if (cbAuto.Checked) { if (ours) k.SetValue("Owieczka", "\"" + exe + "\""); }
+                    else if (ours && cur != null) k.DeleteValue("Owieczka", false);
                 }
                 using (var k = Registry.CurrentUser.CreateSubKey(Program.UninstKey))
                 {

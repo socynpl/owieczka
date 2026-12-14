@@ -401,9 +401,9 @@ namespace Owieczka
                     if (what != null)
                     {
                         Log("spotkanie: " + Life.Of(a).Name + "/" + a + " + " + Life.Of(b).Name + "/" + b + " -> " + what + "  (sympatia " + Life.Affinity(a, b).ToString("0.00") + ")");
-                        pairCooldown[key] = now + 7000;
-                        Rest(a, now, 2500);
-                        Rest(b, now, 2500);
+                        pairCooldown[key] = now + 20000;             // spotkania tej samej pary rzadziej (bylo co 7 s)
+                        Rest(a, now, 6000);
+                        Rest(b, now, 6000);
                     }
                 }
 
@@ -414,7 +414,7 @@ namespace Owieczka
                 if (!nextThink.TryGetValue(p, out t)) { nextThink[p] = now + 3000 + rnd.Next(6000); continue; }
                 if (now - t < 0) continue;
                 var tr = Life.Of(p);
-                nextThink[p] = now + (int)((5000 + rnd.Next(9000)) * (1.4 - tr.Energy * 0.8));
+                nextThink[p] = now + (int)((9000 + rnd.Next(14000)) * (1.4 - tr.Energy * 0.8));   // spokojniej (bylo 5-14 s)
                 if (!p.Free || !Ready(p, now) || InChase(p)) continue;
                 Life.Think(p, all, now);
                 IPet best = null;

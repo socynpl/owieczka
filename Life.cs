@@ -373,6 +373,12 @@ namespace Owieczka
             }
             tr.PetsGiven++;
             Fun(p, 0.1);
+            var gx = p as XmlPet;                                   // drapanie za uchem / merdanie (gdy zwierzak ma takie klatki)
+            if (gx != null && !gx.Dragged && !gx.Sleeping)
+            {
+                string g = gx.Has("scratch_get") && rnd.Next(100) < 55 ? "scratch_get" : gx.Has("tailwag") && rnd.Next(100) < 60 ? "tailwag" : null;
+                if (g != null) { Lenie gl; if (lenie.TryGetValue(p, out gl) && gl.Pose != null) { gl.Extra = g; gl.ExtraEnd = now + 2500; } gx.PlayFor(g, 2500); }
+            }
             if (PraiseTrick(p, now)) { Cheer(p, 0.1); return; }      // klikniecie tuz po sztuczce = pochwala
             Cheer(p, 0.08);
             EmoteBubble.Show(p, tr.Happy > 0.85 ? "star" : "heart");
@@ -405,6 +411,7 @@ namespace Owieczka
             Cleanup(all);
 
             Needs(all, dt, now, busy);
+            LenistwoTick(all, now, busy);
             Shake(all);
             CursorReactions(all, now, busy);
             Apples(all, now, busy);

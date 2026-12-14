@@ -423,7 +423,7 @@ namespace Owieczka
             bar.Controls.Add(flip);
             B(bar, "Zapisz klatkę", 100, () => SaveFrame());
             B(bar, "Zapisz pasek animacji", 150, () => SaveStripNow());
-            B(bar, "Otwórz folder", 100, () => { System.IO.Directory.CreateDirectory(Folder); System.Diagnostics.Process.Start("explorer.exe", Folder); });
+            B(bar, "Otwórz folder", 100, () => { System.IO.Directory.CreateDirectory(Folder); System.Diagnostics.Process.Start("explorer.exe", "\"" + Folder + "\""); });
             info = new Label { Dock = DockStyle.Bottom, Height = 22, Padding = new Padding(6, 3, 0, 0), ForeColor = Color.DimGray };
             canvas = new Canvas { Dock = DockStyle.Fill };
             canvas.Paint += (s, e) => Draw(e.Graphics);

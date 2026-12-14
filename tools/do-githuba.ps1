@@ -5,6 +5,16 @@
 # Skrypt niczego nie wysyla: commit i push robi sie osobno, w podfolderze GitHub.
 param([string]$src = (Split-Path -Parent $PSScriptRoot), [string]$dst = '')
 if (-not $dst) { $dst = Join-Path $src 'GitHub' }
+# zabezpieczenie: zrodlo musi byc folderem projektu, cel - repozytorium git (inaczej /MIR moglby skasowac zle foldery)
+if (-not (Test-Path -LiteralPath (Join-Path $src 'Owieczka.cs'))) { throw "To nie jest folder projektu Owieczki: $src" }
+if (-not (Test-Path -LiteralPath (Join-Path $dst '.git'))) { throw "Folder docelowy nie jest repozytorium git: $dst" }
+# nigdy nie publikujemy: profilu, kopii, dziennikow, sum, plikow tymczasowych, profili testowych i wewnetrznych instrukcji
+$xf = @('owieczka-*.txt*', '*.bak', '*.original', '*.pending', '*.sha256', '*.tmp', 'INSTRUKCJA-DLA-AI.md', '*.pyc')
+$xd = @('profil-test', 'profil-narzedzi', '__pycache__', 'kopie-zapasowe')
+function Mirror($a, $b, [string[]]$extra) {
+    robocopy $a $b @extra /XF @xf /XD @xd /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "Kopiowanie nie powiodlo sie ($a -> $b), kod robocopy $LASTEXITCODE" }
+}
 New-Item -ItemType Directory -Force $dst | Out-Null
 # pliki z folderu glownego
 foreach ($pat in '*.cs', 'README.md', '.gitignore', 'Owieczka.exe', '*.png') {
@@ -16,14 +26,14 @@ foreach ($pat in '*.cs', '*.png') {
 }
 # cale foldery (lustrzana kopia w obrebie danego podfolderu)
 foreach ($d in 'brzmienia', 'dzwieki', 'grafika', 'grafika-wzory', 'muzyka', 'tools') {
-    if (Test-Path -LiteralPath (Join-Path $src $d)) { robocopy (Join-Path $src $d) (Join-Path $dst $d) /MIR /NFL /NDL /NJH /NJS /NP | Out-Null }
+    if (Test-Path -LiteralPath (Join-Path $src $d)) { Mirror (Join-Path $src $d) (Join-Path $dst $d) @('/MIR') }
     elseif (Test-Path -LiteralPath (Join-Path $dst $d)) { Remove-Item -LiteralPath (Join-Path $dst $d) -Recurse -Force }     # folder usuniety z projektu
 }
 # zwierzaki: tylko wlasne (bez pets\esheep)
-robocopy (Join-Path $src 'pets') (Join-Path $dst 'pets') *.xml /NFL /NDL /NJH /NJS /NP | Out-Null
-if (Test-Path -LiteralPath (Join-Path $src 'pets\warianty')) { robocopy (Join-Path $src 'pets\warianty') (Join-Path $dst 'pets\warianty') *.xml /MIR /NFL /NDL /NJH /NJS /NP | Out-Null }
+Mirror (Join-Path $src 'pets') (Join-Path $dst 'pets') @('*.xml')
+if (Test-Path -LiteralPath (Join-Path $src 'pets\warianty')) { Mirror (Join-Path $src 'pets\warianty') (Join-Path $dst 'pets\warianty') @('*.xml', '/MIR') }
 # instalator: zrodla, bez plikow roboczych i gotowego instalatora
-robocopy (Join-Path $src 'installer') (Join-Path $dst 'installer') Setup.cs baner.png build-installer.ps1 owieczka.ico /NFL /NDL /NJH /NJS /NP | Out-Null
+Mirror (Join-Path $src 'installer') (Join-Path $dst 'installer') @('Setup.cs', 'baner.png', 'build-installer.ps1', 'owieczka.ico')
 $n = (Get-ChildItem -LiteralPath $dst -Recurse -File -Force | Where-Object { $_.FullName -notlike '*\.git\*' }).Count
 Write-Output "GitHub: $n plikow w $dst"
 exit 0

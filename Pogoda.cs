@@ -117,6 +117,7 @@ namespace Owieczka
             {
                 Umbrella u;
                 if (umbrellas.TryGetValue(p, out u) && !u.IsDisposed) continue;
+                if (p is XmlPet && ((XmlPet)p).Veil) continue;                  // schowany (w lozku, w domku) nie otwiera parasolki
                 int at;
                 if (!umbrellaAt.TryGetValue(p, out at)) { umbrellaAt[p] = now + 800 + rnd.Next(2000); continue; }
                 if (now - at < 0) continue;
@@ -197,6 +198,7 @@ namespace Owieczka
                 age += 30;
                 if (foldAge >= 0) { foldAge += 30; if (foldAge > 700) { Close(); return; } }
                 if (!pet.Alive) { Close(); return; }
+                if (pet is XmlPet && ((XmlPet)pet).Veil && foldAge < 0) foldAge = 0;     // zwierzak sie schowal: parasolka znika
                 bool closed = age < 350 || foldAge >= 0;
                 byte a = (byte)(foldAge > 400 ? Math.Max(0, 255 - (foldAge - 400) * 255 / 300) : 255);
                 if (double.IsNaN(ty)) ty = pet.TopY; else ty += (pet.TopY - ty) * 0.35;
@@ -241,7 +243,7 @@ namespace Owieczka
         class Puddle : AlphaForm
         {
             public readonly int CX, Floor;
-            int size = 0, alpha = 0, dryAt = -1;
+            int size = 0, alpha = 0, dryAt; bool drying;      // osobna flaga: TickCount bywa ujemny
             readonly Timer timer;
             public int HalfW { get { var b = Bmp(); return b == null ? 30 : b.Width / 2; } }
 
@@ -259,13 +261,13 @@ namespace Owieczka
 
             Bitmap Bmp() { return size == 0 ? Part(Rain.PuddleS, 28 * Rain.Scale) : Part(Rain.PuddleL, 44 * Rain.Scale); }
             public void Grow() { if (size == 0) size = 1; }
-            public void Dry() { if (dryAt < 0) dryAt = Environment.TickCount + 15000 + new Random().Next(20000); }
+            public void Dry() { if (!drying) { drying = true; dryAt = unchecked(Environment.TickCount + 15000 + new Random().Next(20000)); } }
 
             void Step()
             {
-                if (dryAt >= 0 && Environment.TickCount - dryAt >= 0) alpha -= 3;
+                if (drying && unchecked(Environment.TickCount - dryAt) >= 0) alpha -= 3;
                 else if (alpha < 215) alpha += 6;
-                if (alpha <= 0 && dryAt >= 0) { Close(); return; }
+                if (alpha <= 0 && drying) { Close(); return; }
                 var b = Bmp();
                 if (b == null) { Close(); return; }
                 Draw(b, (byte)Math.Max(0, Math.Min(255, alpha)), CX - b.Width / 2, Floor - b.Height * 3 / 4);      // lezy na pasku zadan

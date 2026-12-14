@@ -376,6 +376,18 @@ namespace Owieczka
             }
             return SaveSoulData(null);
         }
+        // Limity, zeby pliki dusz nie rosly bez konca (zapis co minute): najstarsze wpisy odpadaja.
+        // Nieprzeczytane listy zostaja zawsze.
+        static void Przytnij(Mind m)
+        {
+            if (m.Dreams.Count > 60) m.Dreams.RemoveRange(0, m.Dreams.Count - 60);          // okno pokazuje 30 ostatnich snow
+            if (m.Diary.Count > 400) m.Diary.RemoveRange(0, m.Diary.Count - 400);
+            int przeczytane = m.Letters.Count(x => x.Read);
+            if (przeczytane > 150) { int usun = przeczytane - 150; m.Letters.RemoveAll(x => x.Read && usun-- > 0); }
+            var rozdzialy = m.Auto.Where(e => e.Type == "rozdzial").OrderBy(e => e.When).ToList();
+            if (rozdzialy.Count > 60) foreach (var e in rozdzialy.Take(rozdzialy.Count - 60)) m.Auto.Remove(e);
+        }
+
         bool SaveSoulData(List<string> main)
         {
             string path = SoulPath("owieczka-dusze");
@@ -387,7 +399,8 @@ namespace Owieczka
                 var N = new List<string> { "v\t2", "# Dzienniki, listy i sny zwierzakow." };
                 L.Add("user\tlast\t" + Dt(DateTime.Now));
                 if (speechStartDone) L.Add("user\tmowa_start\t1");          // startowe poziomy mowy juz rozdane
-                foreach (var kv in UserTopics) L.Add("user\ttemat\t" + kv.Key + "\t" + kv.Value);
+                if (WatchApps) foreach (var kv in UserTopics) L.Add("user\ttemat\t" + kv.Key + "\t" + kv.Value);   // przy wylaczonej obserwacji tematy nie sa zapisywane
+                foreach (var m in minds.Values.Concat(loadedMinds)) Przytnij(m);
                 for (int w = 0; w < 2; w++) L.Add("user\thist\t" + w + "\t" + string.Join(";", arriveHist[w].Select(x => x.ToString()).ToArray()));
                 foreach (var m in minds.Values.Concat(loadedMinds))
                 {
@@ -420,8 +433,9 @@ namespace Owieczka
                     if (File.GetLastWriteTime(path).Date < DateTime.Today) File.Copy(path, SoulPath("owieczka-dusze-wczoraj"), true);
                 }
                 CommitProfile(main, L, N);
+                SaveSucceeded();
             }
-            catch (Exception ex) { BlockProfile(path, 0, ex); return false; }
+            catch (Exception ex) { if (!TransientSaveError(ex)) BlockProfile(path, 0, ex); return false; }
             return true;
         }
 

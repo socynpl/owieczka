@@ -265,13 +265,16 @@ namespace Owieczka
                 IPet kisser = Of(a).Social >= Of(b).Social ? a : b, kissed = kisser == a ? b : a;
                 int d = Math.Sign(kissed.CX - kisser.CX); if (d == 0) d = 1;
                 kisser.FaceTo(d); kissed.FaceTo(-d);
-                if (!kisser.Play("kiss")) kisser.Bop();          // nowe klatki: cmok (gdy zwierzak je ma)
+                bool para = kisser is XmlPet && kissed is XmlPet && ((XmlPet)kisser).Has("kiss_give") && ((XmlPet)kissed).Has("kiss_get");
+                if (para) { kisser.Play("kiss_give"); kissed.Play("kiss_get"); }    // calus w parze: daje i dostaje
+                else if (!kisser.Play("kiss")) kisser.Bop();          // nowe klatki: cmok (gdy zwierzak je ma)
                 Later(350, () =>
                 {
                     if (!kisser.Alive || !kissed.Alive) return;
                     EmoteBubble.Show(kisser, "kiss");
                     HeartPuff.Burst((kisser.CX + kissed.CX) / 2, Math.Min(kisser.TopY, kissed.TopY) + 6, 5, true, ScaleK);
-                    if (Of(kissed).Brave < 0.35) { EmoteBubble.Show(kissed, "blush"); kissed.FaceTo(d); kissed.Play("shy"); }     // wstydliwy - odwraca sie zarumieniony
+                    if (para) EmoteBubble.Show(kissed, Of(kissed).Brave < 0.35 ? "blush" : "heart");
+                    else if (Of(kissed).Brave < 0.35) { EmoteBubble.Show(kissed, "blush"); kissed.FaceTo(d); kissed.Play("shy"); }     // wstydliwy - odwraca sie zarumieniony
                     else { EmoteBubble.Show(kissed, "heart"); kissed.Cuddle(); }
                 });
                 Bond(a, b, 0.05); Cheer(a, 0.06); Cheer(b, 0.06);

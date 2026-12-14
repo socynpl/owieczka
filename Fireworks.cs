@@ -479,7 +479,7 @@ namespace Owieczka
         int[] spriteN = { 3, 5, 7, 9 };
         int[] glow; int glowN;
         long lastT;
-        int idleSince = -1;
+        int idleSince; bool idle;                 // osobna flaga: TickCount bywa ujemny (po 24,9 dnia pracy Windows)
 
         public FireworksOverlay()
         {
@@ -582,7 +582,7 @@ namespace Owieczka
                 Style = rnd.Next(5), Color1 = rnd.Next(8), Color2 = rnd.Next(8), Tube = tube
             });
             Fireworks.Play("whoosh");
-            idleSince = -1;
+            idle = false;
             if (!timer.Enabled && IsHandleCreated) timer.Start();
         }
 
@@ -681,10 +681,10 @@ namespace Owieczka
 
             if (rockets.Count == 0 && sparks.Count == 0 && flashes.Count == 0)
             {
-                if (idleSince < 0) idleSince = Environment.TickCount;
-                else if (Environment.TickCount - idleSince > 1000) Close();
+                if (!idle) { idle = true; idleSince = Environment.TickCount; }
+                else if (unchecked(Environment.TickCount - idleSince) > 1000) Close();
             }
-            else idleSince = -1;
+            else idle = false;
         }
 
         void Render()

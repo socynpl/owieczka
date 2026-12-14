@@ -20,7 +20,7 @@ namespace Owieczka
         public bool Schowany(IPet p) { var s = StronaOf(p); return s != null && s.Za && Duzy(s.Przedmiot) && Zaslania(p, s.Przedmiot) > 0.6; }
 
         static bool Duzy(Prop o) { return o is Tree || o is Hut || o is Chest || o is Plant; }
-        static bool Warstwowy(Prop o) { return Duzy(o) || o is Fire || o is Bowl || o is WaterBowl || o is Tub; }
+        static bool Warstwowy(Prop o) { return Duzy(o) || o is Bunk || o is Fire || o is Bowl || o is WaterBowl || o is Tub; }
         static string Nazwa(Prop o)
         {
             if (o is Tree) return "choinką"; if (o is Hut) return "domkiem"; if (o is Chest) return "skrzynią"; if (o is Plant) return "roślinką";
@@ -42,6 +42,8 @@ namespace Owieczka
             if (o is Bowl && (an == "eat" || an.StartsWith("eat"))) { powod = "je z miski"; return true; }
             if (o is WaterBowl && (an == "drink" || an.StartsWith("eat"))) { powod = "pije z miski"; return true; }
             if (o is Fire && t.Cold > 0.4) { powod = "grzeje się przy ognisku"; return false; }
+            if (o is Bunk) { powod = "łóżko: zawsze z przodu"; return false; }                   // za lozkiem zwierzaka nie widac (spiacych rysuje samo lozko)
+            if (Leni(p)) { powod = "odpoczywa: siedzi z przodu"; return false; }
             if (Duzy(o) && Environment.TickCount - strachAt < 20000 && t.Brave < 0.6) { powod = "chowa się ze strachu"; return true; }
             if (Duzy(o) && t.Baby) { powod = "maluch zagląda za " + Nazwa(o); return frnd.Next(100) < 65; }
             // nawyk: zwierzak zwykle wybiera tak jak poprzednio przy takim przedmiocie
@@ -91,6 +93,7 @@ namespace Owieczka
                     if (now - logGlebiaAt > 4000) { logGlebiaAt = now; Social.Log("przed czy za: " + Of(p).Name + " przechodzi " + (za ? "za " : "przed ") + Nazwa(na) + " (" + powod + ")"); }
                 }
                 else if (p.Dragged && s.Za) { s.Za = false; s.Powod = "niesiony przez człowieka"; nowy = true; }
+                else if (s.Za && (Leni(p) || na is Bunk)) { s.Za = false; s.Powod = "odpoczywa: siedzi z przodu"; nowy = true; }   // usiadl na dluzej - wychodzi przed przedmiot
                 if (nowy || force)
                 {
                     if (s.Za) SetWindowPos(xp.Handle, na.Handle, 0, 0, 0, 0, 0x13);          // zwierzak tuz pod przedmiotem
@@ -120,7 +123,7 @@ namespace Owieczka
                 var q = xp; var c = cel;
                 Later(Math.Min(2500, best * 6 + 300), () =>
                 {
-                    if (!q.Alive || c.IsDisposed || q.Dragged) return;
+                    if (!q.Alive || c.IsDisposed || q.Dragged || !q.Free || q.Veil || q.BathLift != 0 || q.CarriedBy != null) return;   // w kapieli, w lozku albo niesiony zostaje
                     q.SnapTo(c.CX); strony.Remove(q);                      // nastepny tik wybierze "za" (strach)
                     q.Play("sit"); q.Hold(4000);
                     EmoteBubble.Show(q, "sweat");

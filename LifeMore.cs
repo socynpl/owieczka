@@ -28,6 +28,19 @@ namespace Owieczka
             if (IsDiagnostic(args)) root = Path.Combine(root, "profil-test", Guid.NewGuid().ToString("N"));
             return Path.Combine(root, "owieczka-pamiec.txt");
         }
+        // Chwilowa blokada pliku przy zapisie (antywirus, OneDrive, kopia zapasowa) nie blokuje profilu na cala sesje:
+        // zapis jest wycofany i ponowiony przy nastepnym autozapisie. Blokada dopiero po 5 nieudanych zapisach z rzedu
+        // albo przy bledzie spojnosci danych (InvalidDataException nie jest IOException).
+        int saveFailures;
+        bool TransientSaveError(Exception ex)
+        {
+            if (!(ex is IOException) || ex is FileNotFoundException || ex is DirectoryNotFoundException) return false;
+            saveFailures++;
+            Social.Log("zapis: chwilowy blad (" + saveFailures + "/5), ponowie przy nastepnym zapisie: " + ex.GetType().Name);
+            return saveFailures < 5;
+        }
+        void SaveSucceeded() { saveFailures = 0; }
+
         void BlockProfile(string file, int row, Exception ex)
         {
             if (ProfileBlocked) return;
@@ -86,6 +99,9 @@ namespace Owieczka
                         saved.Add(new Saved { T = t });
                     }
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "dusza") SoulOn = f[2] == "1";
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "aktualizacje") Aktualizacje.Auto = f[2] != "0";
+                    else if (f[0] == "set" && f.Length >= 4 && f[1] == "aktualizacje-pozniej") { long tk; Aktualizacje.PozniejWersja = f[2]; if (long.TryParse(f[3], System.Globalization.NumberStyles.Integer, IC, out tk) && tk > 0 && tk < DateTime.MaxValue.Ticks) Aktualizacje.PozniejDo = new DateTime(tk); }
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "mysli") { int tk; if (int.TryParse(f[2], out tk) && tk >= 0 && tk <= 2) Thoughts = tk; }
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "rozmownosc") { int tk; if (int.TryParse(f[2], out tk) && tk >= 0 && tk <= 3) Talk = tk; }
                     else if(f.Length>=3 && f[0]=="set" && f[1]=="wsparcie") SupportMode=ReadSupportMode(f[2]);
                     else if(f.Length>=3 && f[0]=="set" && f[1]=="autoTalk") AutoTalk=f[2]=="1";
@@ -240,6 +256,9 @@ namespace Owieczka
                 lines.Add("set\topieka\t" + CareText());
                 lines.Add("set\tdusza\t" + (SoulOn ? "1" : "0"));
                 lines.Add("set\trozmownosc\t" + Talk);
+                lines.Add("set\tmysli\t" + Thoughts);
+                lines.Add("set\taktualizacje\t" + (Aktualizacje.Auto ? "1" : "0"));
+                if (Aktualizacje.PozniejWersja != "") lines.Add("set\taktualizacje-pozniej\t" + Aktualizacje.PozniejWersja.Replace('\t', ' ') + "\t" + Aktualizacje.PozniejDo.Ticks.ToString(IC));
                 lines.Add("set\twsparcie\t"+SupportMode);
                 lines.Add("set\tautoTalk\t"+(AutoTalk?"1":"0"));
             lines.Add("set\toffline\t"+(OfflineStories?"1":"0"));
@@ -288,9 +307,9 @@ namespace Owieczka
                 foreach (var b in pendingBonds)                  // znajomosci, ktore jeszcze czekaja na swoich zwierzakow
                     lines.Add(string.Join("\t", new[] { "bond", b.Item1, b.Item2, S(b.Item3) }));
                 if (soulStarted && SoulOn) SaveSoulData(lines);
-                else CommitProfile(lines, null, null);
+                else { CommitProfile(lines, null, null); SaveSucceeded(); }
             }
-            catch (Exception ex) { BlockProfile(SavePath, 0, ex); }
+            catch (Exception ex) { if (!TransientSaveError(ex)) BlockProfile(SavePath, 0, ex); }
         }
 
         void AutoSave(List<IPet> all, int now)
@@ -433,10 +452,12 @@ namespace Owieczka
             if (!music && dancing)
             {
                 dancing = false;
+                MuzykaKoniec();
                 foreach (var p in all) if (p.Free && rnd.Next(100) < 50) EmoteBubble.Show(p, "star");
                 Social.Log("muzyka ucichla");
             }
             if (!dancing) return;
+            MuzykaSesje(all, now, busy);
 
             // glosna muzyka budzi spiochy
             if (pk > 0.6) { if (loudSince == 0) loudSince = now; } else loudSince = 0;
@@ -457,26 +478,7 @@ namespace Owieczka
             if (!beat) return;
             lastBeat = now;
             beatNo++;
-            foreach (var p in all)
-            {
-                if (!p.Free || busy(p) || p.Sleeping) continue;
-                var t = Of(p);
-                if (Lullaby) continue;                                   // przy kolysance nikt nie skacze
-                double groove = 0.25 + t.Playful * 0.4 + t.Energy * 0.3 - t.Tired * 0.4 + (FavSongPlaying(t) ? 0.4 : 0);
-                if (rnd.NextDouble() > groove) continue;
-                if (RobotMusic)
-                {
-                    // stary komputer: sztywny taniec robota - zwrot w lewo, zwrot w prawo, tupniecie
-                    if (beatNo % 4 == 3) { if (!p.Play("stomp")) p.Bop(); }
-                    else p.FaceTo(beatNo % 2 == 0 ? 1 : -1);
-                }
-                else if (beatNo % 8 == 0) p.TurnAround();
-                else p.Bop();
-                Note(p, "dance");
-                if (rnd.Next(100) < 12) EmoteBubble.Show(p, "note");
-                t.Tired = Math.Min(1, t.Tired + 0.004);
-                Cheer(p, 0.01);
-            }
+            MuzykaRytm(all);                                     // tylko tanczacy w sesji (Lenistwo.cs)
         }
 
         // ------------------------------------------------- wspolne spanie noca

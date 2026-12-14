@@ -122,7 +122,9 @@ namespace Owieczka
             ScarfPrefs[Title] = Scarf;
             var nb = (Bitmap)origSheet.Clone();
             RecolorScarf(nb, Scarf);
+            var stary = Sheet;
             Sheet = nb;
+            if (stary != null && stary != origSheet && stary != nb) stary.Dispose();     // poprzedni kolor nie zostaje w pamieci
             ClearFrames();          // stare klatki zostaja u zwierzakow do najblizszej zmiany klatki
         }
 
@@ -240,8 +242,11 @@ namespace Owieczka
 
         public static PetDef Load(string path)
         {
-            var doc = new XmlDocument();
-            doc.Load(path);
+            // obcy plik zwierzaka: bez DTD i zewnetrznych odwolan, z limitem wielkosci (nasze maja ok. 7 MB)
+            if (new FileInfo(path).Length > 64L * 1024 * 1024) throw new Exception("Plik zwierzaka jest za duży (ponad 64 MB).");
+            var doc = new XmlDocument { XmlResolver = null };
+            using (var xr = XmlReader.Create(path, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 80L * 1024 * 1024 }))
+                doc.Load(xr);
             var root = doc.DocumentElement;
             if (root == null || root.LocalName != "animations")
                 throw new Exception("To nie jest plik zwierzaka (brak głównego elementu <animations>).");
@@ -263,6 +268,8 @@ namespace Owieczka
             using (var ms = new MemoryStream(Convert.FromBase64String(b64)))
             using (var raw = new Bitmap(ms))
             {
+                if (raw.Width > 8192 || raw.Height > 32768 || (long)raw.Width * raw.Height > 120L * 1000 * 1000)
+                    throw new Exception("Grafika zwierzaka jest za duża (" + raw.Width + "x" + raw.Height + ").");
                 d.Sheet = new Bitmap(raw.Width, raw.Height, PixelFormat.Format32bppArgb);
                 using (var g = Graphics.FromImage(d.Sheet)) g.DrawImage(raw, 0, 0, raw.Width, raw.Height);
             }
@@ -1033,8 +1040,28 @@ namespace Owieczka
             return StartAnimRaw(a, spawnChilds);
         }
 
+        // diagnostyka (--animacje-log): kazda zmiana animacji z czasem poprzedniej i miejscem w programie, ktore ja wlaczylo
+        public static bool AnimLog;
+        int animLogAt;
+        void LogAnim(AnimDef a0)
+        {
+            int now = Environment.TickCount;
+            string kto = "xml";
+            var st = new System.Diagnostics.StackTrace(2, false);
+            for (int i = 0; i < st.FrameCount && i < 14; i++)
+            {
+                var mb = st.GetFrame(i).GetMethod(); if (mb == null) continue;
+                var t = mb.DeclaringType; string tn = t == null ? "?" : t.Name;
+                if (t == typeof(XmlPet) || tn.StartsWith("<")) continue;
+                kto = (t.DeclaringType != null ? t.DeclaringType.Name : tn) + "." + mb.Name; break;
+            }
+            Social.Log("anim: " + Def.DisplayName + "#" + GetHashCode() % 1000 + " " + (anim != null ? anim.Name : "-") + " -> " + a0.Name + " po " + (animLogAt == 0 ? 0 : unchecked(now - animLogAt)) + " ms [" + kto + "]");
+            animLogAt = now;
+        }
+
         bool StartAnimRaw(AnimDef a0, bool spawnChilds)
         {
+            if (AnimLog && !isChild) LogAnim(a0);
             var a = Map(a0);
             int id = a0.Id;
             anim = a;
@@ -1311,7 +1338,7 @@ namespace Owieczka
         {
             if (frame == null) frame = Def.GetFrame(anim != null ? anim.Frames[0] : 0, scale, flipped);
             Draw(frame, Veil ? (byte)0 : (byte)Math.Round(opacity * 255), x, y + (int)Math.Round(offY) + BathLift);
-            if (!Veil) Nakladki.Update(this, frameIdx, flipped, x, y + (int)Math.Round(offY), scale);    // lapy nad partnerem (przytulanie, masaz)
+            Nakladki.Update(this, Veil ? -1 : frameIdx, flipped, x, y + (int)Math.Round(offY), scale);    // lapy nad partnerem; schowany zwierzak chowa tez lapy    // lapy nad partnerem (przytulanie, masaz)
         }
 
         // ------------------------------------------------------- fizyka skoku

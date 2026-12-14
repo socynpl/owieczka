@@ -198,7 +198,7 @@ namespace Owieczka
         public bool Take(IPet p, bool baby = false)
         {
             var xp = p as XmlPet;
-            if (xp == null || !FreeFor(p, baby)) return false;
+            if (IsDisposed || xp == null || !FreeFor(p, baby)) return false;      // sprzatniete lozko nie moze schowac zwierzaka na zawsze
             if (Bottom == null)
             {
                 Bottom = p; xp.SnapTo(BedCX); p.Doze(); xp.Veil = true; xp.Repaint();
@@ -262,7 +262,7 @@ namespace Owieczka
             if (creak > 0)
             {
                 float dx = creakDx[3 - creak];
-                g.MultiplyTransform(new Matrix(1, 0, -dx / 160f, 1, dx * f + dx * oy / 160f, 0));
+                using (var mx = new Matrix(1, 0, -dx / 160f, 1, dx * f + dx * oy / 160f, 0)) g.MultiplyTransform(mx);
             }
             Lozkowe.Draw(g, "lozko-tyl", 0, oy, f);
             if (Top != null) Lozkowe.DrawPet(g, "poza-gora-" + Lozkowe.Species(Top), Top, 0, oy, f);
