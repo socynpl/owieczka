@@ -1,0 +1,173 @@
+// Generowane z teksty/*.txt przez przygotuj.py
+namespace Owieczka {
+    partial class Life {
+        static readonly string[][] NewWords = {
+            new[] { "Jak miło!", "Chodź bliżej." },
+            new[] { "No dalej!", "A jak!" },
+            new[] { "A gdyby tak…", "Tak sobie marzę…" },
+            new[] { "Chrup, chrup!", "Palce lizać!" },
+            new[] { "Jeśli chcesz…", "Tylko cichutko." },
+            new[] { "No dobra.", "No pięknie." },
+            new[] { "Kto pierwszy?", "Uwaga, start!" },
+            new[] { "Mam oko.", "Wszystko gra." },
+        };
+        static void ExtraSpeech() {
+            Tp("odmowa_zabawy_glod", 3, 0, "Najpierw obiad!", "Brzuch mi burczy.", "Po jedzeniu, dobrze?", "Teraz szukam przekąski.");
+            Tp("odmowa_zabawy_glod", 4, 0, "Na pusty brzuszek kiepsko mi się biega.", "Chętnie, ale najpierw coś zjem.", "Zaraz, mój brzuch właśnie woła o pomoc.", "Teraz wolę poszukać czegoś do chrupania.", "Zabawa poczeka, a głód już nie bardzo.", "Daj mi najpierw coś przegryźć, dobrze?");
+            Tp("odmowa_zabawy_glod", 5, 0, "W berka? Mój brzuszek tak burczy, że od razu mnie znajdziesz.", "Na razie ścigam się tylko z głodem. I chyba przegrywam.", "Gdy mówisz o zabawie, ja widzę przed sobą wielkie jabłko.", "Chcę pobiegać, tylko łapki czekają na śniadanie. Albo na obiad.", "W głowie już biegnę, a brzuch mówi, że najpierw trzeba coś zjeść.", "Gdyby to była zabawa w szukanie przekąsek, już by mnie tu nie było.");
+            Tp("odmowa_zabawy_humor", 3, 0, "Dziś nie mam chęci.", "Wolę popatrzeć.", "Może później, co?", "Teraz mi się nie chce.");
+            Tp("odmowa_zabawy_humor", 4, 0, "Dzięki za zaproszenie. Dzisiaj odpuszczę.", "Wolę teraz chwilkę pobyć w ciszy.", "Nie mam ochoty na zabawę, ale możesz tu zostać.", "Jakoś mnie dziś nie ciągnie do gonitwy.", "Tym razem popatrzę sobie z boku.", "Zagrajmy kiedy indziej, dobrze?");
+            Tp("odmowa_zabawy_humor", 5, 0, "Lubię się z Tobą bawić. Tylko akurat teraz mam ochotę na odrobinę spokoju.", "Czasem wolę patrzeć, jak inni biegają. Dziś jest właśnie taki dzień.", "Nawet moja ulubiona zabawa może dziś poczekać. Posiedzę tu sobie.", "Nie wiem, na co mam ochotę. Wiem tylko, że dziś wolę coś cichego.", "Miło, że o mnie pamiętasz. Tym razem będę kibicować z daleka.", "Chętnie zostanę w pobliżu. Do zabawy jakoś mi dziś daleko.");
+            Tp("odmowa_zabawy_obraza", 3, 0, "Jeszcze się gniewam.", "Potrzebuję chwili.", "Najpierw zgoda.", "Jeszcze mi przykro.");
+            Tp("odmowa_zabawy_obraza", 4, 0, "Nie umiem się bawić, kiedy się gniewam.", "Zaczekaj, jeszcze mi nie przeszło.", "Najpierw pogadajmy o tym, co się stało.", "Chcę się uspokoić, zanim zaczniemy zabawę.", "Na razie potrzebuję trochę miejsca.", "Nie chcę teraz biegać. Wciąż mi smutno.");
+            Tp("odmowa_zabawy_obraza", 5, 0, "Chcę znów się z Tobą śmiać. Najpierw muszę ochłonąć.", "Pamiętam, jak dobrze się razem bawimy. Ale pamiętam też, co mnie zabolało.", "Łatwiej mi będzie wrócić do zabawy, gdy już się pogodzimy.", "Gniew jeszcze siedzi mi w brzuchu. Daj mi chwilkę, niech sobie pójdzie.", "Widzę, że chcesz się bawić. Mnie bardziej przyda się teraz spokojna rozmowa.", "Nie chcę się kłócić w środku zabawy. Poczekam, aż złość mi minie.");
+            Tp("odmowa_zabawy_zajety", 3, 0, "Kończę coś!", "Mam teraz zajęcie.", "Poczekasz chwilkę?", "Jeszcze chwilka pracy.");
+            Tp("odmowa_zabawy_zajety", 4, 0, "Chcę skończyć to, co zacz[ąłem|ęłam].", "Mam teraz pełne łapki roboty.", "Daj mi chwilkę, bo zgubię wątek.", "Mam już plan na tę chwilę. Może później?", "Pobawmy się, jak skończę swoją sprawę.", "Teraz muszę się na czymś skupić.");
+            Tp("odmowa_zabawy_zajety", 5, 0, "Jak teraz pobiegnę, zaraz zapomnę, co było do zrobienia.", "Jedna sprawa naraz. Najpierw ta tutaj, a potem pomyślę o zabawie.", "Kusi mnie, żeby wszystko zostawić i pobiec. Ale tak blisko już do końca!", "Próbuję się skupić, a tu takie zaproszenie! Dokończę swoje, dobrze?", "Zostawię sobie zabawę na deser. Teraz mam już czym zająć łapki.", "Nie chcę zaczynać dwóch rzeczy i żadnej nie skończyć. Daj mi chwilę.");
+            Tp("odmowa_zabawy_zmeczenie", 3, 0, "Oczka mi się kleją.", "Może po drzemce?", "Łapki chcą spać.", "Ziewam zamiast biegać.");
+            Tp("odmowa_zabawy_zmeczenie", 4, 0, "Teraz marzy mi się miękkie posłanie.", "Daj mi odpocząć, ledwo stoję.", "Jeszcze jeden krok i chyba zasnę.", "Na razie mam siłę tylko na ziewanie.", "Lubię tę zabawę, ale muszę odsapnąć.", "Mogę popatrzeć, jeśli nie trzeba biegać.");
+            Tp("odmowa_zabawy_zmeczenie", 5, 0, "Do chowanego świetnie się teraz nadaję. Schowam się i zasnę.", "Mój ogonek już odpoczywa. Chyba też pójdę w jego ślady.", "Zrobię dziś przerwę. Chcę mieć siłę, żeby potem naprawdę się pobawić.", "Na samą myśl o gonitwie ziewam. To chyba pora na drzemkę.", "Nawet gdyby meta była tuż obok, wolał[bym|abym] się przy niej położyć.", "Zapraszasz mnie w samym środku wielkiego ziewnięcia. Może po drzemce?");
+            Tp("zabawa_zaproszenie", 3, 0, "Ty gonisz?", "Jedna rundka?", "Berek czy chowany?", "Masz ochotę pobiegać?");
+            Tp("zabawa_zaproszenie", 4, 0, "{Kto}, ścigamy się do brzegu?", "Mam pomysł. Ty się chowasz, a ja szukam!", "Chcesz się pobawić? Ty wybierasz w co.", "Zrobimy wyścig na małe kroczki?", "Kto się zaśmieje, ten goni. Grasz?", "Pokażesz mi swoją ulubioną zabawę?");
+            Tp("zabawa_zaproszenie", 5, 0, "Możemy zagrać w lustro. Ty robisz krok, a ja próbuję dokładnie tak samo.", "Pobiegniemy razem? Tym razem spróbujmy dotrzeć do mety równo.", "Mam ochotę na chowanego. Mogę liczyć powoli, aż do dziesięciu!", "Znasz taką zabawę, że trzeba iść najciszej na świecie? Spróbujemy?", "Wymyślmy własną grę. Pierwszą zasadę wymyślasz Ty, drugą ja.", "Co powiesz na wyścig bez biegania? Tylko malutkie kroczki!");
+            Tp("tesknota_za", 3, 0, "Tak mi brak {kogo_d}…", "Czy {kto} wróci?", "Kiedy znów zobaczę {kogo}?", "Tęskno mi za {kim}.");
+            Tp("tesknota_za", 4, 0, "Ciekawe, czy {kto} czasem o mnie myśli.", "Bez {kogo_d} zrobiło się tu cicho.", "Przydałoby mi się teraz spotkanie z {kim}.", "Chętnie opowiem {komu}, co u mnie.", "Chyba najbardziej brakuje mi teraz {kogo_d}.", "Wypatruję {kogo_d} od jakiegoś czasu.");
+            Tp("tesknota_za", 5, 0, "Mam tyle do opowiedzenia, a {kogo_d} ciągle nie widać.", "Czasem coś mi się spodoba i od razu chcę to pokazać {komu}.", "Ciągle zerkam w bok. Może tym razem zobaczę {kogo}?", "Dobrze byłoby znów usiąść z {kim} i nigdzie się nie spieszyć.", "Właśnie wymyśl[iłem|iłam] zabawę dla dwojga. Gdzie jest {kto}?", "Chyba zostawię obok trochę miejsca. Może {kto} tu zajrzy.");
+            Tp("deszcz", 3, 0, "Kap, kap… mokro.", "Pada mi na nos!", "Gdzie tu sucho?", "Uch, te krople!");
+            Tp("deszcz", 4, 0, "Poszukam miejsca, gdzie nie kapie.", "Wolał[bym|abym] popatrzeć na deszcz spod dachu.", "Jedna kropla wystarczy mi na cały nos.", "Chyba poczekam, aż trochę przeschnie.", "Nie lubię, kiedy woda łaskocze mnie w uszy.", "Słyszę deszcz. Przydałby się dach.");
+            Tp("deszcz", 5, 0, "Deszcz brzmi całkiem ładnie, kiedy siedzi się po suchej stronie okna.", "Właśnie próbuję przejść między kroplami. Chyba są szybsze ode mnie.", "Gdybym mia[ł|ła] parasol, wystawałby spod niego tylko czubek nosa.", "Zaczynam rozumieć, po co domkom takie szerokie dachy.", "Ciekawi mnie, dokąd płynie ta woda. Sprawdzę, jak już przestanie padać.", "Kropel jest tyle, że nawet jak stoję w miejscu, wchodzę prosto pod następną.");
+            Tp("deszcz_fajny", 3, 0, "Ale chlupie!", "Łapię kropelki!", "Deszcz gra!", "Jeszcze kropla!");
+            Tp("deszcz_fajny", 4, 0, "Posłuchaj, każda kropla stuka inaczej!", "Chcę złapać kroplę na czubek nosa.", "W deszczu aż chce mi się podskakiwać.", "Lubię ten szelest, kiedy pada.", "Ktoś tam na górze świetnie gra na bębenku.", "Kałuże to takie małe lusterka!");
+            Tp("deszcz_fajny", 5, 0, "Najpierw słyszę jedną kroplę. Potem próbuję je liczyć i już się gubię.", "Gdyby krople zostawiały ślady, całe niebo byłoby w kropki.", "Mam własną orkiestrę. Krople stukają, a ja wystukuję rytm łapką.", "W deszczu najbardziej lubię chwilę, kiedy cichnie i nagle znów zaczyna grać.", "Wiesz, co jest najlepsze w kałuży? To, że można wskoczyć prosto w niebo!", "Każda kropla spada tylko raz. A mogę tak słuchać bez końca.");
+            Tp("miejsce_dobre", 3, 0, "Tu zostanę.", "Lubię ten kącik.", "O, moje miejsce!", "Tu mi przytulnie.");
+            Tp("miejsce_dobre", 4, 0, "Tu jakoś łatwiej mi odetchnąć.", "W tym miejscu od razu robi mi się lżej.", "Lubię tu wracać, choćby na chwilę.", "Tu najchętniej podwijam łapki pod siebie.", "To miejsce dobrze mi się kojarzy.", "Właśnie tutaj mam ochotę przysiąść.");
+            Tp("miejsce_dobre", 5, 0, "Znam już ten kawałek świata. Kiedy tu wracam, łapki same zwalniają.", "Mogę wędrować daleko, a i tak najbardziej cieszę się z powrotu tutaj.", "Nie wiem, co ma w sobie ten kąt. Wystarczy tu usiąść i już mi lepiej.", "Gdyby można było schować miejsce do kieszeni, wybrał[bym|abym] właśnie to.", "To dobre miejsce na chwilę ciszy. I na drugą chwilę też.", "Zawsze zostawiam tu odrobinę miejsca obok. Na wypadek, gdyby ktoś chciał przysiąść.");
+            Tp("miejsce_zle", 3, 0, "Wolę dalej.", "Nie tutaj…", "Tu mi nieswojo.", "Ominę ten kąt.");
+            Tp("miejsce_zle", 4, 0, "Coś mi się tu nie podoba.", "Stąd mam ochotę szybko odejść.", "Wolę posiedzieć kawałek dalej.", "To miejsce źle mi się kojarzy.", "Tutaj jakoś trudno mi się rozluźnić.", "Chyba wybiorę dzisiaj inny kącik.");
+            Tp("miejsce_zle", 5, 0, "Może kiedyś polubię to miejsce. Na razie dobrze mi się je omija.", "Wystarczy, że się tu znajdę, a już rozglądam się za innym kątem.", "Próbuję przypomnieć sobie coś miłego z tego miejsca. Jeszcze chwilę to potrwa.", "Gdybym rysowa[ł|ła] mapę, poprowadz[iłbym|iłabym] ścieżkę trochę dalej stąd.", "Łapki same skręcają w drugą stronę. Chyba posłucham ich rady.", "Nie wszędzie trzeba się zatrzymywać. Ten kawałek drogi wolę przejść szybko.");
+            Tp("dasy_jeszcze", 3, 0, "Daj mi chwilę.", "Jeszcze mnie boli.", "Poczekaj, proszę.", "Powoli, dobrze?");
+            Tp("dasy_jeszcze", 4, 0, "Słyszę Cię, ale jeszcze się gniewam.", "Potrzebuję chwili, żeby mi przeszło.", "Dziękuję za przeprosiny. Jeszcze mi przykro.", "Chcę się pogodzić, tylko nie od razu.", "Porozmawiajmy za chwilkę, dobrze?", "Jeszcze nie mam ochoty na przytulanie.");
+            Tp("dasy_jeszcze", 5, 0, "Twoje słowa już do mnie dotarły. Teraz muszę je sobie poukładać.", "Chciał[bym|abym] powiedzieć, że już dobrze. Na razie mogę powiedzieć, że słucham.", "Trochę mi lżej, gdy to mówisz. Z resztą daj mi jeszcze chwilę.", "Słyszę przeprosiny i to dla mnie ważne. Nadal jednak jest mi przykro.", "Kiedy się gniewam, trudno mi znaleźć dobre słowa. Spróbuję za chwilkę.", "Nie chcę odpowiedzieć ze złości. Usiądę tu i odetchnę.");
+            Tp("powitanie_przyjaciela", 3, 0, "O, {kto}! Nareszcie!", "Hej, brakowało mi Ciebie!", "Ale niespodzianka!", "Znowu razem!");
+            Tp("powitanie_przyjaciela", 4, 0, "{Kto}, tak dobrze Cię widzieć!", "Wreszcie mogę Ci wszystko opowiedzieć.", "Cześć! Co u Ciebie przez ten cały czas?", "Zostaniesz ze mną na chwilkę?", "Od razu mi weselej, gdy Cię widzę.", "Jak miło znów być obok Ciebie.");
+            Tp("powitanie_przyjaciela", 5, 0, "Mam tyle do opowiedzenia, że nie wiem, od czego zacząć. Może Ty zaczniesz?", "Wiesz, ile razy chciał[em|am] Ci coś pokazać? A teraz wreszcie mogę!", "Widzę Cię i od razu przypomina mi się nasza zabawa. Powtórzymy ją?", "{Kto}, poznaję Cię z daleka. Ale z bliska cieszę się jeszcze bardziej.", "Tyle czasu osobno, a wystarczy jedno spojrzenie i znów jesteśmy razem.", "Prawie zapomnia[łem|łam], jak miło mieć Cię przy sobie. Prawie!");
+            Tp("dzien_dobry", 3, 0, "Już po śnie!", "Witam świat!", "Oczy otwarte!", "Pora wstawać!");
+            Tp("dzien_dobry", 4, 0, "Dobrze mi się spało. A Tobie?", "Przeciągnę się aż po same uszy.", "Mam dziś zapas siły na zabawę.", "Co zrobimy najpierw po takiej drzemce?", "Wyspa[łem|łam] się za wszystkie czasy!", "Otwieram oczy i od razu się uśmiecham.");
+            Tp("dzien_dobry", 5, 0, "Najpierw budzi się nos, potem uszy. Dziś nawet łapki wstały bez marudzenia.", "Jeszcze przez chwilę pamięta[łem|łam] sen. Potem otworzy[łem|łam] oczy i zrobiło się ciekawiej.", "Po takim śnie mam ochotę sprawdzić, co zmieniło się tu przez noc.", "Dobrze się budzić, kiedy jest do kogo powiedzieć dzień dobry.", "Nie wiem, co dziś będzie najciekawsze. Lubię ten moment, kiedy wszystko jest możliwe.", "Wsta[łem|łam] z taką energią, że nawet przeciąganie wyszło mi dwa razy.");
+            Tp("niewyspany", 3, 0, "Jeszcze momencik…", "Sen mi uciekł.", "Gdzie poduszka?", "Ziewam i ziewam.");
+            Tp("niewyspany", 4, 0, "Chyba brakuje mi kawałka snu.", "Jedno oko już wstało, drugie jeszcze śpi.", "Potrzebuję jeszcze krótkiej drzemki.", "Dopiero się budzę, mów do mnie powoli.", "Ziewanie idzie mi dziś lepiej niż chodzenie.", "Czy mogę jeszcze na chwilkę zamknąć oczy?");
+            Tp("niewyspany", 5, 0, "Już prawie udało mi się wstać. Potem przypomnia[łem|łam] sobie, jak miękko było przed chwilą.", "Mam wrażenie, że noc skończyła się w połowie zdania.", "Chciał[bym|abym] wrócić do snu na samą końcówkę. Może tam było coś ważnego.", "Oczy otwarte, uszy słuchają, tylko myśli zostały pod kocykiem.", "Jeśli dziś będę iść powoli, to dlatego, że niosę ze sobą resztkę snu.", "Pomyśla[łem|łam], że policzę do trzech i wstanę. Na razie przeciągam jedynkę.");
+            Tp("dzien_zly", 3, 0, "Trudny poranek.", "Nie mój dzień…", "Dziś wolniutko.", "Jakoś mi markotno.");
+            Tp("dzien_zly", 4, 0, "Dziś łatwo mnie wyprowadzić z równowagi.", "Zacznę ten dzień od chwili ciszy.", "Mam nadzieję, że za chwilę będzie mi lżej.", "Coś mi dziś ciąży na sercu.", "Nie mam dziś głowy do hałasu.", "Przydałoby mi się teraz coś miłego.");
+            Tp("dzien_zly", 5, 0, "Może początek dnia mi nie wyszedł, ale cała reszta jest jeszcze do uratowania.", "Dzisiaj zacznę od jednej małej rzeczy. Na całą resztę przyjdzie czas.", "Po obudzeniu został mi jakiś smutek. Posiedzę z nim chwilę, może minie.", "Zdarzają się takie dni, kiedy nawet ciche dźwięki są za głośne. Ten chyba do nich należy.", "Jeszcze nie mam ochoty się uśmiechać. Za to chętnie posiedzę obok Ciebie.", "Spróbuję znaleźć dziś choć jedną rzecz, która mnie rozśmieszy. Na początek wystarczy jedna.");
+            Tp("figiel", 3, 0, "Psst! Skarb w domku!", "W domku jest skarb!", "Skarb! Tam, w domku!", "Psst, w domku ukryli skarb!");
+            Tp("figiel", 4, 0, "Podobno w domku czeka na nas skarb.", "Pochyl się, powiem Ci coś. W domku jest skarb!", "Słuchaj, w domku ukryto skarb!", "Wiesz, gdzie jest skarb? W domku!");
+            Tp("figiel", 5, 0, "Wyobraź sobie, że ktoś schował skarb w domku. I to w naszym!", "Nie rozpowiadaj tego po całym ekranie, ale w domku podobno leży skarb.", "Mam wiadomość dla poszukiwaczy przygód. W domku jest ukryty skarb!", "Wiesz, czego podobno brakuje na mapie skarbów? Naszego domku. Tam jest skarb!");
+            Tp("figiel_prawda", 3, 0, "Skarb to był żart. Przepraszam.", "Zmyśl[iłem|iłam] ten skarb. Wybacz.", "Przepraszam za żart ze skarbem.", "Tego skarbu nie ma. Przepraszam.");
+            Tp("figiel_prawda", 4, 0, "To ja wymyśl[iłem|iłam] skarb w domku. Przepraszam.", "Głupio mi. Opowieść o skarbie była zmyślona.", "Przepraszam, w domku nie ma żadnego skarbu.", "Chcę to odkręcić. Ten skarb to mój wymysł.");
+            Tp("figiel_prawda", 5, 0, "Chciał[em|am] Cię rozśmieszyć. Zamiast tego wprowadzi[łem|łam] Cię w błąd z tym skarbem. Przepraszam.", "Pamiętasz skarb w domku? Istniał tylko w mojej głowie. Wybacz mi.", "Muszę Ci coś powiedzieć, zanim zaczniesz szukać. Skarb to był żart. Przepraszam.", "To ja zmyśl[iłem|iłam] historię o skarbie. Następnym razem od razu powiem, że żartuję.");
+            Tp("sekret", 3, 0, "Tylko Tobie powiem, że {fraza}.", "Sza… {fraza}.", "Między nami, {fraza}.", "Cicho, to sekret. {Fraza}.");
+            Tp("sekret", 4, 0, "Niech to zostanie między nami. {Fraza}.", "W zaufaniu powiem Ci, że {fraza}.", "Mam dla Ciebie sekret. {Fraza}.", "Psst, nikomu więcej nie mów, że {fraza}.");
+            Tp("sekret", 5, 0, "Podejdź bliżej, bo chcę Ci coś szepnąć. {Fraza}.", "Ufam Ci, więc powiem Ci coś po cichu. {Fraza}.", "To jest opowieść tylko dla Twoich uszu. {Fraza}.", "Chcę się z Tobą czymś podzielić. {Fraza}. Niech to zostanie między nami.");
+            Tp("odp_figiel", 3, 0, "Skarb? Gdzie?", "Naprawdę w domku?", "Nie żartujesz?", "Jaki skarb?");
+            Tp("odp_figiel", 4, 0, "A skąd wiesz o tym skarbie?", "Czekaj, chyba znam ten uśmieszek.", "Czy to czasem nie jest żart?", "W domku? Teraz mnie zaciekawia ta historia.");
+            Tp("odp_figiel", 5, 0, "Skarb brzmi kusząco. Tylko dlaczego mówisz to tak tajemniczo?", "Zaraz, zaraz. Skąd taka pewność, że tam coś jest?", "Już sobie wyobrażam całą skrzynię. A może to tylko kamyk?", "Poszukam, gdy będę mieć pewność, że mówisz serio.");
+            Tp("odp_figiel_prawda", 3, 0, "Dzięki za prawdę.", "Aha, to żart.", "Teraz rozumiem.", "Już wiem, o co chodzi.");
+            Tp("odp_figiel_prawda", 4, 0, "Dobrze, że mi o tym mówisz.", "Następnym razem uprzedź mnie, dobrze?", "To już nie będę szukać skarbu.", "Lubię żarty, kiedy wszyscy się śmieją.");
+            Tp("odp_figiel_prawda", 5, 0, "Dzięki za wyjaśnienie. Wolał[bym|abym] wiedzieć od początku, że to zabawa.", "Szkoda, że skarbu nie ma. Dobrze, że przynajmniej znam już prawdę.", "Możemy kiedyś poszukać skarbu na niby. Tylko umówmy się wcześniej.", "Trochę mi żal tej przygody. Ale cieszę się, że udało nam się to wyjaśnić.");
+            Tp("odp_sekret", 3, 0, "Ani słówka.", "Zachowam to dla siebie.", "Między nami.", "Nikomu nie powiem.");
+            Tp("odp_sekret", 4, 0, "Możesz mi zaufać. Nic nie powiem.", "Dziękuję za zaufanie. Będę milczeć.", "Nie przekażę tego dalej.", "To zostaje tylko między nami.");
+            Tp("odp_sekret", 5, 0, "Nie musisz się martwić, że ktoś usłyszy to ode mnie.", "Dziękuję, że właśnie mnie chcesz to powierzyć. Zachowam to dla siebie.", "Kiedy ktoś mnie zapyta, opowiem mu o czymś innym.", "Umiem słuchać i umiem milczeć. Twój sekret jest u mnie bezpieczny.");
+            Tp("odp_smutek", 3, 0, "Jestem obok.", "Dziękuję, że mówisz.", "Mogę posiedzieć obok.", "Rozumiem. Posiedzę tu.");
+            Tp("odp_smutek", 4, 0, "Mnie też czasem bywa smutno.", "Możemy przez chwilę pomilczeć razem.", "Jeśli chcesz, zostanę tu obok.", "Nie musisz się przy mnie uśmiechać.");
+            Tp("odp_smutek", 5, 0, "Czasem nie wiem, co powiedzieć. Ale mogę po prostu być blisko.", "Kiedy jest mi smutno, lubię czyjąś obecność. Może Tobie też będzie tak raźniej.", "Dziękuję za odpowiedź. To ważne wiedzieć, jak się czujesz.", "Nie będę Cię na siłę rozweselać. Możemy pobyć tak, jak jest.");
+            Tp("odp_sily", 3, 0, "Powolutku.", "Odpocznij sobie.", "To bez pośpiechu.", "Zróbmy przerwę.");
+            Tp("odp_sily", 4, 0, "Dzisiaj możemy robić wszystko wolniej.", "To posiedzę tu cichutko.", "Odpoczynek też jest ważny.", "Nie musimy się z niczym spieszyć.");
+            Tp("odp_sily", 5, 0, "Bywają dni, kiedy siły wystarcza tylko na małe rzeczy. To też dobrze.", "Mam pomysł na coś lekkiego. Przez chwilę po prostu nic nie róbmy.", "Czasem po odpoczynku łatwiej wrócić do swoich spraw. Mamy czas.", "W takim razie zostawię wielkie wyprawy na inny dzień.");
+            Tp("odp_potem", 3, 0, "Dobrze, rozumiem.", "W porządku, poczekam.", "Może innym razem.", "Dobrze, odpocznę.");
+            Tp("odp_potem", 4, 0, "Rozumiem, że teraz masz swoje sprawy.", "Posiedzę sobie spokojnie. Dziękuję za odpowiedź.", "Możemy do tego wrócić później.", "Dobrze, znajdę sobie wygodne miejsce.");
+            Tp("odp_potem", 5, 0, "Chętnie spędzę z Tobą chwilę, kiedy będziesz mieć czas. Na razie odpocznę.", "Dziękuję, że dajesz mi znać. Teraz spróbuję się wygodnie ułożyć.", "Rozumiem. Jeszcze będzie okazja, żeby posiedzieć razem.", "Poszukam dla siebie spokojnego kąta. Nie musisz się spieszyć.");
+            Tp("odp_praca", 3, 0, "Dużo pracy? Ojej.", "Trzymam kciuki!", "Powodzenia!", "Cichutko już.");
+            Tp("odp_praca", 4, 0, "Nie przeszkadzam. Powodzenia w pracy!", "To ja zajmę się swoimi sprawami.", "Dobrze wiedzieć. Dam Ci trochę spokoju.", "Oby praca szła Ci dziś lekko.");
+            Tp("odp_praca", 5, 0, "To ja będę kibicować z tego kącika. Całkiem po cichu.", "Kiedy mam dużo do zrobienia, zaczynam od małej rzeczy. Trzymam za Ciebie kciuki.", "Zostawię nasze zabawy na później. Oby udało się znaleźć czas na oddech.", "Dziękuję za chwilę rozmowy w takim pracowitym dniu.");
+            Tp("odp_neutralna", 3, 0, "Aha, rozumiem.", "Dzięki za odpowiedź.", "Teraz wiem.", "Dobrze wiedzieć.");
+            Tp("odp_neutralna", 4, 0, "Miło, że mi o tym mówisz.", "Już trochę lepiej Cię rozumiem.", "Zapamiętam Twoją odpowiedź.", "Dziękuję, że znajdujesz chwilę na rozmowę.");
+            Tp("odp_neutralna", 5, 0, "Dobrze, że mogę Cię czasem o coś zapytać. Inaczej zostaje tylko zgadywanie.", "Każda taka rozmowa czegoś mnie o Tobie uczy.", "Ciekawiło mnie, co o tym myślisz. Dziękuję za odpowiedź.", "Teraz już wiem trochę więcej. Lubię te nasze krótkie rozmowy.");
+            Tp("pauza_mowa", 3, 0, "Pora odsapnąć.", "Przysiądę sobie.", "Chwila dla łapek.", "Mała przerwa.");
+            Tp("pauza_mowa", 4, 0, "Teraz najlepiej będzie chwilę odpocząć.", "Łapki proszą mnie o chwilę spokoju.", "Zatrzymam się tu na parę oddechów.", "Zrobię sobie krótką przerwę.");
+            Tp("pauza_mowa", 5, 0, "Po całym tym krzątaniu najmilej jest po prostu usiąść.", "Odpocznę, zanim energia zupełnie mi się skończy.", "Czasem dobrze przystanąć i popatrzeć, jak świat radzi sobie sam.", "Znalazł[em|am] chwilę dla siebie. Przeznaczę ją na odpoczynek.");
+            Tp("nuda_mowa", 3, 0, "Co by tu zrobić?", "Czas na zabawę!", "Nudzi mi się trochę.", "Szukam rozrywki!");
+            Tp("nuda_mowa", 4, 0, "Przydałoby mi się jakieś nowe zajęcie.", "Muszę wymyślić coś wesołego.", "Odrobina zabawy dobrze mi zrobi.", "Mam ochotę spróbować czegoś innego.");
+            Tp("nuda_mowa", 5, 0, "Tak długo już się nudzę, że zaraz zacznę liczyć własne kroki.", "Zamienię tę nudną chwilę w coś ciekawego. Tylko od czego zacząć?", "Przydałaby się mała przygoda. Taka w sam raz na teraz.", "Gdy za długo nic się nie dzieje, zaczynam wymyślać zabawy.");
+            Tp("po_drzemce", 3, 0, "Ale drzemka!", "Odpocz[ąłem|ęłam] sobie.", "Już po drzemce.", "Trochę mi lżej.");
+            Tp("po_drzemce", 4, 0, "Podczas przerwy udało mi się zdrzemnąć.", "Miał[em|am] czas na spokojną drzemkę.", "Trochę snu dobrze mi zrobiło.", "W przerwie odpoczęły mi łapki.");
+            Tp("po_drzemce", 5, 0, "Kiedy była przerwa, udało mi się złapać trochę snu. Teraz się rozglądam.", "Mam za sobą drzemkę. Ciekawi mnie, od czego zaczniemy teraz.", "Przerwa przydała mi się na sen. Lubię takie spokojne powroty.", "Trochę snu, a potem znów znajomy widok. Miło tu wrócić.");
+            Tp("po_drzemce_zabawa", 3, 0, "Po drzemce w chowanego?", "Wyspa[łem|łam] się. Gramy?", "Gdzie tu jest dobra kryjówka?", "Mam chęć na chowanego!");
+            Tp("po_drzemce_zabawa", 4, 0, "Po drzemce mam ochotę się pobawić.", "Teraz najchętniej zagrał[bym|abym] w chowanego.", "Trochę snu i już myślę o kryjówkach.", "Odpocz[ąłem|ęłam] i mam ochotę na zabawę.");
+            Tp("po_drzemce_zabawa", 5, 0, "Najpierw była drzemka, a teraz chodzi mi po głowie zabawa w chowanego.", "Dobrze było odpocząć. Teraz chętnie poszukam dobrej kryjówki.", "Zaraz po drzemce przychodzi mi do głowy jedno pytanie. Kto szuka?", "Po takiej przerwie miło byłoby się pobawić. Może w chowanego?");
+            Tp("po_huku", 3, 0, "Ale huk…", "Jeszcze się trzęsę.", "Za głośno…", "Uszy mi dzwonią.");
+            Tp("po_huku", 4, 0, "Ten huk mnie przestraszył.", "Po tym hałasie potrzebuję ciszy.", "Jeszcze mi serce wali od tych wystrzałów.", "Wciąż mam w uszach te fajerwerki.");
+            Tp("po_huku", 5, 0, "Wiem, że to tylko fajerwerki. Ale moje uszy wcale o tym nie wiedzą.", "Kiedy tak głośno strzela, najchętniej schował[bym|abym] się pod kocem.", "Próbuję uspokoić oddech. Ten huk trochę mnie wystraszył.", "W fajerwerkach lubię patrzeć na światła. Z hukiem jest mi dużo trudniej.");
+            Tp("plan_choinka1", 3, 0, "Popatrzymy na choinkę?", "Razem pod choinkę?");
+            Tp("plan_choinka1", 4, 0, "Może razem zajmiemy się choinką?", "{Kto}, zaplanujemy coś przy choince?");
+            Tp("plan_choinka1", 5, 0, "Zawsze ciekawi mnie, co komu podoba się na choince. Obejrzymy ją razem?", "Mam pomysł na wspólny czas. Spotkajmy się przy choince.");
+            Tp("plan_choinka2", 3, 0, "Pamiętasz choinkę?", "Wracamy do choinki?");
+            Tp("plan_choinka2", 4, 0, "Co z naszym planem przy choince?", "{Kto}, choinka wciąż na nas czeka.");
+            Tp("plan_choinka2", 5, 0, "Przypomniał mi się nasz świąteczny plan. Podtrzymujesz pomysł z choinką?", "Chodzi mi po głowie nasza choinka. Może dziś znajdziemy na nią chwilę?");
+            Tp("plan_choinka3", 3, 0, "To tyle o choince.", "Choinkowy plan za nami.");
+            Tp("plan_choinka3", 4, 0, "Kończymy już nasz plan z choinką.", "{Kto}, dzięki za wspólne plany na święta.");
+            Tp("plan_choinka3", 5, 0, "Najbardziej w tym świątecznym planie podobało mi się to, że był nasz.", "Pora zamknąć opowieść o choince. Ciekawe, co jeszcze wymyślimy razem.");
+            Tp("plan_roślina1", 3, 0, "Zajrzymy do roślinki?", "Razem do roślinki?");
+            Tp("plan_roślina1", 4, 0, "Chcesz razem ze mną doglądać roślinki?", "{Kto}, sprawdzimy, jak rośnie nasza roślina?");
+            Tp("plan_roślina1", 5, 0, "Ciekawi mnie, czy wypatrzymy nowy listek. Zajrzymy razem do roślinki?", "Jedno z nas może liczyć listki, a drugie patrzeć, czy coś kiełkuje. Co Ty na to?");
+            Tp("plan_roślina2", 3, 0, "Co z roślinką?", "Pamiętasz nasz listek?");
+            Tp("plan_roślina2", 4, 0, "Wracamy do naszego planu z roślinką?", "Znajdziemy dziś czas dla roślinki?");
+            Tp("plan_roślina2", 5, 0, "Wciąż myślę o naszej roślince. Ciekawe, czy coś się zmieniło od ostatniej rozmowy.", "Wracam myślami do naszego planu. Może zajrzymy do roślinki właśnie dziś?");
+            Tp("plan_roślina3", 3, 0, "Plan z roślinką za nami.", "Koniec planu. Rośnij!");
+            Tp("plan_roślina3", 4, 0, "Kończymy nasz wspólny plan z roślinką.", "Miło było razem myśleć o roślince.");
+            Tp("plan_roślina3", 5, 0, "Nasza opowieść o roślince dobiega końca. A ona ma jeszcze tyle czasu na rośnięcie.", "To już koniec naszego planu. Ciekawe, co z tej roślinki kiedyś wyrośnie.");
+            Tp("plan_domek1", 3, 0, "Razem do domku?", "Pomyślimy o domku?");
+            Tp("plan_domek1", 4, 0, "{Kto}, może zajmiemy się domkiem?", "Zrobimy coś razem przy domku?");
+            Tp("plan_domek1", 5, 0, "Mam pomysł na wspólne zajęcie. Może zaplanujemy coś przy domku?", "Jak wyglądałby domek dla nas? Chodź, pomyślimy o tym razem.");
+            Tp("plan_domek2", 3, 0, "Co z domkiem?", "Wracamy do planu budowy?");
+            Tp("plan_domek2", 4, 0, "Pamiętasz, co planujemy przy domku?", "Znajdziemy chwilkę na nasz domek?");
+            Tp("plan_domek2", 5, 0, "Przypomniał mi się pomysł z domkiem. Nadal masz na to ochotę?", "Wciąż myślę o tym, co możemy razem zrobić przy domku. Masz chwilkę?");
+            Tp("plan_domek3", 3, 0, "Plan z domkiem za nami!", "To tyle o domku.");
+            Tp("plan_domek3", 4, 0, "Kończymy naszą opowieść o domku.", "Dzięki za wspólne plany związane z domkiem.");
+            Tp("plan_domek3", 5, 0, "Z całego planu z domkiem najbardziej cieszy mnie, że to nasz wspólny pomysł.", "Czas zakończyć nasz plan z domkiem. Może następny pomysł będzie Twój?");
+            Tp("plan_spotkanie1", 3, 0, "Spotkamy się?", "Chwilka razem?");
+            Tp("plan_spotkanie1", 4, 0, "{Kto}, spędzimy trochę czasu razem?", "Umówimy się na wspólne popołudnie?");
+            Tp("plan_spotkanie1", 5, 0, "Czasem wystarczy odrobina czasu dla siebie nawzajem. Zaplanujemy spotkanie?", "Mam ochotę trochę z Tobą pobyć. Kiedy znajdziemy na to chwilę?");
+            Tp("plan_spotkanie2", 3, 0, "Pamiętasz o spotkaniu?", "Nasz plan aktualny?");
+            Tp("plan_spotkanie2", 4, 0, "Wracam do pomysłu z naszym spotkaniem.", "Może znajdziemy dziś chwilę dla siebie?");
+            Tp("plan_spotkanie2", 5, 0, "Pamiętasz nasz pomysł na wspólny czas? Wciąż mam na to ochotę.", "Myślę o naszym spotkaniu. Nie musimy niczego szczególnego robić, wystarczy być obok.");
+            Tp("plan_spotkanie3", 3, 0, "To tyle o spotkaniu.", "Co wymyślimy dalej?");
+            Tp("plan_spotkanie3", 4, 0, "Nasz plan spotkania dobiega końca.", "Fajnie mieć z kim snuć plany.");
+            Tp("plan_spotkanie3", 5, 0, "Kończymy naszą małą opowieść o spotkaniu. Mam ochotę wymyślić następną.", "Nasz wspólny plan już za nami. Kiedyś możemy wymyślić kolejny.");
+            Tp("glos0_zabawa_zaproszenie", 3, 0, "Chodź, razem będzie nam raźniej.", "Pobawmy się w coś, co lubimy razem.", "Chcesz wybrać zabawę dla nas?", "Zostawi[łem|łam] Ci miejsce obok. Gramy?");
+            Tp("glos0_powitanie_przyjaciela", 3, 0, "Jak dobrze, że jesteś tak blisko.", "{Kto}, mogę Cię przytulić na powitanie?", "Witaj z powrotem. Od razu mi cieplej.", "Najmilej mi wtedy, kiedy znów jesteśmy razem.");
+            Tp("glos0_roslina_patrzy", 3, 0, "Dobrze mi tak przy niej posiedzieć.", "Rośnij sobie spokojnie, maleńka.", "Ciekawe, czy roślinka lubi towarzystwo.", "Posiedzę tu obok, żeby nie rosła sama.");
+            Tp("glos1_zabawa_zaproszenie", 3, 0, "Założę się, że mnie nie złapiesz!", "Daję Ci trzy kroki przewagi. Grasz?", "Kto pierwszy do brzegu? Tylko bez skrótów!", "Pokaż, jak szybko potrafisz uciekać!");
+            Tp("glos1_powitanie_przyjaciela", 3, 0, "{Kto}, nareszcie mam z kim się ścigać!", "No proszę, kogo ja tu widzę!", "Wreszcie jesteś. Kto kogo dziś przechytrzy?", "Przyznaję, trochę mi Ciebie brakowało. No dobrze, bardzo.");
+            Tp("glos1_roslina_patrzy", 3, 0, "Rośnie na przekór wszystkiemu. Lubię ją!", "Ciekawe, kto kogo przerośnie.", "Jeszcze zobaczymy, kto tu będzie wyższy!", "Mała, a potrafi się przebić przez ziemię!");
+            Tp("glos2_zabawa_zaproszenie", 3, 0, "A gdyby podłoga była dziś rzeką? Skaczemy?", "Pobawimy się w szukanie końca świata?", "Wyobraź sobie, że umiemy latać. Lecisz ze mną?", "Zamienimy ten kącik w wyspę?");
+            Tp("glos2_powitanie_przyjaciela", 3, 0, "{Kto}, jakie historie niesiesz ze sobą?", "Jakby znajoma gwiazda wróciła na niebo.", "Właśnie się zastanawiam, czy spotykamy się też w snach.", "Tyle ścieżek, a nasze znów się spotkały.");
+            Tp("glos2_roslina_patrzy", 3, 0, "Czy roślinom śni się las?", "Może w środku każdego listka jest maleńka mapa.", "Gdybym był[|a] nasionkiem, też chciał[bym|abym] zobaczyć niebo.", "Jak wygląda świat z samego czubka rośliny?");
+            Tp("glos3_zabawa_zaproszenie", 3, 0, "Pobiegamy? Po bieganiu wszystko lepiej smakuje.", "Gramy w zgadywanie smaków?", "Kto pierwszy wymyśli owoc na literę A?", "Zabawa w piekarnię? Ja próbuję wypieków!");
+            Tp("glos3_powitanie_przyjaciela", 3, 0, "{Kto}, miło Cię widzieć! Aż mam ochotę się podzielić.", "Taka radość jak dwie porcje deseru naraz!", "Brakowało mi naszych rozmów o smakołykach.", "Na powitanie chętnie urządził[bym|abym] ucztę.");
+            Tp("glos3_roslina_patrzy", 3, 0, "Ciekawe, czy kiedyś coś tu będzie do chrupania.", "Zielone jak skórka jabłka!", "Czy roślinka też ma porę obiadu?", "Patrzę na listki i myślę o sałacie.");
+            Tp("glos4_zabawa_zaproszenie", 3, 0, "Może jedna mała rundka, jeśli masz czas?", "Zagramy tu, gdzie nikt nie patrzy?", "Chętnie się pobawię, tylko zacznij, dobrze?", "Mogę zaproponować zabawę? Nic głośnego.");
+            Tp("glos4_powitanie_przyjaciela", 3, 0, "{Kto}… cieszę się. Naprawdę.", "Trochę mi głupio mówić, jak mi brakowało Ciebie.", "Mogę się przysiąść? Dawno Cię nie było.", "Tak po cichu liczy[łem|łam], że Cię zobaczę.");
+            Tp("glos4_roslina_patrzy", 3, 0, "Przy roślince nie muszę nic mówić.", "Popatrzę z boku, żeby nie przeszkadzać.", "Czy mogę tu sobie chwilę posiedzieć, roślinko?", "Ona też tak po cichutku robi swoje.");
+            Tp("glos5_zabawa_zaproszenie", 3, 0, "Jeden wyścig. Ale bez przepychania, zgoda?", "Może w coś zagramy, zanim całkiem się znudzę?", "Gramy? Byle zasady były krótkie.", "Zaproponuję zabawę, bo ile można tak siedzieć?");
+            Tp("glos5_powitanie_przyjaciela", 3, 0, "No, wreszcie ktoś znajomy.", "{Kto}, długo Cię nie było. Aż za długo.", "Bez Ciebie nawet nie ma komu ponarzekać.", "Może i marudzę, ale dobrze, że jesteś.");
+            Tp("glos5_roslina_patrzy", 3, 0, "Nie spieszy się jej, to na pewno.", "Stoję i patrzę, a ona rośnie, kiedy nie widzę.", "Roślinka ma dobrze. Nikt jej nie każe biegać.", "Między jednym listkiem a drugim zdążę się zdrzemnąć.");
+            Tp("glos6_zabawa_zaproszenie", 3, 0, "Ty liczysz, ja się chowam!", "Skaczemy tak wysoko, jak się da?", "Złap mnie, jeśli zdążysz!", "Szybko, wymyślmy nową zabawę!");
+            Tp("glos6_powitanie_przyjaciela", 3, 0, "{Kto}! Trzy skoki na powitanie!", "Jesteś! To kiedy zaczynamy kolejną przygodę?", "Hurra, znów możemy razem narozrabiać!", "Mam sto pomysłów! Dobrze, że Cię widzę!");
+            Tp("glos6_roslina_patrzy", 3, 0, "Rośnij, rośnij, aż do sufitu!", "A gdyby tak urządzić wyścig z listkiem?", "Kibicuję roślince. Jeszcze centymetr!", "Hop do góry, mała! Pokaż, jak się rośnie!");
+            Tp("glos7_zabawa_zaproszenie", 3, 0, "Pobawmy się tutaj. Stąd widzę całą gromadkę.", "Gramy w patrol? Ty pilnujesz lewej strony.", "Zróbmy rundkę razem. Zobaczymy, czy wszystko gra.", "Pobiegamy? Najpierw ustalmy, gdzie się zatrzymać.");
+            Tp("glos7_powitanie_przyjaciela", 3, 0, "{Kto}, dobrze Cię widzieć wśród swoich.", "Już nie muszę Cię wypatrywać. Jesteś!", "Witaj. Miło znów mieć Cię na oku.", "Dobrze, że jesteś. Wszystko u Ciebie w porządku?");
+            Tp("glos7_roslina_patrzy", 3, 0, "Sprawdzam, czy roślinka ma dość miejsca.", "Pilnuję, żeby nikt na nią nie nadepnął.", "Zerknę, czy nic jej nie dolega.", "Biorę tę roślinkę pod opiekę.");
+        }
+    }
+}

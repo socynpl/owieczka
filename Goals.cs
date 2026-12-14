@@ -183,7 +183,7 @@ namespace Owieczka
         void GoalTick(IPet p, Mind m, List<IPet> all, int now, Func<IPet, bool> busy)
         {
             var t = m.T;
-            if (now / 1000 % 10 == 4) { LearnWays(p, m, now); KeepsakeTick(m); }
+            if (m.Timers.Due("learn",now,10000)) { LearnWays(p, m, now); KeepsakeTick(m); }
             if (m.Dream == "sztuczka" && t.TrickSkill >= 0.9) DreamCameTrue(p, m);
             if (m.Dream == "" && (SoulNow - m.DreamSince).TotalDays >= 3 && m.DreamsDone.Count < DreamKeys.Length) { PickDream(m); if (m.Dream != "") QueueSay(p, m, "marzenie_mowi", 0.5, "marzenie", DreamText(m.Dream), false); }
             m.Goals.RemoveAll(g => (SoulNow - g.Created).TotalDays > 2 || g.Tries >= 3);
@@ -232,13 +232,15 @@ namespace Owieczka
                 int bi = BestPlace(p, m);
                 if (bi >= 0) cands.Add(new Goal { Kind = "miejsce", Target = bi.ToString(), Weight = 0.3 + m.Places[bi] * 0.35, Created = SoulNow });
             }
+            if (NeedsOn && t.Bored>=0.75 && t.Tired<=0.85) cands.Add(new Goal{Kind="rozrywka",Weight=t.Bored,Created=SoulNow});
+            if(t.Tired>0.58)cands.Add(new Goal{Kind="pauza",Weight=t.Tired,Created=SoulNow});
             if (cands.Count == 0) return;
 
             // wartosc = waga x pilnosc x szansa x zgodnosc z wartosciami - koszt; potem losowanie sposrod trzech najlepszych
             var scored = new List<KeyValuePair<Goal, double>>();
             foreach (var g in cands)
             {
-                int tx = GoalX(p, m, g, all);
+                int tx = Psy.Local(g)?p.CX:GoalX(p, m, g, all);
                 if (tx == int.MinValue) continue;
                 double urgency = 1 + Math.Min(1, (SoulNow - g.Created).TotalHours * 0.1);
                 double fit = g.Kind == "przepros" && HasValue(m, "przyjaźń") || g.Kind == "roslina" && HasValue(m, "dom") || g.Kind == "pokaz" && HasValue(m, "zabawa") || g.Kind == "domek" && HasValue(m, "dom") ? 1.3 : 1;
@@ -252,6 +254,11 @@ namespace Owieczka
             foreach (var x in top) { roll -= x.Value; if (roll <= 0) { pick = x.Key; break; } }
 
             // zapowiedz: najpierw spojrzenie na cel i mysl, potem dzialanie
+            m.Psy.Options=string.Join(", ",top.Where(v=>v.Key!=pick).Select(v=>GoalText(m,v.Key)).ToArray());
+            m.Psy.Choice=GoalText(m,pick);
+            if(pick.Kind=="rozrywka"){ LocalRemark(p,m,"nuda_mowa",now); BoredActs(p,t,all,now,busy);return; }
+            if(pick.Kind=="pauza"){LocalRemark(p,m,"pauza_mowa",now);if(!p.Play("sit"))p.Play("lie");return;}
+            if(top.Count>1 && top[0].Value-top[1].Value<0.08)p.Play("look");
             m.Cur = pick; m.CurUntil = now + 70000; m.WalkNudge = now + 1800;
             int gx = GoalX(p, m, pick, all);
             p.FaceTo(Math.Sign(gx - p.CX) == 0 ? p.Facing : Math.Sign(gx - p.CX));
@@ -262,6 +269,7 @@ namespace Owieczka
 
         public string GoalText(Mind m, Goal g)
         {
+            if(Psy.Local(g))return g.Kind=="pauza"?"odpocząć":"pobawić się";
             switch (g.Kind)
             {
                 case "przepros": return "idę przeprosić " + NameCase(g.Target, 3);
@@ -269,7 +277,8 @@ namespace Owieczka
                 case "domek": return "idę budować domek";
                 case "pokaz": return "pokażę Ci sztuczkę";
                 case "szukaj": return "idę poszukać " + NameCase(g.Target.Split('|')[0], 1);
-                case "rytual": return g.Target == "choinka" ? "obchodzę choinkę przed snem" : g.Target == "ognisko" ? "siadam przy ognisku przed snem" : g.Target == "domek" ? "zaglądam do domku przed snem" : "sprawdzam swoje miejsce przed snem";
+                case "swieta": return "idę pod choinkę";
+            case "rytual": return g.Target == "choinka" ? "obchodzę choinkę przed snem" : g.Target == "ognisko" ? "siadam przy ognisku przed snem" : g.Target == "domek" ? "zaglądam do domku przed snem" : "sprawdzam swoje miejsce przed snem";
                 case "pamiatka": return "idę sprawdzić swoją pamiątkę";
                 case "miejsce": return "idę tam, gdzie było mi kiedyś dobrze";
                 case "sposob": return WayText(g.Target.Split('|')[0]);
@@ -293,7 +302,8 @@ namespace Owieczka
                 case "przepros": { var o = PetByName(g.Target); return o != null && SameLevel(o, p) ? o.CX : int.MinValue; }
                 case "roslina": { var o = Prop.All.FirstOrDefault(x => !x.IsDisposed && x.Kind == "roślina" && SameFloor(p, x)); return o == null ? int.MinValue : o.CX; }
                 case "domek": { var o = Find<Hut>(); return o != null && !o.Done && SameFloor(p, o) ? o.CX : int.MinValue; }
-                case "rytual": { var o = Prop.All.FirstOrDefault(x => !x.IsDisposed && x.Kind == g.Target && SameFloor(p, x)); return o == null ? int.MinValue : o.CX; }
+                case "swieta":
+            case "rytual": { var o = Prop.All.FirstOrDefault(x => !x.IsDisposed && x.Kind == g.Target && SameFloor(p, x)); return o == null ? int.MinValue : o.CX; }
                 case "pokaz": return Math.Abs(p.Feet - Screen.FromPoint(new Point(p.CX, p.Feet)).WorkingArea.Bottom) < 40 ? Cursor.Position.X : int.MinValue;
                 case "szukaj": case "pamiatka":
                 {
@@ -337,11 +347,12 @@ namespace Owieczka
                 {
                     var o = PetByName(g.Target); if (o == null) break;
                     p.FaceTo(Math.Sign(o.CX - p.CX));
-                    Sulk sk;
+                    if(sulks.ContainsKey(o) && !Sulking(o,p)) break;
+            Sulk sk;
                     if (sulks.TryGetValue(o, out sk) && sk.At == p && !Forgives(o, p, sk, now))
                     {
                         // jeszcze sie gniewa: odwraca sie plecami; przeprosiny i tak skracaja dasy, sprobuje pozniej
-                        if (!p.Play("shy")) p.Play("sad");
+                        if (!p.Play("apologize") && !p.Play("shy")) p.Play("sad");
                         Say(p, m, "przeprosiny", Sl("kto", g.Target), false, true);
                         sk.Until -= (sk.Until - now) / 2;
                         var victim = o; var mv = MindOf(o);
@@ -359,7 +370,7 @@ namespace Owieczka
                         Social.Log("dusza: " + name + " przeprasza, ale " + g.Target + " jeszcze sie gniewa");
                         break;
                     }
-                    bool wasSulk = sulks.Remove(o);
+                    bool wasSulk = Sulking(o,p) && sulks.Remove(o);
                     o.FaceTo(Math.Sign(p.CX - o.CX)); p.Cuddle();
                     if (wasSulk) { if (!o.Play("hug")) o.Cuddle(); HeartPuff.Burst((p.CX + o.CX) / 2, Math.Min(p.TopY, o.TopY) + 4, 6, false, ScaleK); Social.Log("dusza: koniec dasow, " + g.Target + " wybacza " + name); }
                     Bond(p, o, 0.2); Cheer(p, 0.1); Cheer(o, 0.08);
@@ -372,7 +383,8 @@ namespace Owieczka
                 case "domek": { var h = Find<Hut>(); if (h != null) GoTo(p, h, now); break; }
                 case "pokaz": if (!string.IsNullOrEmpty(m.T.Trick)) { p.FaceTo(Math.Sign(Cursor.Position.X - p.CX)); DoTrick(p, m.T.Trick, false); } break;
                 case "szukaj": p.TurnAround(); EmoteBubble.Show(p, "?"); QueueSay(p, m, "odejscie_pyta", 0.7, "kto", g.Target.Split('|')[0], true); break;
-                case "rytual": p.TurnAround(); Later(1500, () => { if (p.Alive && p.Free) { p.Doze(); if (p.Sleeping) EmoteBubble.Show(p, "zzz"); } }); break;
+                case "swieta": if(!p.Play("hang_ornament"))p.Play("wave"); break;
+            case "rytual": p.TurnAround(); Later(1500, () => { if (p.Alive && p.Free) { p.Doze(); if (p.Sleeping) EmoteBubble.Show(p, "zzz"); } }); break;
                 case "pamiatka": p.Play("sniff"); QueueSay(p, m, "pamiatka", 0.5, "rzecz", m.Keepsake, true); break;
                 case "miejsce":
                     if (!p.Play(m.T.Tired > 0.5 || rnd.Next(3) == 0 ? "lie" : "sit")) p.Play("look");

@@ -2,6 +2,8 @@
 # ktorego nie widac na ekranie (bez okien zwierzakow i bez ikonki w zasobniku), z przelacznikiem --ukryty (bez dzwieku).
 # Uzycie:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/ukryty.ps1 -Exe C:\Owieczka\Owieczka-new.exe -Argumenty '--katalog C:\x\kat' [-Wait 60]
+# Szybki test jednej mechaniki (kilkanascie sekund): -Argumenty "--ukryty --log --scena lozko --koniec 18"
+#   sceny: lozko, woda, miska, dotyk, zaloty, rodzina (ta z --koniec 30); opis w Sceny.cs
 # Wypisuje PID. Z -Wait N czeka najwyzej N sekund na zakonczenie, a potem zamyka ten jeden proces (po PID).
 param(
     [Parameter(Mandatory = $true)][string]$Exe,

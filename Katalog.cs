@@ -98,6 +98,8 @@ namespace Owieczka
             const int K = 4;
 
             // ---- przedmioty na pulpicie
+            Try("woda", () => { for (int s = 0; s <= WaterBowl.Full; s++) { var p = new WaterBowl(0, K); p.State = s; Add("przedmioty", "miska z wodą " + s, s == 0 ? "pusta" : "woda " + s + "/" + WaterBowl.Full, p.Snapshot()); Close(p); } });
+            Try("lozko", () => { var p = new Bunk(0, K); Add("przedmioty", "łóżko piętrowe", "puste", p.Snapshot()); Close(p); });
             Try("miska", () => { for (int s = 0; s <= Bowl.Full; s++) { var p = new Bowl(0, K); p.State = s; Add("przedmioty", "miska " + s, s == 0 ? "pusta" : "jedzenie " + s + "/" + Bowl.Full, p.Snapshot()); Close(p); } });
             Try("balia", () => { for (int s = 0; s <= Tub.Full; s++) { var p = new Tub(0, K); p.State = s; Add("przedmioty", "balia " + s, s == 0 ? "pusta" : "woda " + s + "/" + Tub.Full, p.Snapshot()); Close(p); } });
             Try("kocyk", () => { var p = new Blanket(0, K); Add("przedmioty", "kocyk", "", p.Snapshot()); Close(p); });
@@ -134,7 +136,24 @@ namespace Owieczka
                 var p = new SpinTop(0, K); Add("przedmioty", "baczek lezy", "leży", p.Snapshot());
                 p.Spin = 100; Add("przedmioty", "baczek kreci", "kręci się", PropFrames(p, 8), 60); Close(p);
             });
-            Try("handlarz", () => { var p = new Mole(0, K, "kryształ", 3); Add("przedmioty", "handlarz", "kret handlarz", PropFrames(p, 8), 250); Close(p); });
+            Try("handlarz", () =>
+            {
+                string[] hats = { "słomkowy kapelusz", "czapka Mikołaja", "cylinder i monokl", "jarmułka i pejsy", "sztrajmł i pejsy" };
+                for (int h = 0; h < hats.Length; h++)
+                {
+                    var p = new Mole(0, K, "nasiona", 3); p.Hat = h;
+                    var fr = new List<Bitmap>();
+                    int life = 1500;
+                    Set(p, "life", life);
+                    // wynurza sie, czeka (mruga, zerka), pokazuje towar, sprzedaje i dziekuje, chowa sie
+                    int[] ages = { 0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 17, 19, 25, 27, 73, 75, 77, 79, 81 };
+                    foreach (int ag in ages) { Set(p, "age", ag); fr.Add(p.Snapshot()); }
+                    p.Sold = true; Set(p, "soldAt", 200);
+                    for (int ag = 200; ag < 216; ag += 2) { Set(p, "age", ag); fr.Add(p.Snapshot()); }
+                    for (int ag = life - 7; ag < life; ag++) { Set(p, "age", ag); fr.Add(p.Snapshot()); }
+                    Add("przedmioty", "handlarz – " + hats[h], "kret handlarz: przychodzi, czeka, pokazuje towar, dziękuje, chowa się", fr, 160); Close(p);
+                }
+            });
             Try("list", () => { var p = new Envelope(new Note2 { When = DateTime.Now, Text = "" }, "Rudka", 0, K); Add("przedmioty", "list", "list od zwierzaka", p.Snapshot()); Close(p); });
 
             // ---- skarby i pamiatki

@@ -58,7 +58,37 @@ namespace Owieczka
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
 
-        public void Start() { Show(); Redraw(); timer.Start(); }
+        public void Start() { Settle(); Show(); Redraw(); timer.Start(); }
+
+        // przedmioty stojace na ziemi nie nakladaja sie: szuka najblizszego wolnego miejsca na tym samym poziomie
+        protected virtual bool Solid { get { return !Throwable; } }
+        protected void Settle()
+        {
+            if (!Solid) return;
+            int c = FreeX(CX);
+            if (c != CX) { MoveTo(c, floorY - 1); if (IsHandleCreated) Redraw(); }
+        }
+        int FreeX(int cx)
+        {
+            const int gap = 6;
+            var wa = Screen.FromPoint(new Point(cx, floorY - 1)).WorkingArea;
+            var busy = new List<int[]>();
+            foreach (var o in All)
+                if (o != this && !o.IsDisposed && o.Solid && Math.Abs(o.floorY - floorY) <= 10)
+                    busy.Add(new[] { o.px - gap, o.px + o.PixW + gap });
+            int half = PixW / 2;
+            for (int d = 0; d <= wa.Width; d += 4)
+                for (int sgn = 1; sgn >= -1; sgn -= 2)
+                {
+                    int c = cx + sgn * d;
+                    if (c - half < wa.Left || c + half > wa.Right) continue;
+                    bool ok = true;
+                    foreach (var b in busy) if (c - half < b[1] && c + half > b[0]) { ok = false; break; }
+                    if (ok) return c;
+                    if (d == 0) break;
+                }
+            return cx;
+        }
 
         public void Redraw()
         {
@@ -215,6 +245,7 @@ namespace Owieczka
                 return;
             }
             if (!moved) { Used(); Redraw(); }
+            else Settle();                                     // upuszczony na innym przedmiocie: odsuwa sie obok
         }
     }
 
@@ -224,11 +255,42 @@ namespace Owieczka
         public const int Full = 4;
         public int Food = Full;
         public int EmptyAt;
-        public Bowl(int cx, int k) : base("miska", cx, 22, 11, k) { }
+        // rysunkowa miska z paczki N24 (grafika/domowe.png): zawartosc wedlug gatunku albo wybrana w ustawieniach
+        public static int Content;                       // 0 = wedlug zwierzakow, dalej ContentKeys[i]
+        public static readonly string[] ContentNames = { "Według zwierzaków", "Karma", "Rybki", "Koniczyna", "Jagody" };
+        static readonly string[] ContentKeys = { "", "karma", "rybki", "koniczyna", "jagody" };
+        static bool Art { get { return Przedmioty.Has("miska-karma-4"); } }
+        public string Filled = "karma";
+        int knock;
+        public Bowl(int cx, int k) : base("miska", cx, Art ? (int)Math.Ceiling(60 * Blanket.PetScale / k) : 22, Art ? (int)Math.Ceiling(32 * Blanket.PetScale / k) : 11, k) { Refill(); }
         public override int State { get { return Food; } set { Food = Math.Max(0, Math.Min(Full, value)); } }
-        protected override void Used() { Food = Full; Social.Log("miska napelniona przez czlowieka"); }
+        protected override void Used() { Food = Full; Refill(); Social.Log("miska napelniona przez czlowieka"); }
+        protected override bool Animated { get { return knock > 0; } }
+        protected override bool Smooth { get { return Art; } }
+        protected override int Interval { get { return 70; } }
+        protected override void Step() { if (knock > 0) knock--; }
+        public void Knock() { knock = 4; }
+
+        // co nasypac: wybrane w ustawieniach albo to, co lubi najwiecej obecnych zwierzakow
+        public void Refill()
+        {
+            if (Content > 0 && Content < ContentKeys.Length) { Filled = ContentKeys[Content]; return; }
+            var kinds = World.Pets().Select(p => Jedzenie.BowlFor(Life.Kind(p))).GroupBy(x => x).OrderByDescending(g => g.Count()).ThenBy(g => g.Key == "karma" ? 0 : 1).ToList();
+            Filled = kinds.Count > 0 ? kinds[0].Key : "karma";
+        }
+
         protected override void Render(Graphics g)
         {
+            if (Art)
+            {
+                if (knock > 0)
+                {
+                    float ang = new[] { 0f, -1.5f, 3f, -4f, 0f }[Math.Min(4, knock)];
+                    g.TranslateTransform(LW / 2f, LH); g.RotateTransform(ang); g.TranslateTransform(-LW / 2f, -LH);
+                }
+                Przedmioty.Draw(g, "miska-" + Filled + "-" + Food, new RectangleF(0, 0, LW, LH));
+                return;
+            }
             if (Food > 0)
             {
                 var kib = Color.FromArgb(150, 95, 50);
@@ -244,34 +306,197 @@ namespace Owieczka
     }
 
     // ------------------------------------------------- kocyk: zwierzak przykrywa sie nim i spi pod spodem
+    // ---- rysunkowy kocyk: przykrycie dopasowane do kazdej klatki snu (tools/kocyk.py -> grafika/kocyk.png)
+    static class KocykArt
+    {
+        public static Bitmap Atlas; public static Rectangle Pod;
+        static readonly Dictionary<string, int[]> cov = new Dictionary<string, int[]>();
+        static readonly HashSet<string> pets = new HashSet<string>();
+        static bool tried;
+        static void Load()
+        {
+            if (tried) return; tried = true;
+            try
+            {
+                var asm = typeof(KocykArt).Assembly;
+                Atlas = Nakladki.Res("kocyk.png");
+                using (var rs = asm.GetManifestResourceStream("kocyk.txt"))
+                    if (rs != null) using (var rd = new System.IO.StreamReader(rs))
+                    {
+                        string line;
+                        while ((line = rd.ReadLine()) != null)
+                        {
+                            var t = line.Split(' ');
+                            if (t.Length == 5 && t[0] == "podloze") Pod = new Rectangle(int.Parse(t[1]), int.Parse(t[2]), int.Parse(t[3]), int.Parse(t[4]));
+                            else if (t.Length == 10)
+                            {
+                                var v = new int[8]; for (int i = 0; i < 8; i++) v[i] = int.Parse(t[i + 2]);
+                                cov[t[0] + "|" + t[1]] = v; pets.Add(t[0]);
+                            }
+                        }
+                    }
+            }
+            catch { Atlas = null; }
+        }
+        public static bool HasPod { get { Load(); return Atlas != null && Pod.Width > 0; } }
+        public static bool HasPet(string file) { Load(); return Atlas != null && pets.Contains(file); }
+        // x, y, w, h w atlasie; x, y polozenia w komorce 88x101 razy 4
+        public static int[] Cover(string file, int frame) { Load(); int[] v; return Atlas != null && cov.TryGetValue(file + "|" + frame, out v) ? v : null; }
+    }
+
+    // wierzchnia warstwa kocyka: okno nad spiacym zwierzakiem, przepuszcza klikniecia (mozna go obudzic i podniesc)
+    class BlanketCover : AlphaForm
+    {
+        public BlanketCover() { CacheBitmap = true; Text = "kocyk - przykrycie"; }
+        protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x20; return cp; } }
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
+        public void Put(Bitmap b, byte a, int x, int y) { if (!Visible) Show(); Draw(b, a, x, y); }
+    }
+
     class Blanket : Prop
     {
+        public static double PetScale = 1;                // rozmiar zwierzakow (kocyk ma ich miare)
         public IPet Sleeper;
-        public Blanket(int cx, int k) : base("kocyk", cx, 46, 30, k) { }
+        IPet reserved; int reservedAt;                    // zwierzak, ktory wlasnie idzie spac pod kocyk
+        public Blanket(int cx, int k) : base("kocyk", cx, Lw(k), Lh(k), k) { }
+        static int Lw(int k) { return KocykArt.HasPod ? (int)Math.Ceiling(110 * PetScale / k) : 46; }
+        static int Lh(int k) { return KocykArt.HasPod ? (int)Math.Ceiling(Lw(k) * (double)KocykArt.Pod.Height / KocykArt.Pod.Width) + 1 : 30; }
         public override int State { get { return 0; } set { } }
-        protected override bool Animated { get { return Sleeper != null; } }
+        protected override bool Animated { get { return Sleeper != null && !art; } }
         protected override bool Smooth { get { return Sleeper != null; } }
+        protected override int Interval { get { return 100; } }
+
+        bool art;                                          // spioch ma rysunkowe przykrycie dopasowane do swojego snu
+        BlanketCover cover; int coverA, ticks;
+        readonly Dictionary<string, Bitmap> cache = new Dictionary<string, Bitmap>();
+
+        // pod kocykiem spi tylko jeden zwierzak naraz
+        public bool FreeFor(IPet p)
+        {
+            if (Sleeper != null) return false;
+            return reserved == null || reserved == p || !reserved.Alive || Environment.TickCount - reservedAt > 25000;
+        }
+        public void Reserve(IPet p) { reserved = p; reservedAt = Environment.TickCount; }
 
         public void Cover(IPet p)
         {
-            Sleeper = p;
+            Sleeper = p; reserved = null; coverA = 0; ticks = 0;
+            var xp = p as XmlPet;
+            Rectangle cell; int fi; bool flip; string file = "";
+            if (xp != null) xp.CellInfo(out cell, out fi, out flip, out file);
+            art = xp != null && KocykArt.HasPet(file) && KocykArt.HasPod;
+            if (art) { Follow(xp); return; }
             MoveTo(p.CX, Bottom - 5);
             ToTop();
             Redraw();
         }
 
+        void Release()
+        {
+            Sleeper = null; art = false; coverA = 0;
+            if (cover != null && !cover.IsDisposed) cover.Hide();
+            Settle(); Redraw();
+        }
+
+        // kocyk lezy pod spiochem (glowa na brzegu), przykrycie nad nim w rytm jego wlasnej animacji snu
+        void Follow(XmlPet xp)
+        {
+            Rectangle cell; int fi; bool flip; string file;
+            xp.CellInfo(out cell, out fi, out flip, out file);
+            double sc = cell.Width / 88.0;
+            int want = cell.X + (int)Math.Round((flip ? 88 - 51 : 51) * sc);
+            if (Math.Abs(want - CX) > 2) { MoveTo(want, Bottom - 5); Redraw(); }
+        }
+
         protected override void Step()
         {
-            if (Sleeper == null) return;
+            if (Sleeper == null) { if (cover != null && cover.Visible) cover.Hide(); return; }
             if (!Sleeper.Alive || !Sleeper.Sleeping || Sleeper.Dragged || Math.Abs(Sleeper.Feet - Bottom) > 10 || Math.Abs(Sleeper.CX - CX) > PixW)
-            { Sleeper = null; Redraw(); return; }
-            if (Math.Abs(Sleeper.CX - CX) > 2) MoveTo(Sleeper.CX, Bottom - 5);
+            { Release(); return; }
+            if (!art) { if (Math.Abs(Sleeper.CX - CX) > 2) MoveTo(Sleeper.CX, Bottom - 5); return; }
+            var xp = (XmlPet)Sleeper;
+            Follow(xp);
+            Rectangle cell; int fi; bool flip; string file;
+            xp.CellInfo(out cell, out fi, out flip, out file);
+            var v = KocykArt.Cover(file, fi);
+            // przykrywanie: kocyk naciaga sie, gdy zwierzak juz spi; przy zasypianiu i budzeniu (inne klatki) lagodnie znika
+            coverA = v != null ? Math.Min(255, coverA + 50) : Math.Max(0, coverA - 70);
+            if (cover == null || cover.IsDisposed) cover = new BlanketCover();
+            if (v == null && coverA == 0) { if (cover.Visible) cover.Hide(); return; }
+            if (v == null) { if (lastCover != null) cover.Put(lastCover, (byte)coverA, lastX, lastY); return; }
+            double sc = cell.Width / 88.0;
+            string key = file + "|" + fi + "|" + cell.Width + "|" + (flip ? 1 : 0);
+            Bitmap b;
+            if (!cache.TryGetValue(key, out b))
+            {
+                int w = Math.Max(1, (int)Math.Round(v[2] / 4.0 * sc)), h = Math.Max(1, (int)Math.Round(v[3] / 4.0 * sc));
+                b = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+                using (var g = Graphics.FromImage(b))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    if (flip) { g.TranslateTransform(w, 0); g.ScaleTransform(-1, 1); }
+                    g.DrawImage(KocykArt.Atlas, new Rectangle(0, 0, w, h), new Rectangle(v[0], v[1], v[2], v[3]), GraphicsUnit.Pixel);
+                }
+                cache[key] = b;
+            }
+            int cx0 = (int)Math.Round(v[4] / 4.0 * sc), cy0 = (int)Math.Round(v[5] / 4.0 * sc);
+            lastX = flip ? cell.Right - cx0 - b.Width : cell.X + cx0; lastY = cell.Y + cy0; lastCover = b;
+            cover.Put(b, (byte)coverA, lastX, lastY);
+            if (ticks++ % 10 == 0)
+            {
+                SetWindowPos(Handle, xp.Handle, 0, 0, 0, 0, 0x13);                // kocyk pod zwierzakiem...
+                SetWindowPos(cover.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13);     // ...a przykrycie nad nim
+            }
+        }
+        Bitmap lastCover; int lastX, lastY;
+        public bool CoverShown { get { return cover != null && !cover.IsDisposed && cover.Visible && coverA > 0; } }
+
+        // test: kocyk, zwierzak i przykrycie zlozone w jeden obraz (tak jak na ekranie)
+        public void SaveScene(XmlPet p, string file)
+        {
+            Rectangle cell; int fi; bool flip; string f;
+            p.CellInfo(out cell, out fi, out flip, out f);
+            int bx = CX - PixW / 2, by = Bottom - LH * k;
+            var all = Rectangle.Union(new Rectangle(bx, by, PixW, LH * k), cell);
+            if (CoverShown) all = Rectangle.Union(all, new Rectangle(lastX, lastY, lastCover.Width, lastCover.Height));
+            all.Inflate(10, 10);
+            using (var b = new Bitmap(all.Width, all.Height, PixelFormat.Format32bppArgb))
+            using (var g = Graphics.FromImage(b))
+            {
+                g.Clear(Color.FromArgb(200, 212, 200));
+                using (var s = Snapshot()) g.DrawImage(s, bx - all.X, by - all.Y);
+                if (p.CurrentFrame != null) g.DrawImage(p.CurrentFrame, cell.X - all.X, cell.Y - all.Y);
+                if (CoverShown)
+                    using (var ia = new ImageAttributes())
+                    {
+                        ia.SetColorMatrix(new ColorMatrix { Matrix33 = coverA / 255f });
+                        g.DrawImage(lastCover, new Rectangle(lastX - all.X, lastY - all.Y, lastCover.Width, lastCover.Height), 0, 0, lastCover.Width, lastCover.Height, GraphicsUnit.Pixel, ia);
+                    }
+                b.Save(file);
+            }
+        }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            base.OnFormClosed(e);
+            if (cover != null && !cover.IsDisposed) cover.Close();
+            foreach (var b in cache.Values) b.Dispose();
         }
 
         static readonly Color Red = Color.FromArgb(190, 40, 50), Cream = Color.FromArgb(240, 235, 225);
 
         protected override void Render(Graphics g)
         {
+            if ((Sleeper == null || art) && KocykArt.HasPod)
+            {
+                // rysunkowy kocyk lezy na ziemi (spioch kladzie na nim glowe)
+                float podH = LW * (float)KocykArt.Pod.Height / KocykArt.Pod.Width;
+                var im = g.InterpolationMode; g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(KocykArt.Atlas, new RectangleF(0, LH - podH, LW, podH), KocykArt.Pod, GraphicsUnit.Pixel);
+                g.InterpolationMode = im;
+                return;
+            }
             if (Sleeper == null)
             {
                 // lezy plasko na ziemi
@@ -334,6 +559,8 @@ namespace Owieczka
         static readonly int[] Pal = MakePal();
 
         public Fire(int cx, int k) : base("ognisko", cx, 60, 44, k) { }
+        public static int Style = 1;                                   // 0: oryginalne, 1: nowe drewno i kamienie + plomien liczony, 2: cale rysunkowe
+        public static readonly string[] StyleNames = { "Oryginalne (rysowane drewno i płomień liczony)", "Nowe drewno i kamienie, płomień liczony jak prawdziwy ogień", "Całe rysunkowe (także płomień i dym)" };
         public override int State { get { return (int)Fuel; } set { Fuel = Math.Max(0, Math.Min(100, value)); } }
         protected override bool Animated { get { return true; } }
         protected override bool Smooth { get { return true; } }
@@ -424,7 +651,30 @@ namespace Owieczka
                     }
                 }
             using (var sh = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(sh, 3, 36, 24, 4);
-            Log(g, 15, 34, 20, -8, !on);                 // tylne polano
+            bool mix = Style == 1 && Przedmioty.Has("ogien-zar");
+            if (Style == 2 && Przedmioty.Has("ogien-plomien-01"))
+            {
+                // rysunkowe ognisko: podstawa wedlug drewna, plomien 8 klatek, przedni rzad kamieni nad plomieniem; po zgasnieciu dym
+                var field = new RectangleF(0, 10, 30, 30);
+                string bs = !on ? "ogien-zar" : Fuel > 55 ? "ogien-swieze-polano" : "ogien-nadpalone-polano";
+                Przedmioty.Draw(g, bs, field);
+                if (on)
+                {
+                    float sc = 0.75f + 0.25f * (float)Math.Min(1, Fuel / 40.0);        // gasnacy ogien jest mniejszy
+                    var ff = new RectangleF(15 - 15 * sc, 10 + 22.75f * (1 - sc), 30 * sc, 30 * sc);
+                    Przedmioty.Draw(g, "ogien-plomien-0" + (frame % 8 + 1), ff);
+                    var st = g.Save();
+                    g.SetClip(new RectangleF(0, 10 + 23f, 30, 8));
+                    Przedmioty.Draw(g, bs, field);
+                    g.Restore(st);
+                }
+                else Przedmioty.Draw(g, "ogien-dym-0" + (frame / 4 % 4 + 1), field);
+                return;
+            }
+            var mixField = new RectangleF(0, 10, 30, 30);
+            string mixBase = !on ? "ogien-zar" : Fuel > 55 ? "ogien-swieze-polano" : "ogien-nadpalone-polano";
+            if (mix) Przedmioty.Draw(g, mixBase, mixField);          // nowe polana i kamienie pod plomieniem
+            else Log(g, 15, 34, 20, -8, !on);                 // tylne polano
             if (on)
             {
                 // wygladzenie: kazdy punkt bierze srednia z sasiadow, wiec plomien jest zwarty, a nie ziarnisty
@@ -452,6 +702,14 @@ namespace Owieczka
                     using (var sm = new SolidBrush(Color.FromArgb((int)(70 * (1 - t)), 190, 190, 195))) g.FillEllipse(sm, sx - sr, sy - sr, sr * 2, sr * 2);
                 }
             }
+            if (mix)
+            {
+                var mst = g.Save();
+                g.SetClip(new RectangleF(0, 10 + 23f, 30, 8));
+                Przedmioty.Draw(g, mixBase, mixField);       // przedni rzad kamieni nad plomieniem
+                g.Restore(mst);
+                goto iskry;
+            }
             Log(g, 11, 35.5f, 19, 14, !on);              // przednie polana na krzyz
             Log(g, 19, 35.5f, 19, -15, !on);
             // zar na polanach
@@ -471,6 +729,7 @@ namespace Owieczka
                 using (var st = new LinearGradientBrush(new RectangleF(sx2[i], 35.5f, sw[i], 4.6f), on ? Color.FromArgb(200, 170, 150) : Color.FromArgb(160, 160, 168), Color.FromArgb(70, 70, 80), 90f))
                     g.FillEllipse(st, sx2[i], 36, sw[i], 4);
             }
+            iskry:
             foreach (var s in sparks)
                 using (var sp = new SolidBrush(Color.FromArgb((int)(255 * Math.Min(1, s[4] * 1.5)), 255, 200 + (int)(50 * s[4]), 90)))
                     g.FillEllipse(sp, s[0], s[1], 0.7f, 0.7f);
@@ -489,9 +748,54 @@ namespace Owieczka
         protected override bool Animated { get { return splash > 0 || Water > 0; } }
         protected override bool Smooth { get { return true; } }
         protected override int Interval { get { return 110; } }
-        protected override void Step() { if (splash > 0) splash--; }
         protected override void Used() { Water = Full; Social.Log("balia napelniona przez czlowieka"); }
         public void Splash() { splash = 22; Dzwieki.Play("plusk"); }
+
+        // kapiel: zwierzak siedzi w wodzie (animacja "bath" ucieta na linii wody), przedni rant balii w osobnym oknie nad nim
+        public XmlPet Bather; int bathEnd; BathFront front;
+        class BathFront : AlphaForm
+        {
+            public BathFront() { Text = "balia - przod"; }
+            protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x20; return cp; } }
+            protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
+            public void Put(Bitmap b, int x, int y) { if (!Visible) Show(); Draw(b, 255, x, y); }
+        }
+        public bool Bathe(XmlPet p, int ms)
+        {
+            if (Bather != null || !p.Has("bath")) return false;
+            Bather = p; bathEnd = Environment.TickCount + ms;
+            p.SnapTo(CX);
+            double lvl = 12.2 - Math.Max(1, Water) * 0.5 + 3 + 2.2;
+            int want = Bottom - LH * k + (int)Math.Round(lvl * k);
+            int cur = p.Feet - (int)Math.Round(101 * p.Scale) + (int)Math.Round(77 * p.Scale);
+            p.BathLift = want - cur;
+            p.PlayFor("bath", ms); p.Hold(ms);
+            return true;
+        }
+        protected override void Step()
+        {
+            if (splash > 0) splash--;
+            if (Bather == null) return;
+            if (!Bather.Alive || Bather.Dragged || Environment.TickCount - bathEnd >= 0 || Math.Abs(((IPet)Bather).CX - CX) > PixW)
+            {
+                Bather.BathLift = 0; var b = Bather; Bather = null;
+                if (front != null && !front.IsDisposed) front.Hide();
+                if (b.Alive && !b.Dragged) { b.Repaint(); if (!b.Play("shake")) b.Play("idle"); }
+                return;
+            }
+            if (front == null || front.IsDisposed) front = new BathFront();
+            using (var full = Snapshot())
+            {
+                int cut = (int)Math.Round((14 + 2.2) * k);
+                var part = new Bitmap(full.Width, full.Height, PixelFormat.Format32bppArgb);
+                using (var g = Graphics.FromImage(part)) g.DrawImage(full, new Rectangle(0, cut, full.Width, full.Height - cut), new Rectangle(0, cut, full.Width, full.Height - cut), GraphicsUnit.Pixel);
+                front.Put(part, CX - PixW / 2, Bottom - LH * k);
+                part.Dispose();
+            }
+            SetWindowPos(front.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13);
+        }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
+        protected override void OnFormClosed(FormClosedEventArgs e) { base.OnFormClosed(e); if (front != null && !front.IsDisposed) front.Close(); if (Bather != null) Bather.BathLift = 0; }
 
         protected override void Render(Graphics g)
         {
@@ -712,14 +1016,111 @@ namespace Owieczka
         static readonly Color[] BulbColors = { Color.FromArgb(255, 70, 70), Color.FromArgb(255, 215, 70), Color.FromArgb(90, 160, 255), Color.FromArgb(90, 235, 120), Color.FromArgb(255, 120, 220) };
         static readonly Color[] BaubleColors = { Color.FromArgb(214, 30, 44), Color.FromArgb(236, 180, 36), Color.FromArgb(48, 104, 220), Color.FromArgb(200, 205, 215), Color.FromArgb(150, 60, 190), Color.FromArgb(30, 160, 150) };
 
+        // ---- wyglad choinki, osobno drzewko i ozdoby (grafika\choinka-*.png + .txt z polozeniem kawalkow, w skali x4)
+        // drzewko (z lampkami i lancuchami): 0 z programu, 1 rysunkowe, 2 klasyczne
+        public static int Look = 1;
+        public static readonly string[] LookNames = { "Z programu", "Rysunkowe", "Klasyczne" };
+        // ozdoby (bombki, cukierki, szpic, prezenty): 0 z programu, 1 nowe matowe, 2 nowe blyszczace (z odbiciami lampek)
+        public static int Ornaments = 2;
+        public static readonly string[] OrnamentNames = { "Z programu", "Nowe matowe", "Nowe błyszczące" };
+        const int FirstOrnament = 11;        // 0-5 lampki, 6-10 lancuchy, od 11 ozdoby
+
+        class Piece { public Rectangle Src; public float X, Y; }
+        class Sheet
+        {
+            public Bitmap Art;
+            public readonly Dictionary<string, Piece> P = new Dictionary<string, Piece>();
+            public readonly Dictionary<int, PointF> Slot = new Dictionary<int, PointF>(), Slot0 = new Dictionary<int, PointF>();
+            public readonly Dictionary<int, int[]> Phases = new Dictionary<int, int[]>();
+        }
+        static readonly Dictionary<string, Sheet> sheets = new Dictionary<string, Sheet>();
+        static float F(string s) { return float.Parse(s, System.Globalization.CultureInfo.InvariantCulture); }
+        static Sheet LoadSheet(string nm)
+        {
+            Sheet s;
+            if (sheets.TryGetValue(nm, out s)) return s;
+            s = new Sheet();
+            try
+            {
+                var asm = typeof(Tree).Assembly;
+                using (var rs = asm.GetManifestResourceStream(nm + ".png")) if (rs != null) s.Art = new Bitmap(rs);
+                using (var rs = asm.GetManifestResourceStream(nm + ".txt"))
+                using (var rd = new System.IO.StreamReader(rs))
+                {
+                    string line;
+                    while ((line = rd.ReadLine()) != null)
+                    {
+                        var f = line.Split('\t');
+                        if (f[0] == "slot" && f.Length >= 4) s.Slot[int.Parse(f[1])] = new PointF(F(f[2]), F(f[3]));
+                        else if (f[0] == "slot0" && f.Length >= 4) s.Slot0[int.Parse(f[1])] = new PointF(F(f[2]), F(f[3]));
+                        else if (f[0] == "fazy" && f.Length >= 3) s.Phases[int.Parse(f[1])] = Array.ConvertAll(f[2].Split(' '), int.Parse);
+                        else if (f.Length >= 8) s.P[f[0] + "/" + f[1]] = new Piece { Src = new Rectangle(int.Parse(f[2]), int.Parse(f[3]), int.Parse(f[4]), int.Parse(f[5])), X = F(f[6]), Y = F(f[7]) };
+                    }
+                }
+            }
+            catch (Exception) { s.Art = null; }
+            if (s.Art == null) s = null;
+            sheets[nm] = s;
+            return s;
+        }
+        static void DrawPiece(Graphics g, Sheet s, Piece p, float ox, float oy)
+        {
+            g.DrawImage(s.Art, new RectangleF((ox + p.X) / 4f, (oy + p.Y) / 4f, p.Src.Width / 4f, p.Src.Height / 4f), p.Src, GraphicsUnit.Pixel);
+        }
+
         protected override void Render(Graphics g)
         {
-            if (baseBmp == null) BuildBase();
-            var st = g.Save();
-            g.ResetTransform();
-            g.DrawImageUnscaled(baseBmp, 0, 0);
-            g.Restore(st);
-            for (int i = 0; i < Stage && i < Items.Count; i++) DrawItem(g, Items[i]);
+            int tl = Look, ol = Ornaments;
+            Sheet tree = tl == 1 ? LoadSheet("choinka-rysunkowa") : tl == 2 ? LoadSheet("choinka-klasyczna") : null;
+            if (tree == null) tl = 0;
+            Sheet orn = tl == 0 && ol == 0 ? null : LoadSheet("choinka-ozdoby");
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            Piece pc;
+            if (tl == 0)
+            {
+                if (baseBmp == null) BuildBase();
+                var st = g.Save();
+                g.ResetTransform();
+                g.DrawImageUnscaled(baseBmp, 0, 0);
+                g.Restore(st);
+            }
+            else DrawPiece(g, tree, tree.P["baza/0"], 0, 0);
+            int ph = (frame / 2) % 4;
+            for (int i = 0; i < Stage && i < Items.Count; i++)
+            {
+                if (i < FirstOrnament)
+                {
+                    if (tl == 0) DrawItem(g, Items[i]);
+                    else if (tree.P.TryGetValue(i + "/" + ph, out pc) || tree.P.TryGetValue(i + "/0", out pc)) DrawPiece(g, tree, pc, 0, 0);
+                    continue;
+                }
+                PointF slot = PointF.Empty;
+                bool haveSlot = orn != null && (tl == 0 ? orn.Slot0.TryGetValue(i, out slot) : tree.Slot.TryGetValue(i, out slot));
+                if (!haveSlot) { DrawItem(g, Items[i]); continue; }
+                string key;
+                if (ol == 0) { int[] fz; key = "S" + i + "/" + (orn.Phases.TryGetValue(i, out fz) ? fz[frame % fz.Length] : 0); }
+                else if (ol == 1) key = "M" + i + "/0";
+                else key = "B" + i + "/" + ph;
+                bool star = Items[i].Type == "szpic" && ol != 0;          // stary szpic ma poswiate w swoich klatkach, nowym dorysowujemy ja jak dawniej
+                float sx = slot.X / 4f, sy = slot.Y / 4f;                 // dol szpica (logicznie)
+                float glow = star ? (float)(0.5 - 0.5 * Math.Cos(frame * Math.PI * 2 / 16)) : 0;   // lagodnie rozjasnia sie i przygasa (okres 4 s)
+                if (glow > 0.02f)
+                    using (var path = new GraphicsPath())
+                    {
+                        path.AddEllipse(sx - 8, sy - 14, 16, 18);
+                        using (var br = new PathGradientBrush(path))
+                        {
+                            br.CenterPoint = new PointF(sx, sy - 5);
+                            br.CenterColor = Color.FromArgb((int)(150 * glow), 255, 240, 160);
+                            br.SurroundColors = new[] { Color.FromArgb(0, 255, 225, 120) };
+                            g.FillPath(br, path);
+                        }
+                    }
+                if (orn.P.TryGetValue(key, out pc) || orn.P.TryGetValue(key.Substring(0, key.IndexOf('/')) + "/0", out pc)) DrawPiece(g, orn, pc, slot.X, slot.Y);
+                else DrawItem(g, Items[i]);
+                if (glow > 0.55f)
+                    using (var w = new Pen(Color.FromArgb((int)(240 * (glow - 0.55f) / 0.45f), 255, 255, 255), 0.4f)) { float ty = sy - 14.3f + 1.2f; g.DrawLine(w, sx - 2.4f, ty, sx + 2.4f, ty); g.DrawLine(w, sx, ty - 2.5f, sx, ty + 2.5f); }
+            }
         }
 
         void DrawItem(Graphics g, Item it)
@@ -826,7 +1227,7 @@ namespace Owieczka
                 float[][] b = { new[] { 5f, 98, 13, 12 }, new[] { 49f, 101, 15, 9.5f }, new[] { 19f, 104, 8.5f, 7.5f } };
                 Color[] c = { Color.FromArgb(205, 40, 50), Color.FromArgb(50, 110, 215), Color.FromArgb(125, 60, 175) };
                 Color[] rb = { Color.FromArgb(255, 225, 95), Color.FromArgb(245, 245, 250), Color.FromArgb(255, 225, 95) };
-                float x = b[n][0], y = b[n][1], w = b[n][2], h = b[n][3];
+                float x = b[n][0], w = b[n][2], h = b[n][3], y = 111.8f - h;      // stoja na ziemi (dol pola 112)
                 using (var br = new LinearGradientBrush(new RectangleF(x - 1, y, w + 2, h), c[n], Color.FromArgb(c[n].R / 2, c[n].G / 2, c[n].B / 2), 0f)) g.FillRectangle(br, x, y, w, h);
                 using (var lid = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) g.FillRectangle(lid, x, y, w, 2);
                 using (var rbb = new SolidBrush(rb[n]))
@@ -843,7 +1244,7 @@ namespace Owieczka
         // kto zaspokaja potrzebe: true = zwierzaki same, false = potrzebna pomoc czlowieka
         public const int NHunger = 0, NBored = 1, NCold = 2, NDirty = 3;
         public static readonly bool[] SelfCare = { true, true, true, true };
-        public static readonly string[] PropKinds = { "miska", "kocyk", "ognisko", "balia", "choinka", "domek", "skrzynia" };
+        public static readonly string[] PropKinds = { "miska", "kocyk", "ognisko", "balia", "choinka", "domek", "skrzynia", "woda", "lozko" };
 
         class Errand { public Prop Target; public int Until; public int Sign; }
         readonly Dictionary<IPet, Errand> errands = new Dictionary<IPet, Errand>();
@@ -867,6 +1268,8 @@ namespace Owieczka
                 case "skrzynia": p = new Chest(cx, ScaleK); break;
                 case "roślina": p = new Plant(cx, ScaleK); break;
                 case "bączek": p = new SpinTop(cx, ScaleK); break;
+                case "woda": p = new WaterBowl(cx, ScaleK); break;
+                case "lozko": p = new Bunk(cx, ScaleK); break;
                 default: return null;
             }
             p.Start();
@@ -920,12 +1323,14 @@ namespace Owieczka
         void UseProp(IPet p, Traits t, Prop o, int now)
         {
             if (UseWorldProp(p, t, o, now)) return;
+            if (UseDomowe(p, t, o, now)) return;
             var bowl = o as Bowl; var fire = o as Fire; var tub = o as Tub; var tree = o as Tree;
             if (bowl != null)
             {
                 if (bowl.Food <= 0) return;
                 bowl.Food--; if (bowl.Food == 0) bowl.EmptyAt = now;
-                bowl.Redraw();
+                bowl.Knock(); bowl.Redraw();
+                Jedzenie.Crumbs(p); Thirsty(p, 0.3);
                 p.Eat(); Feed(p, 0.6); Cheer(p, 0.05); Dzwieki.Play("chrupanie", 600);
                 EmoteBubble.Show(p, "heart");
                 Social.Log("je z miski: " + t.Name + " (zostalo porcji: " + bowl.Food + ")");
@@ -949,7 +1354,8 @@ namespace Owieczka
                 if (tub.Water <= 0) return;
                 tub.Water--; if (tub.Water == 0) tub.EmptyAt = now;
                 tub.Splash();
-                if (!p.Play("shake")) p.Dizzy();
+                var xb = p as XmlPet;
+                if (xb == null || !tub.Bathe(xb, 5000)) { if (!p.Play("shake")) p.Dizzy(); }     // siedzi w balii, potem sie otrzepuje
                 EmoteBubble.Show(p, "sweat");
                 t.Dirty = 0; Cheer(p, 0.08); Fun(p, 0.1);
                 var q = p; Later(1500, () => { if (q.Alive) EmoteBubble.Show(q, "star"); });
@@ -999,7 +1405,7 @@ namespace Owieczka
             return warm;
         }
 
-        void PropsTick(List<IPet> all, int now, Func<IPet, bool> busy, double dt)
+        void RestoreProps()
         {
             if (pendingProps.Count > 0)
             {
@@ -1012,16 +1418,21 @@ namespace Owieczka
                 }
                 pendingProps.Clear();
             }
+        }
+
+        void PropsTick(List<IPet> all, int now, Func<IPet, bool> busy, double dt)
+        {
+            RestoreProps();
             int wait = NeedsFast ? 8000 : 60000;
             var bowl = Find<Bowl>();
-            if (bowl != null && bowl.Food == 0 && SelfCare[NHunger] && now - bowl.EmptyAt > wait) { bowl.Food = Bowl.Full; bowl.Redraw(); Social.Log("miska napelnila sie sama (zwierzaki radza sobie same)"); }
+            if (bowl != null && bowl.Food == 0 && SelfCare[NHunger] && now - bowl.EmptyAt > wait) { bowl.Food = Bowl.Full; bowl.Refill(); bowl.Redraw(); Social.Log("miska napelnila sie sama (zwierzaki radza sobie same)"); }
             var tub = Find<Tub>();
             if (tub != null && tub.Water == 0 && SelfCare[NDirty] && now - tub.EmptyAt > wait) { tub.Water = Tub.Full; tub.Redraw(); Social.Log("balia napelnila sie sama (zwierzaki radza sobie same)"); }
 
             var rug = Find<Blanket>();
             if (rug != null && rug.Sleeper == null)
                 foreach (var p in all)
-                    if (p.Sleeping && !p.Dragged && Math.Abs(p.Feet - rug.Bottom) <= 10 && Math.Abs(p.CX - rug.CX) < rug.PixW / 2 + p.BodyWidth / 3)
+                    if (p.Sleeping && !p.Dragged && rug.FreeFor(p) && Math.Abs(p.Feet - rug.Bottom) <= 10 && Math.Abs(p.CX - rug.CX) < rug.PixW / 2 + p.BodyWidth / 3)
                     {
                         rug.Cover(p);
                         Social.Log("spi pod kocykiem: " + Of(p).Name + " x=" + p.CX);
@@ -1054,6 +1465,7 @@ namespace Owieczka
         {
             foreach (var p in Prop.All)
                 if (!p.IsDisposed && p.Persist) yield return "prop\t" + p.Kind + "\t" + p.CX + "\t" + p.State;
+            foreach (var f in pendingProps) yield return string.Join("\t", f);      // jeszcze nie postawione: nie gubic przy zapisie
         }
 
         public string PropSummary()
@@ -1084,7 +1496,7 @@ namespace Owieczka
         readonly List<KeyValuePair<RectangleF, Action>> hits = new List<KeyValuePair<RectangleF, Action>>();
         static readonly string[] Cols = { "Głód", "Zmęcz.", "Nuda", "Zimno", "Brud", "Pęcherz", "Humor" };
         static readonly int[] CareOf = { Life.NHunger, -1, Life.NBored, Life.NCold, Life.NDirty, -1, -1 };
-        static readonly string[] PropNames = { "Miska", "Kocyk", "Ognisko", "Balia", "Choinka", "Domek", "Skrzynia" };
+        static readonly string[] PropNames = { "Miska", "Kocyk", "Ognisko", "Balia", "Choinka", "Domek", "Skrzynia", "Woda", "Łóżko" };
 
         NeedsPanel()
         {

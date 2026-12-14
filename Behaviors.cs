@@ -88,6 +88,8 @@ namespace Owieczka
         {
             string live = LiveReact(a, b, toB, aff, r);                 // dasy, powitanie po rozlace, zaproszenie do zabawy
             if (live != null) return live;
+            string fam = FamilyReact(a, b, toB, aff, r);               // zaloty, para, chwila we dwoje, dotyk
+            if (fam != null) return fam;
             string love = AffectionReact(a, b, toB, aff, r);           // przytulanie i calusy
             if (love != null) return love;
             long key = Key(a, b);
@@ -1321,7 +1323,7 @@ namespace Owieczka
                 s.Cd = now + 7000 + rnd.Next(5000);
                 int away = dx == 0 ? -p.Facing : -Math.Sign(dx);
                 if (Math.Abs(dx) < 200 && rnd.Next(100) < 60) { p.WalkTowards(away); EmoteBubble.Show(p, "anger"); }
-                else { p.FaceTo(away); if (!p.Play("huff")) EmoteBubble.Show(p, "dots"); }
+                else { p.FaceTo(away); if (!p.Play("sulk") && !p.Play("huff")) EmoteBubble.Show(p, "dots"); }
             }
         }
 
@@ -1345,8 +1347,7 @@ namespace Owieczka
             if (had && aff > 0.4 && now - lm > ReunionGap)
             {
                 a.FaceTo(toB); b.FaceTo(-toB);
-                if (!a.Play("hug")) a.Cuddle();
-                if (!b.Play("hug")) b.Cuddle();
+                if (!HugWithArms(a, b)) { if (!a.Play("hug")) a.Cuddle(); if (!b.Play("hug")) b.Cuddle(); }
                 EmoteBubble.Show(a, "heart"); Later(250, () => EmoteBubble.Show(b, "heart"));
                 HeartPuff.Burst((a.CX + b.CX) / 2, Math.Min(a.TopY, b.TopY) + 4, 8, false, ScaleK);
                 Bond(a, b, 0.05); Cheer(a, 0.12); Cheer(b, 0.12);
@@ -1396,6 +1397,20 @@ namespace Owieczka
         }
 
         // ------------------------------------------------- 37. przestrzen osobista: samotnik trzyma dystans, wrogowie sie omijaja
+        // kiedy zwierzaki moga stac w jednym miejscu: dotyk, para, opieka nad maluchem, grzanie sie
+        static readonly string[] Kontakt = { "hug", "massage", "tickle", "nuzzle", "sit_lean", "kiss", "nose", "pet_", "lullaby", "feed", "protect", "cuddle", "lie_belly", "adult_carry", "baby_carried", "baby_ride", "walk_paired", "push_away", "gift", "serenade", "listen" };
+        bool Bliskosc(IPet a, IPet b)
+        {
+            foreach (var p in new[] { a, b })
+            {
+                var xp = p as XmlPet; string an = xp != null ? xp.AnimName ?? "" : "";
+                foreach (var k in Kontakt) if (an.StartsWith(k)) return true;
+                if (xp != null && (xp.CarriedBy != null || !xp.Free && !p.Dragged)) return true;   // scena trzyma zwierzaka (Hold) albo jest niesiony
+            }
+            if (Of(a).Cold > 0.4 || Of(b).Cold > 0.4) return true;                                 // grzeja sie razem
+            return false;
+        }
+
         void SpaceTick(List<IPet> all, int now, Func<IPet, bool> busy)
         {
             if (all.Count < 2) return;
@@ -1408,8 +1423,20 @@ namespace Owieczka
                     if (o == p || !o.Alive || !SameLevel(o, p)) continue;
                     int d = Math.Abs(o.CX - p.CX); if (d < nd) { nd = d; near = o; }
                 }
-                if (near == null || nd < 2) continue;
+                if (near == null) continue;
                 var t = Of(p); var m = SoulOf(p);
+                // nie stoja jedno na drugim (zaslanialyby sie), chyba ze bliskosc jest potrzebna
+                if (nd < p.BodyWidth * 0.55 && !Bliskosc(p, near) && Cd(p, "rozstaw", now, 5000))
+                {
+                    int away = nd == 0 ? (rnd.Next(2) == 0 ? -1 : 1) : -Math.Sign(near.CX - p.CX);
+                    var scr = Screen.FromPoint(new Point(p.CX, Math.Max(0, p.Feet - 1))).WorkingArea;
+                    if (away < 0 && p.CX - p.BodyWidth < scr.Left || away > 0 && p.CX + p.BodyWidth > scr.Right) away = -away;     // przy krawedzi w druga strone
+                    p.WalkTowards(away);
+                    Cd(near, "rozstaw", now, 5000);                  // drugi zostaje na miejscu
+                    Social.Log("rozstawienie: " + t.Name + " odsuwa sie, zeby nie zaslaniac " + Of(near).Name);
+                    continue;
+                }
+                if (nd < 2) continue;
                 double aff = Affinity(p, near);
                 bool enemy = aff < -0.35 || Sulking(p, near);
                 double r = t.Social < 0.45 ? p.BodyWidth * (0.4 + (0.45 - t.Social) * 4) : 0;

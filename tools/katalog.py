@@ -25,7 +25,13 @@ PL = {'idle': 'stoi', 'walk': 'chodzi', 'run': 'biegnie', 'turn': 'obraca się',
       'hit': 'oberwał', 'shy': 'wstydzi się', 'shake': 'otrzepuje się', 'stink': 'czuje smrodek', 'bury': 'zakopuje', 'kick': 'kopie',
       'dance': 'tańczy', 'ask': 'pyta', 'talk': 'mówi', 'think': 'myśli', 'nod': 'kiwa głową (tak)', 'headshake': 'kręci głową (nie)',
       'sad': 'smutek', 'proud': 'duma', 'huff': 'obraża się', 'whisper': 'szepcze', 'listen': 'słucha', 'gaze': 'wypatruje',
-      'write': 'pisze dziennik'}
+      'write': 'pisze dziennik', 'nuzzle_give': 'wtula nosek', 'nuzzle_get': 'daje się wtulić', 'tickle_give': 'łaskocze', 'sit_lean': 'siedzi oparty o partnera',
+      'walk_paired': 'spacer we dwoje', 'serenade': 'śpiewa serenadę', 'gift_give': 'wręcza prezent', 'gift_get': 'dostaje prezent', 'lullaby': 'kołysanka',
+      'feed_give': 'karmi malucha', 'protect': 'broni malucha', 'hurt': 'boli po upadku', 'climb_down': 'schodzi w dół', 'hug_in': 'przytula (początek)',
+      'hug_hold': 'przytula', 'hug_out': 'przytula (koniec)', 'bath': 'kąpie się w balii', 'massage_in': 'masuje (początek)', 'massage': 'masuje',
+      'massage_out': 'masuje (koniec)', 'lie_belly': 'leży na brzuchu', 'tickle_in': 'łaskotany (początek)', 'tickle': 'łaskotany', 'tickle_out': 'łaskotany (koniec)',
+      'push_away': 'odpycha', 'adult_carry': 'niesie malucha', 'baby_carried': 'niesiony maluch', 'baby_ride': 'maluch jedzie na grzbiecie',
+      'expect_idle': 'czeka na młode', 'expect_walk': 'chodzi z brzuszkiem', 'expect_sit': 'siedzi z brzuszkiem', 'expect_lie': 'leży z brzuszkiem'}
 SOUL = {'ask', 'talk', 'think', 'nod', 'headshake', 'sad', 'proud', 'huff', 'whisper', 'listen', 'gaze', 'write'}
 
 def read_pet(path):
@@ -107,6 +113,57 @@ parts.append('<div class="grid wide">%s</div>' % code_cells('przedmioty'))
 parts.append('<h3>Skarby</h3><p class="intro">Znajdowane, wykopywane i wymieniane u kreta handlarza; trafiają do skrzyni.</p><div class="grid">%s</div>' % code_cells('skarby'))
 end()
 
+# ------------------------------------------------------------------ sceny z paczek N04, N10, N11, N12 i lapki (grafika/sceny.png, nakladki.png)
+if os.path.exists('grafika/sceny.txt'):
+    sc_at = Image.open('grafika/sceny.png').convert('RGBA'); sc_cells = {}
+    for l in open('grafika/sceny.txt', encoding='ascii'):
+        t = l.split()
+        if len(t) == 5: sc_cells[t[0]] = sc_at.crop((int(t[1]), int(t[2]), int(t[1]) + int(t[3]), int(t[2]) + int(t[4])))
+    def sc_anim(names, label, sub, ms=150, smax=170):
+        ims = [sc_cells[n] for n in names if n in sc_cells]
+        if not ims: return ''
+        w, h = ims[0].size; strip = Image.new('RGBA', (w * len(ims), h), (0, 0, 0, 0))
+        for i, im in enumerate(ims): strip.paste(im, (i * w, 0))
+        si = add_sheet(strip); k = min(1.0, smax / float(max(w, h)))
+        return anim_cell(si, dict(tx=len(ims), tw=w, th=h), list(range(len(ims))), ms, label, sub, k).replace('<figure class="a">', '<figure class="a c">')
+    def seq(pre, n): return ['%s%02d' % (pre, i) for i in range(1, n + 1)]
+    section('sceny', 'Sceny: domek, ognisko, narodziny, chwila we dwoje',
+            'Rysunki z paczek N04, N10, N11 i N12 (arkusz grafika/sceny.png). W programie pokazywane w osobnych okienkach nad zwierzakami.')
+    g = []
+    g.append(sc_anim(['domek-budowa-%02d' % i for i in range(1, 10)], 'domek: budowa', '9 etapów (fundament → okienko)', 600))
+    g.append(sc_anim(['domek-gotowy', 'domek-noca', 'domek-otwarty'], 'domek gotowy', 'dzień · noc ze światłem · otwarty, gdy ktoś w środku', 900))
+    g.append(sc_anim(['domek-gotowy', 'drzwi-zamkniete', 'drzwi-zamkniete-swiatlo'], 'drzwi domku', 'chwila we dwoje: zamknięte, w nocy ze światłem', 900))
+    g.append(sc_anim(seq('zawieszka-', 2), 'zawieszka „Nie przeszkadzać!”', 'na drzwiach domku', 400))
+    g.append(sc_anim(seq('ogien-plomien-', 8), 'ognisko: płomień', 'styl „Nowe rysunkowe” (Opcje → Ognisko)', 110))
+    g.append(sc_anim(['ogien-swieze-polano', 'ogien-nadpalone-polano', 'ogien-zar'], 'ognisko: podstawa', 'świeże polano · nadpalone · żar', 900))
+    g.append(sc_anim(seq('ogien-dym-', 4), 'ognisko: dym', 'po zgaśnięciu', 250))
+    g.append(sc_anim(seq('bocian-lot-', 6), 'bocian leci', 'narodziny', 110))
+    g.append(sc_anim(seq('bocian-opuszcza-', 4), 'bocian opuszcza zawiniątko', '', 220))
+    g.append(sc_anim(seq('zawiniatko-', 3), 'zawiniątko', '', 500))
+    g.append(sc_anim(seq('gniazdko-', 3), 'gniazdko', '', 500))
+    g.append(sc_anim(seq('kapusta-', 3), 'kapusta', 'maluch wychodzi z kapusty', 600))
+    g.append(sc_anim(seq('chmurka-serduszek-', 4), 'chmurka serduszek', 'chwila we dwoje, styl 1', 220))
+    g.append(sc_anim(seq('krzaczek-', 6), 'trzęsący się krzaczek', 'chwila we dwoje', 140))
+    for n in sorted(x for x in sc_cells if x.startswith('uszy-')):
+        g.append(sc_anim([n], 'uszy nad krzaczkiem', n[5:], 1000, 90))
+    for n in sorted(x for x in sc_cells if x.startswith('prezent-')):
+        g.append(sc_anim([n], 'prezent przy zalotach', n[8:], 1000, 60))
+    parts.append('<div class="grid wide">%s</div>' % ''.join(g))
+    if os.path.exists('grafika/nakladki.txt'):
+        na = Image.open('grafika/nakladki.png').convert('RGBA'); by = {}
+        for l in open('grafika/nakladki.txt', encoding='ascii'):
+            t = l.split()
+            if len(t) == 8: by.setdefault(t[0], []).append(na.crop((int(t[2]), int(t[3]), int(t[2]) + int(t[4]), int(t[3]) + int(t[5]))))
+        cells = []
+        for pet, ims in sorted(by.items()):
+            w = max(i.width for i in ims); h = max(i.height for i in ims)
+            strip = Image.new('RGBA', (w * len(ims), h), (0, 0, 0, 0))
+            for i, im in enumerate(ims): strip.paste(im, (i * w, 0))
+            si = add_sheet(strip)
+            cells.append(anim_cell(si, dict(tx=len(ims), tw=w, th=h), list(range(len(ims))), 200, pet, '%d warstw łapek' % len(ims), min(2.0, 90.0 / max(w, h))).replace('<figure class="a">', '<figure class="a c">'))
+        parts.append('<h3>Łapki nad partnerem</h3><p class="intro">Osobna warstwa (grafika/nakladki.png) rysowana nad drugim zwierzakiem przy przytulaniu, masażu i łaskotaniu.</p><div class="grid">%s</div>' % ''.join(cells))
+    end()
+
 section('lampki', 'Lampki i kable', 'Rodzaje żarówek (w programie mrugają według wybranego trybu) i rodzaje kabli. Rysowane w kodzie (LightStyles.cs).')
 parts.append('<div class="grid wide">%s</div><h3>Kable</h3><div class="grid wide">%s</div>' % (code_cells('lampki', 300), code_cells('kable', 300)))
 end()
@@ -144,9 +201,6 @@ parts.append('</div>'); end()
 # ------------------------------------------------------------------ eSheep
 # ------------------------------------------------------------------ propozycje
 PROP = [
- ('Animacje, których program już używa, a zwierzakom ich brakuje', [
-  ('średni', 'Gesty Duszy i pozy dla realistycznego Tuptusia', 'Tuptuś realistyczny', 'Brakuje: mówi, kiwa głową, smutek, duma, szepcze, słucha, leży, siedzi bokiem i siedzi przodem. Bela, Mruczek, Rudka i rysunkowy Tuptuś mają już wszystkie.', 'Jak zestaw z 6 animacjami od ChatGPT: osobne klatki 192×208.'),
- ]),
  ('Ruchy, które dziś są zastępowane innymi', [
   ('wysoki', 'Schodzenie z wysokości', 'Wszyscy', 'Gdy zwierzak sam schodzi z okna, powoli opada, przebierając nogami jak w chodzie. Lepiej wyglądałoby zsuwanie się albo wspinanie w dół.', 'Tył albo profil, 4 klatki w pętli.'),
   ('wysoki', 'Ból po zrzuceniu', 'Wszyscy', 'Po upadku z dużej wysokości zwierzak tylko ma zawroty głowy i ikonkę spirali. Brakuje lądowania na pupie, rozcierania guza i łez.', '6 klatek z przodu.'),
@@ -163,7 +217,7 @@ PROP = [
   ('wysoki', 'Kocyk', 'Przedmiot', 'Dziś to płaski pasek w kratkę, mało czytelny. Przydałby się kocyk z fałdami, także w wersji, na której śpi zwierzak.', 'Około 46×30 punktów w programie; rysunek 4× większy.'),
   ('wysoki', 'Ognisko', 'Przedmiot', 'Płomienie i żar są rysowane prostymi plamami. Rysunkowe płomienie (6–8 klatek) pasowałyby do zwierzaków.', 'Polana, kamienie i osobny pasek płomieni.'),
   ('średni', 'Domek', 'Przedmiot', 'Wnętrze jest szarym prostokątem. Brakuje drzwi, wnętrza z posłaniem i światła w okienku nocą.', '9 etapów budowy jak teraz, plus wnętrze.'),
-  ('średni', 'Pozostałe przedmioty', 'Przedmioty', 'Skrzynia, roślina (4 etapy i jabłka), bączek, kret handlarz, list i jabłko są rysowane w kodzie, innym stylem niż zwierzaki. Miski i balię ma już arkusz przedmiotów 4×4.', 'Jeden zestaw w stylu Rudki i Mruczka, PNG z przezroczystym tłem.'),
+  ('średni', 'Pozostałe przedmioty', 'Przedmioty', 'Skrzynia, roślina (4 etapy i jabłka), bączek, list i jabłko są rysowane w kodzie, innym stylem niż zwierzaki. Miski i balię ma już arkusz przedmiotów 4×4.', 'Jeden zestaw w stylu Rudki i Mruczka, PNG z przezroczystym tłem.'),
  ]),
  ('Dodatki', [
   ('niski', 'Szaliki dla każdej postaci', 'Dodatki', 'Czapki są już rysunkowe dla wszystkich czworga (grafika/czapki.png). Szalik ma tylko Tuptuś, przemalowywany na wybrany kolor.', 'Szalik z przodu i z profilu dla każdej postaci.'),
@@ -230,3 +284,6 @@ doc = ('<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><meta name="v
     ''.join('<a href="#%s">%s</a>' % (i, E(t)) for i, t in nav), ''.join(parts), JS % json.dumps(sheets))
 io.open(OUT, 'w', encoding='utf-8').write(doc)
 print(OUT, len(doc) // 1024, 'KB,', len(sheets), 'arkuszy')
+# sekcja "Do poprawy" (grafiki niepasujace stylem obok gotowych zamiennikow) - tools/katalog_poprawki.py
+import subprocess, sys as _sys
+subprocess.call([_sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'katalog_poprawki.py'), OUT])

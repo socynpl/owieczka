@@ -17,7 +17,7 @@ namespace Owieczka
             "jablko", "glaskanie", "snieg", "fajerwerki", "kapiel", "znalezisko", "domek_krok", "sadzenie", "ptak", "impreza", "szczyt",
             "pochwala", "przytulenie", "klotnia", "kocyk", "ognisko", "choinka", "potrzasanie", "narodziny", "doroslosc", "muzyka", "berek"
         };
-        static readonly HashSet<string> autoTypes = new HashSet<string> { "domek_gotowy", "choinka_gotowa", "drzewo", "odejscie", "powrot", "rocznica", "marzenie", "przyjazn", "narodziny", "doroslosc", "pamiatka" };
+        static readonly HashSet<string> autoTypes = new HashSet<string> { "domek_gotowy", "choinka_gotowa", "drzewo", "odejscie", "powrot", "rocznica", "marzenie", "przyjazn", "para", "oczekiwanie", "narodziny", "doroslosc", "pamiatka" };
 
         static string TagNow()
         {
@@ -30,7 +30,7 @@ namespace Owieczka
         {
             var ep = new Episode
             {
-                Type = pc.Type, Who = pc.Who, Whom = pc.Whom, Where = pc.Where, Extra = pc.Extra, When = pc.When, LastRecall = pc.When,
+                EventId=pc.EventId, Type = pc.Type, Who = pc.Who, Whom = pc.Whom, Where = pc.Where, Extra = pc.Extra, When = pc.When, LastRecall = pc.When,
                 Emotion = e, EmoStr = e < 0 ? 0 : inten, Source = source, Tag = TagNow(),
                 Importance = Math.Min(1, (pc.Weight * 0.6 + (e < 0 ? 0 : inten) * 0.5) * (source == "ja" ? 1 : 0.7) * (0.7 + m.Focus * 0.4))
             };
@@ -45,8 +45,8 @@ namespace Owieczka
 
         Episode Clone(Episode a)
         {
-            return new Episode { Type = a.Type, Who = a.Who, Whom = a.Whom, Where = a.Where, Extra = a.Extra, When = a.When, LastRecall = a.LastRecall,
-                Emotion = a.Emotion, EmoStr = a.EmoStr, Importance = a.Importance, Recalls = a.Recalls, Source = a.Source, Misty = a.Misty, Chapter = a.Chapter, Tag = a.Tag };
+            return new Episode { EventId=a.EventId, Type = a.Type, Who = a.Who, Whom = a.Whom, Where = a.Where, Extra = a.Extra, When = a.When, LastRecall = a.LastRecall,
+                Emotion = a.Emotion, EmoStr = a.EmoStr, Importance = a.Importance, Against = a.Against, Recalls = a.Recalls, Source = a.Source, Misty = a.Misty, Chapter = a.Chapter, Tag = a.Tag };
         }
 
         // ------------------------------------------------- historia zycia (nie blednie)
@@ -153,7 +153,7 @@ namespace Owieczka
             Episode best = null; double bs = -1;
             foreach (var ep in m.Epi)
             {
-                if (ep.Misty || filter != null && !filter(ep)) continue;
+                if (!PublicEpisode(ep) || ep.Misty || filter != null && !filter(ep)) continue;
                 double rec = Math.Exp(-(SoulNow - ep.LastRecall).TotalDays / 3);
                 int common = 0;
                 if (who != null && (ep.Who == who || ep.Whom == who)) common += 2;
@@ -172,18 +172,18 @@ namespace Owieczka
         void MemoryTick(IPet p, Mind m, int now)
         {
             // pamiec robocza -> epizodyczna (najsilniejsze wpisy), reszta przepada
-            if (m.Work.Count > 0 && now / 1000 % 6 == 0)
+            if (m.Work.Count > 0 && m.Timers.Due("work",now,6000))
             {
                 foreach (var ep in m.Work)
                 {
                     if (ep.Importance < 0.2) continue;
-                    var same = m.Epi.LastOrDefault(x => !x.Misty && x.Type == ep.Type && x.Who == ep.Who && x.Whom == ep.Whom && (ep.When - x.When).TotalMinutes < 30);
+                    var same = m.Epi.LastOrDefault(x => PublicEpisode(x) && !x.Misty && x.Type == ep.Type && x.Who == ep.Who && x.Whom == ep.Whom && (ep.When - x.When).TotalMinutes < 30);
                     if (same != null) { same.Importance = Math.Min(1, same.Importance + 0.03); same.EmoStr = Math.Max(same.EmoStr, ep.EmoStr); }
                     else m.Epi.Add(ep);
                 }
                 m.Work.Clear();
             }
-            if (now / 1000 % 60 == 7) { Forget(m); for (int i = 0; i < Mind.PlaceN; i++) m.Places[i] *= 0.9995; }     // miejsca bledna przez kilka dni
+            if (m.Timers.Due("forget",now,60000)) { Forget(m); for (int i = 0; i < Mind.PlaceN; i++) m.Places[i] *= 0.9995; }     // miejsca bledna przez kilka dni
             if (m.InferAcc > 3 && !p.Sleeping) Infer(p, m);
             Ruminate(p, m, now);
 
@@ -207,7 +207,7 @@ namespace Owieczka
         {
             if (p.Sleeping || !p.Free || (SoulNow - m.LastRumin).TotalMinutes < (SoulSpeed > 1 ? 200 : 12) || rnd.Next(60) != 0) return;
             m.LastRumin = SoulNow;
-            var ep = Recall(m, null, PlaceOf(p), null, m.TopEmo, x => x.Importance > 0.45 && (SoulNow - x.When).TotalHours > 2);
+            var ep = Recall(m, null, PlaceOf(p), null, m.TopEmo, x => (m.LastSpeechMemory==null || !Psy.Same(x,m.LastSpeechMemory)) && x.Importance > 0.45 && (SoulNow - x.When).TotalHours > 2);
             if (ep == null) return;
             if (ep.Emotion >= 0) m.Emo[ep.Emotion] = Math.Max(m.Emo[ep.Emotion], ep.EmoStr * 0.4);
             p.FaceTo(p.Facing);                                                     // przystaje
@@ -251,7 +251,7 @@ namespace Owieczka
         void Infer(IPet p, Mind m)
         {
             m.InferAcc = 0;
-            var recent = m.Epi.Where(x => !x.Misty && x.Type != "wniosek").Skip(Math.Max(0, m.Epi.Count - 60)).Concat(m.Work).ToList();
+            var recent = m.Epi.Where(x => PublicEpisode(x) && !x.Misty && x.Type != "wniosek").Reverse().Take(60).Reverse().Concat(m.Work).ToList();
             string me = m.T.Name;
             // lek, ktory zwierzak sam u siebie zauwaza
             var fears = recent.Where(x => x.Emotion == EFear).GroupBy(x => FearOf(x.Type)).Where(g => g.Key != null && g.Count() >= 3).ToList();
@@ -315,8 +315,8 @@ namespace Owieczka
                 if (c.Type != "wniosek" || c.Whom == "" || c.Whom != pc.Type || c.Misty) continue;
                 bool about = c.Who == "Ty" ? pc.Who == "Ty" || pc.Info.Has('U') || pc.Type == "zaniedbanie" || pc.Type == "glod" : pc.Who == c.Who || pc.Whom == c.Who;
                 if (!about) continue;
-                c.Recalls--;                                            // licznik dowodow przeciw (ujemny)
-                if (c.Recalls > -2) continue;
+                c.Against++;
+                if (c.Against < 2) continue;
                 c.Misty = true;
                 m.Firsts.Remove(c.Where);
                 Social.Log("dusza: WNIOSEK OBALONY " + m.T.Name + ": " + c.Extra);
@@ -329,7 +329,7 @@ namespace Owieczka
         void Consolidate(IPet p, Mind m)
         {
             DateTime day = SoulNow.Date;
-            var today = m.Epi.Where(x => !x.Misty && x.When.Date == day && x.Type != "wniosek").ToList();
+            var today = m.Epi.Where(x => PublicEpisode(x) && !x.Misty && x.When.Date == day && x.Type != "wniosek").ToList();
             foreach (var g in today.GroupBy(x => x.Type + "|" + x.Who + "|" + x.Whom).Where(g => g.Count() >= 4).ToList())
             {
                 var keep = g.OrderByDescending(x => x.Importance).First();
@@ -358,13 +358,22 @@ namespace Owieczka
         static string[] Sp(string s) { return string.IsNullOrEmpty(s) ? new string[0] : s.Split(';'); }
         string soulBackupDay = "";
 
-        public void SoulSave()
+        internal bool ToggleSoul()
+        {
+            if (ProfileBlocked || (SoulOn && !SoulSave())) return false;
+            SoulOn = !SoulOn;
+            if (!SoulOn) ResetSupport();
+            return true;
+        }
+
+        public bool SoulSave()
         {
             string path = SoulPath("owieczka-dusze");
-            if (path == null || !soulStarted || !SoulOn) return;
+            if (ProfileBlocked) return false;
+            if (path == null || !soulStarted || !SoulOn) return true;
             try
             {
-                var L = new List<string> { "v\t2", "# Dusze zwierzakow: pamiec, przekonania, obraz siebie. Plik prywatny, nie wysylac do repozytorium." };
+                var L = new List<string> { "v\t3", "# Dusze zwierzakow: pamiec, przekonania, obraz siebie. Plik prywatny, nie wysylac do repozytorium." };
                 var N = new List<string> { "v\t2", "# Dzienniki, listy i sny zwierzakow." };
                 L.Add("user\tlast\t" + Dt(DateTime.Now));
                 if (speechStartDone) L.Add("user\tmowa_start\t1");          // startowe poziomy mowy juz rozdane
@@ -377,7 +386,8 @@ namespace Owieczka
                         m.Helped.ToString(), m.Rough.ToString(), m.Style, m.Role, J(m.Values), J(m.Fears), J(m.Self.Select(x => S(x))), m.Dream, Dt(m.DreamSince), J(m.DreamsDone),
                         m.Said.ToString(), m.Voice.ToString(), m.Variant.ToString(), Cl(m.FavWord), Cl(m.Keepsake), Cl(m.KeepsakeWhy), Dt(m.LastSeen), Dt(m.LastCore), S(m.InferAcc),
                         J(m.Firsts), J(m.Rituals), m.Consoled.ToString(), m.Pranks.ToString(), m.Led.ToString(), J(m.UserWords), m.EdgeVisits.ToString(), Dt(m.LastReflect), Dt(m.LastLetter), S(m.Suffer) }));
-                    if (m.ArchLine != "") L.Add("arch\t" + m.Id + "\t" + m.ArchLine);
+                    L.Add("psy\t" + m.Id + "\t" + m.Psy.Encode(m));
+            if (m.ArchLine != "") L.Add("arch\t" + m.Id + "\t" + m.ArchLine);
                     foreach (var ep in m.Epi) L.Add(EpiLine(m, "E", ep));
                     foreach (var ep in m.Auto) L.Add(EpiLine(m, "A", ep));
                     foreach (var c in m.Cores) L.Add(string.Join("\t", new[] { "core", m.Id, Cl(c.Text), c.Trait, S(c.Delta), Dt(c.When) }));
@@ -386,7 +396,7 @@ namespace Owieczka
                     foreach (var kv in m.Ways) foreach (var o in kv.Value) L.Add("way\t" + m.Id + "\t" + kv.Key + "\t" + o.Key + "\t" + S(o.Value));
                     foreach (var kv in m.RitualHits) L.Add("rit\t" + m.Id + "\t" + kv.Key + "\t" + kv.Value);
                     L.Add("live\t" + m.Id + "\t" + S(m.DayMood) + "\t" + Dt(m.DayAt) + "\t" + J(m.Places.Select(x => S(x))) + "\t" + m.SpeechLock);
-                    foreach (var g in m.Goals) L.Add(string.Join("\t", new[] { "goal", m.Id, g.Kind, Cl(g.Target), S(g.Weight), Dt(g.Created) }));
+                    foreach (var g in m.Goals) L.Add(string.Join("\t", new[] { "goal", m.Id, g.Kind, Cl(g.Target), S(g.Weight), Dt(g.Created), g.Tries.ToString() }));
                     foreach (var n in m.Diary) N.Add(NoteLine(m, "D", n));
                     foreach (var n in m.Letters) N.Add(NoteLine(m, "L", n));
                     foreach (var n in m.Dreams) N.Add(NoteLine(m, "S", n));
@@ -401,21 +411,25 @@ namespace Owieczka
                 WriteSafe(path, L);
                 WriteSafe(SoulPath("owieczka-dzienniki"), N);
             }
-            catch (Exception ex) { Social.Log("dusza: blad zapisu " + ex.Message); }
+            catch (Exception ex) { BlockProfile(path, 0, ex); return false; }
+            return true;
         }
 
-        static void WriteSafe(string path, List<string> lines)
+        internal static void WriteSafe(string path, List<string> lines)
         {
             string tmp = path + ".tmp";
             File.WriteAllLines(tmp, lines);
-            if (File.Exists(path)) File.Delete(path);
-            File.Move(tmp, path);
+            if (!File.Exists(path)) File.Move(tmp,path);
+            else {
+                if (!File.Exists(path+".original")) File.Copy(path,path+".original");
+                File.Replace(tmp,path,path+".bak");
+            }
         }
 
         static string EpiLine(Mind m, string list, Episode e)
         {
             return string.Join("\t", new[] { "epi", m.Id, list, e.Type, Cl(e.Who), Cl(e.Whom), Cl(e.Where), Cl(e.Extra), Dt(e.When), Dt(e.LastRecall), e.Emotion.ToString(),
-                S(e.EmoStr), S(e.Importance), e.Recalls.ToString(), Cl(e.Source), e.Misty ? "1" : "0", e.Chapter ? "1" : "0", e.Tag });
+                S(e.EmoStr), S(e.Importance), e.Recalls.ToString(), Cl(e.Source), e.Misty ? "1" : "0", e.Chapter ? "1" : "0", e.Tag, e.Against.ToString(), e.EventId });
         }
         static string NoteLine(Mind m, string kind, Note2 n) { return "note\t" + m.Id + "\t" + kind + "\t" + Dt(n.When) + "\t" + (n.Read ? "1" : "0") + "\t" + Cl(n.Text); }
 
@@ -425,16 +439,24 @@ namespace Owieczka
         void SoulLoad()
         {
             string path = SoulPath("owieczka-dusze");
-            if (path == null) return;
+            if (path == null || ProfileBlocked) return;
+            string currentFile = path;
+            int row = 0;
             try
             {
                 var by = new Dictionary<string, Mind>();
                 foreach (string file in new[] { path, SoulPath("owieczka-dzienniki") })
                 {
+                    currentFile = file; row = 0;
                     if (!File.Exists(file)) continue;
+                    if (new FileInfo(file).Length == 0) throw new InvalidDataException();
                     foreach (var line in File.ReadAllLines(file))
                     {
                         var f = line.Split('\t');
+                        row++;
+                        if ((f[0] == "mind" && (f.Length < 38 || f[1].Length == 0 || by.ContainsKey(f[1]))) ||
+                            (f[0] == "note" && (f.Length < 6 || !by.ContainsKey(f[1]))))
+                            throw new InvalidDataException();
                         Mind m = null;
                         if (f.Length > 1 && f[0] != "user" && f[0] != "v") by.TryGetValue(f[1], out m);
                         if (f[0] == "user" && f.Length >= 4 && f[1] == "temat") { int tc; if (int.TryParse(f[3], out tc)) UserTopics[f[2]] = tc; }
@@ -461,11 +483,13 @@ namespace Owieczka
                             by[m.Id] = m; loadedMinds.Add(m);
                         }
                         else if (m == null) continue;
+                        else if (f[0]=="psy" && f.Length==3) Psy.Decode(m,f[2]);
                         else if (f[0] == "arch" && f.Length >= 4) m.ArchLine = string.Join("\t", f.Skip(2).ToArray());
                         else if (f[0] == "epi" && f.Length >= 18)
                         {
                             var e = new Episode { Type = f[3], Who = f[4], Whom = f[5], Where = f[6], Extra = f[7], When = PD(f[8]), LastRecall = PD(f[9]), Emotion = int.Parse(f[10]),
-                                EmoStr = D(f[11]), Importance = D(f[12]), Recalls = int.Parse(f[13]), Source = f[14], Misty = f[15] == "1", Chapter = f[16] == "1", Tag = f[17] };
+                                EmoStr = D(f[11]), Importance = D(f[12]), Recalls = int.Parse(f[13]), Source = f[14], Misty = f[15] == "1", Chapter = f[16] == "1", EventId=f.Length>19?f[19]:"", Tag = f[17], Against = f.Length > 18 ? int.Parse(f[18]) : Math.Max(0,-int.Parse(f[13])) };
+                            e.Recalls = Math.Max(0,e.Recalls);
                             if (e.Type != "rozdzial" && e.Type != "wniosek" && TypeInfo(e.Type) == null) continue;
                             (f[2] == "A" ? m.Auto : m.Epi).Add(e);
                         }
@@ -480,7 +504,7 @@ namespace Owieczka
                             var pl = Sp(f[4]); for (int i = 0; i < Mind.PlaceN && i < pl.Length; i++) m.Places[i] = D(pl[i]);
                             int lk; if (f.Length >= 6 && int.TryParse(f[5], out lk)) m.SpeechLock = Math.Max(0, Math.Min(Levels, lk));
                         }
-                        else if (f[0] == "goal" && f.Length >= 6) m.Goals.Add(new Goal { Kind = f[2], Target = f[3], Weight = D(f[4]), Created = PD(f[5]) });
+                        else if (f[0] == "goal" && f.Length >= 6) m.Goals.Add(new Goal { Kind = f[2], Target = f[3], Weight = D(f[4]), Created = PD(f[5]), Tries = f.Length > 6 ? int.Parse(f[6]) : 0 });
                         else if (f[0] == "note" && f.Length >= 6)
                         {
                             var n = new Note2 { When = PD(f[3]), Read = f[4] == "1", Text = f[5] };
@@ -491,7 +515,7 @@ namespace Owieczka
                 soulHadMinds = loadedMinds.Count > 0;
                 Social.Log("dusza: wczytano " + loadedMinds.Count + " umyslow, ostatnio widziano uzytkownika " + (userLastSeen == DateTime.MinValue ? "nigdy" : Dt(userLastSeen)));
             }
-            catch (Exception ex) { Social.Log("dusza: blad odczytu " + ex.Message); }
+            catch (Exception ex) { loadedMinds.Clear(); BlockProfile(currentFile, row, ex); }
         }
     }
 }

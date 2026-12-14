@@ -25,6 +25,7 @@ namespace Owieczka
         public override bool Unique { get { return false; } }
         protected override void Render(Graphics g)
         {
+            if (Przedmioty.DrawAt(g, "koperta", LW / 2f, LH, LW / 200f)) return;      // rysunkowa koperta z pieczecia
             F(g, Color.FromArgb(40, 36, 50), 0, 1, 14, 9);
             F(g, Color.FromArgb(250, 246, 232), 1, 2, 12, 7);
             using (var pen = new Pen(Color.FromArgb(170, 150, 120), 1)) { g.DrawLine(pen, 1, 2, 7, 6); g.DrawLine(pen, 13, 2, 7, 6); }
@@ -49,9 +50,28 @@ namespace Owieczka
         LetterForm(string from, Note2 n)
         {
             Text = "List od: " + from; StartPosition = FormStartPosition.CenterScreen; FormBorderStyle = FormBorderStyle.FixedToolWindow;
-            ClientSize = new Size(380, 230); BackColor = Color.FromArgb(250, 246, 232); TopMost = true;
-            var l = new Label { Text = n.Text + "\r\n\r\n" + n.When.ToString("d MMMM, HH:mm"), Font = new Font("Segoe UI", 11f), ForeColor = Color.FromArgb(60, 50, 40), Dock = DockStyle.Fill, Padding = new Padding(22) };
-            Controls.Add(l);
+            ClientSize = new Size(400, 300); BackColor = Color.FromArgb(214, 196, 160); TopMost = true; DoubleBuffered = true;
+            text = n.Text + "\r\n\r\n" + n.When.ToString("d MMMM, HH:mm");
+            paper = Przedmioty.Has("kartka");
+            if (!paper)
+            {
+                BackColor = Color.FromArgb(250, 246, 232); ClientSize = new Size(380, 230);
+                var l = new Label { Text = text, Font = new Font("Segoe UI", 11f), ForeColor = Color.FromArgb(60, 50, 40), Dock = DockStyle.Fill, Padding = new Padding(22) };
+                Controls.Add(l);
+            }
+        }
+        readonly string text; readonly bool paper;
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (!paper) return;
+            var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var r = new RectangleF(10, 8, ClientSize.Width - 20, ClientSize.Height - 16);
+            Przedmioty.Draw(g, "kartka", r);                                   // kartka listu
+            Przedmioty.Draw(g, "koperta", new RectangleF(ClientSize.Width - 92, ClientSize.Height - 66, 72, 45), 200);   // koperta w rogu kartki
+            using (var f = new Font("Segoe UI", 11f))
+            using (var b = new SolidBrush(Color.FromArgb(60, 50, 40)))
+                g.DrawString(text, f, b, new RectangleF(r.X + 26, r.Y + 24, r.Width - 52, r.Height - 70));
         }
     }
 
@@ -96,7 +116,7 @@ namespace Owieczka
         {
             m.LastDream = ""; m.DreamBad = false; m.DreamIcons = new string[0];
             var pool = today.OrderByDescending(x => x.Importance).Take(5).ToList();
-            if (pool.Count < 2) pool.AddRange(m.Epi.Where(x => !x.Misty && x.Type != "wniosek").OrderByDescending(x => Strength(x)).Take(3));
+            if (pool.Count < 2) pool.AddRange(m.Epi.Where(x => PublicEpisode(x) && !x.Misty && x.Type != "wniosek").OrderByDescending(x => Strength(x)).Take(3));
             bool bad = m.Stress > 0.6 || today.Any(x => x.Emotion == EFear && x.EmoStr > 0.6) && rnd.Next(2) == 0;
             if (bad && m.Fears.Count > 0)
             {
@@ -171,7 +191,7 @@ namespace Owieczka
                 var m = MindOf(p);
                 if (Stage(m) < 2 || (DateTime.Now - m.LastLetter).TotalHours < 12) continue;
                 DateTime since = SoulNow.AddMilliseconds(-(now - soulAwaySince) * SoulSpeed);
-                var ep = m.Epi.Concat(m.Work).Where(x => !x.Misty && x.When >= since && x.Importance > 0.6 && x.Type != "wniosek" && x.Type != "ty_znikasz").OrderByDescending(x => x.Importance).FirstOrDefault();
+                var ep = m.Epi.Concat(m.Work).Where(x => PublicEpisode(x) && !x.Misty && x.When >= since && x.Importance > 0.6 && x.Type != "wniosek" && x.Type != "ty_znikasz").OrderByDescending(x => x.Importance).FirstOrDefault();
                 if (ep == null) continue;
                 m.LastLetter = DateTime.Now;
                 int st = Stage(m);

@@ -1,4 +1,4 @@
-// Zwierzaki z plikow animations.xml (format eSheep / desktopPet).
+﻿// Zwierzaki z plikow animations.xml (format eSheep / desktopPet).
 // Obslugiwane: header, image (PNG base64, kolor przezroczystosci lub kanal alfa),
 // spawns, animations (start/end, sequence, repeat/repeatfrom, flip, border, gravity),
 // childs, przeciaganie (animacje "drag" i "fall"). Pomijane: interact, sounds.
@@ -80,7 +80,9 @@ namespace Owieczka
             return p;
         }
 
-        public void ClearFrames() { frameCache.Clear(); }
+        long frameBytes;
+        internal long CachedFrameBytes { get { return frameBytes; } }
+        public void ClearFrames() { frameCache.Clear(); frameBytes = 0; }
 
         public static Color ScarfColor(int i)
         {
@@ -356,7 +358,10 @@ namespace Owieczka
             }
             if (hat) PetLook.DrawHat(b, DisplayName);
             if (flip) b.RotateFlip(RotateFlipType.RotateNoneFlipX);
-            frameCache[k] = b;
+            // Only drop references. A pet can still be displaying a cached bitmap.
+            long bytes = 4L * w * h;
+            if (frameBytes + bytes > 32L * 1024 * 1024) ClearFrames();
+            if (bytes <= 32L * 1024 * 1024) { frameCache[k] = b; frameBytes += bytes; }
             return b;
         }
 
@@ -745,10 +750,279 @@ namespace Owieczka
             StartAnim(fall != null ? fall.Id : Def.AnimList[0].Id, true);
         }
 
+        // ---- plynne przejscia miedzy pozycjami ciala ----
+        // T stoi, S siedzi bokiem, F siedzi przodem, L lezy, Z spi; "" = bez przejsc (fizyka, kulka).
+        // N24. Phase comes from the displayed frame, not the next timer tick.
+        bool? hasN24;
+        bool HasN24()
+        {
+            if(!hasN24.HasValue){
+                hasN24=HasN23();
+                foreach(string s in new[]{"launch","brake_a","brake_b","ease_a","ease_b","turn_a","turn_b","lower","rise"})
+                    if(Def.ByName("n24_"+s)==null){hasN24=false;break;}
+            }
+            return hasN24.Value;
+        }
+        static bool Gait24(string s){return s=="walk" || s=="walk_paired" || s=="run";}
+        static bool Pivot24(string s){return s=="n24_turn_a" || s=="n24_turn_b";}
+        static string Foot24(int phase){return phase>=4 ? "b":"a";}
+        int Phase24(){return Math.Max(0,anim.Frames.IndexOf(frameIdx));}
+        internal static string Route24(string from,string target,int phase)
+        {
+            if(target.StartsWith("n24_"))return null;
+            if(from=="run" && (target=="walk" || target=="walk_paired"))return "n24_ease_"+Foot24(phase);
+            if(from=="run" && target!="run" && target!="turn" && Pose23(target,false)!="")return "n24_brake_"+Foot24(phase);
+            if(Gait24(target) && (EndsFront(from) || from=="side_face" || from=="n24_rise" ||
+                Pivot24(from) || from.StartsWith("n24_brake_")))return "n24_launch";
+            var route=Route23(from,target);
+            if(route=="lie_enter")return "n24_lower";
+            if(route=="lie_exit")return "n24_rise";
+            return route;
+        }
+        static readonly int[] Brake24={6,3,1,0,0,0}, Ease24={8,6,5}, ShortEase24={7,5,4};
+        static readonly int[] Launch24={0,0,0,1,2,4}, ShortLaunch24={0,0,0,1,2,3};
+        internal static int Motion24(string n,int i,bool shortStep){
+            if(Pivot24(n))return i==0?1:0;
+            int[] dx=n.StartsWith("n24_brake_")?Brake24:n.StartsWith("n24_ease_")?(shortStep?ShortEase24:Ease24):
+                n=="n24_launch"?(shortStep?ShortLaunch24:Launch24):null;
+            return dx==null || i<0 || i>=dx.Length ? 0:dx[i];
+        }
+        int face24;
+        bool Direct24(int dir,AnimDef goal){
+            if(dir==0 || goal==null || anim==null || mode!=null || isChild || dragging || phys || sup==null || !HasN24())return false;
+            if(Pivot24(anim.Name)){
+                pendingMs=pendingMin=0; face24=Math.Sign(dir);bridgeAnim=anim;bridgeTo=goal;return true;
+            }
+            if(!Gait24(anim.Name) || Math.Sign(dir)==Facing)return false;
+            var pivot=Def.ByName("n24_turn_"+Foot24(Phase24()));
+            pendingMs=pendingMin=0; face24=Math.Sign(dir);bridgeAnim=pivot;bridgeTo=goal;
+            return StartAnimRaw(pivot,true);
+        }
+
+        // N23. Stosowane tylko z kompletem nowych odcinków w atlasie.
+        static string Pose23(string name, bool end)
+        {
+            switch(name.Trim().ToLowerInvariant())
+            {
+                case "n24_lower": return end?"L":"T";
+                case "n24_rise": return end?"T":"L";
+                case "sit_lean": case "lullaby": return "S";
+                case "serenade": return "F";
+                case "nuzzle_get": case "nuzzle_give": case "tickle_give": return "P";
+                case "face_side": return end ? "P" : "T";
+                case "side_face": return end ? "T" : "P";
+                case "sit_rotate": return end ? "S" : "F";
+                case "sit_unrotate": return end ? "F" : "S";
+                case "side_sit": return end ? "S" : "P";
+                case "sit_side": return end ? "P" : "S";
+                case "sit_lie": return end ? "L" : "S";
+                case "lie_sit": return end ? "S" : "L";
+                default: return PoseOf(name,end);
+            }
+        }
+
+        internal static string Route23(string current, string requested)
+        {
+            string from=Pose23(current,true), to=Pose23(requested,false);
+            if(from=="" || to=="" || from==to)return null;
+            if(from=="Z")return "sleep_exit";
+            if(from=="L" && (to=="S" || to=="F" || to=="P"))return "lie_sit";
+            if(from=="S"){
+                if(to=="F")return "sit_unrotate";
+                if(to=="P")return "sit_side";
+                if(to=="L" || to=="Z")return "sit_lie";
+            }
+            if(from=="F" && to!="T")return "sit_rotate";
+            if(from=="P")return to=="T"?"side_face":"side_sit";
+            if(from=="T" && to=="P")return "face_side";
+            return BridgeName(from,to);
+        }
+
+        bool? hasN23;
+        bool HasN23()
+        {
+            if(!hasN23.HasValue) {
+                hasN23=true;
+                foreach(var key in new[]{"face_side","side_face","sit_rotate","sit_unrotate","side_sit","sit_side","sit_lie","lie_sit"})
+                    if(Def.ByName(key)==null){hasN23=false;break;}
+            }
+            return hasN23.Value;
+        }
+
+        // Gdy nowa animacja zaczyna sie w innej pozycji niz konczy obecna, najpierw gra klatki przejscia
+        // (lie_enter, sit_exit, sleep_exit...), a dopiero potem docelowa. Zwierzaki bez tych animacji - jak dawniej.
+        AnimDef bridgeTo, bridgeAnim;
+        int pendingMs, pendingMin;
+        void SetDuration(int ms, int min)
+        {
+            if (bridgeTo != null && anim == bridgeAnim)
+            {
+                pendingMs = ms; pendingMin = min; repeat = 0; return;
+            }
+            if (ms > 0)
+            {
+                int nf = anim.Frames.Count, loopLen = Math.Max(1, nf - anim.RepeatFrom);
+                int steps = (int)Math.Ceiling(ms / Math.Max(20, E(anim.Int1)));
+                repeat = Math.Max(0, (int)Math.Ceiling((steps - nf) / (double)loopLen));
+            }
+            repeat = Math.Max(repeat, min);
+        }
+        void FinishBridge()
+        {
+            var t = bridgeTo;
+            int ms = pendingMs, min = pendingMin;
+            bridgeTo = bridgeAnim = null;
+            if (StartAnim(t.Id, true) && (ms > 0 || min > 0)) SetDuration(ms, min);
+        }
+
+        static string PoseOf(string name, bool end)
+        {
+            switch (name.Trim().ToLowerInvariant())
+            {
+                case "lie": return "L";
+                case "sit": return "S";
+                case "sit_front": return "F";
+                case "sleep": return "Z";
+                case "lie_enter": return end ? "L" : "T";
+                case "lie_exit": return end ? "T" : "L";
+                case "sit_enter": return end ? "S" : "T";
+                case "sit_exit": return end ? "T" : "S";
+                case "sit_front_enter": return end ? "F" : "T";
+                case "sit_front_exit": return end ? "T" : "F";
+                case "sleep_enter": return end ? "Z" : "L";
+                case "sleep_exit": return end ? "L" : "Z";
+                case "fall": case "drag": case "land": case "curl": case "jump": case "leap": return "";
+                default: return "T";
+            }
+        }
+
+        static string BridgeName(string from, string to)
+        {
+            if (from == to || from == "" || to == "") return null;
+            switch (from)
+            {
+                case "L": return to == "Z" ? "sleep_enter" : "lie_exit";
+                case "Z": return "sleep_exit";
+                case "S": return "sit_exit";
+                case "F": return "sit_front_exit";
+                case "T": return to == "L" || to == "Z" ? "lie_enter" : to == "S" ? "sit_enter" : "sit_front_enter";
+            }
+            return null;
+        }
+
+        // stoi przodem (koniec obrotu, wstawania, spoczynek) i rusza w bok: obraca sie w kilku klatkach
+        static bool EndsFront(string name)
+        {
+            switch (name.Trim().ToLowerInvariant())
+            {
+                case "turn": case "idle": case "lie_exit": case "sit_exit": case "sit_front_exit": return true;
+            }
+            return false;
+        }
+
+        public bool InTransition { get { return bridgeAnim != null && anim == bridgeAnim; } }
+
+        // ---- tryby wygladu: mlode (wlasny arkusz baby_*) i oczekiwanie na mlode (expect_*)
+        string mode;
+        public string Mode { get { return mode; } set { if (mode == value) return; mode = value; if (anim != null && !phys && !dragging) { var a = Def.ByName("idle"); if (a != null) StartAnim(a.Id, false); } } }
+        public bool Has(string name) { return Def.ByName(name) != null; }
+        public bool HasBabyArt { get { return Def.ByName("baby_idle") != null; } }
+        AnimDef Map(AnimDef a)
+        {
+            if (a == null || mode == null) return a;
+            string n = a.Name.Trim().ToLowerInvariant(), t = null;
+            if (mode == "baby")
+            {
+                if (n.StartsWith("baby_")) return a;
+                if (n.StartsWith("walk") || n == "climb_down" || n == "adult_carry" || n.StartsWith("expect_walk")) t = "baby_walk";
+                else if (n.StartsWith("run")) t = "baby_run";
+                else if (n == "sleep_exit" || n == "lie_exit") t = "baby_wake";
+                else if (n.StartsWith("sleep") || n == "curl") t = "baby_sleep_curl";
+                else if (n.StartsWith("sit") || n.StartsWith("lie")) t = "baby_sit";
+                else if (n == "jump" || n == "leap" || n == "stomp") t = "baby_hop";
+                else if (n == "fall" || n == "land" || n == "drag" || n == "dizzy" || n == "hurt" || n == "hit") t = "baby_tumble";
+                else if (n == "eat" || n == "ask") t = "baby_beg";
+                else if (n == "sad" || n == "huff" || n == "stink") t = "baby_cry";
+                else if (n == "shy" || n == "listen") t = "baby_hide";
+                else if (n == "dance" || n == "greet" || n == "wave" || n == "kick" || n == "proud" || n == "tickle_in" || n == "hug_in") t = "baby_play";
+                else t = "baby_idle";
+            }
+            else if (mode == "expect")
+            {
+                if (n == "idle" || n == "look" || n == "wait") t = "expect_idle";
+                else if (n == "walk" || n.StartsWith("run")) t = "expect_walk";
+                else if (n == "sit" || n == "sit_front") t = "expect_sit";
+                else if (n == "lie") t = "expect_lie";
+            }
+            var m = t != null ? Def.ByName(t) : null;
+            return m ?? a;
+        }
+
+        // ---- noszenie mlodego: maluch rysowany w polu rodzica, klatka zgodna z krokiem rodzica
+        public XmlPet CarriedBy; public string CarryAnim; int carryTick;
+        public int AnimStep { get { return step; } }
+        public void Carry(XmlPet host, string anim) { CarriedBy = host; CarryAnim = anim; carryTick = 0; timer.Interval = 40; }
+        public void Uncarry()
+        {
+            if (CarriedBy == null) return;
+            CarriedBy = null;
+            var a = Def.ByName("idle"); if (a != null) StartAnim(a.Id, false);
+        }
+        bool CarryStep()
+        {
+            var h = CarriedBy;
+            if (h == null) return false;
+            var ra = Def.ByName(CarryAnim);
+            if (h.dead || h.IsDisposed || dragging || ra == null || ra.Frames.Count == 0) { CarriedBy = null; return false; }
+            int idx = ra.Frames[Math.Max(0, h.step) % ra.Frames.Count];
+            flipped = h.flipped; x = h.x; y = h.y; offY = h.offY;
+            frameIdx = idx; frame = Def.GetFrame(idx, scale, flipped);
+            Render();
+            if (carryTick++ % 12 == 0 && IsHandleCreated && h.IsHandleCreated)
+            {
+                if (CarryAnim == "baby_carried") SetWindowPos(Handle, h.Handle, 0, 0, 0, 0, 0x13);      // maluch pod pyszczkiem, za rodzicem
+                else SetWindowPos(h.Handle, Handle, 0, 0, 0, 0, 0x13);                                // na grzbiecie: rodzic pod maluchem
+            }
+            return true;
+        }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
+        public void SnapTo(int cx) { x = cx - W / 2; Render(); }
+        public bool Veil;          // schowany (za krzaczkiem, w domku): rysowany przezroczyscie, ale dalej zyje
+        public int BathLift;       // w balii: obniza rysunek, by linia wody wypadla na poziomie wody
+        public new double Scale { get { return scale; } }
+
         bool StartAnim(int id, bool spawnChilds)
         {
             AnimDef a;
             if (!Def.Anims.TryGetValue(id, out a)) return false;
+            pendingMs = pendingMin = 0;
+            if (mode != null) { bridgeTo = null; bridgeAnim = null; return StartAnimRaw(a, spawnChilds); }
+            if (isChild || dragging || phys || sup == null || anim == null) { bridgeTo = null; bridgeAnim = null; return StartAnimRaw(a, spawnChilds); }
+            if (bridgeAnim != null && anim == bridgeAnim && a != bridgeAnim)
+            {
+                bridgeTo = a;                       // przejscie trwa: po nim zagra najnowsza prosba
+                return true;
+            }
+            if(HasN24() && a.Name=="turn" && Gait24(anim.Name)){
+                face24=-Facing;bridgeTo=bridgeAnim=null;
+                return StartAnimRaw(Def.ByName("n24_turn_"+Foot24(Phase24())),spawnChilds);
+            }
+            string bn = HasN24() ? Route24(anim.Name,a.Name,Phase24()) : HasN23() ? Route23(anim.Name,a.Name) : BridgeName(PoseOf(anim.Name, true), PoseOf(a.Name, false));
+            if (!HasN24() && bn == null && (a.Name.Trim().ToLowerInvariant() == "walk" || a.Name.Trim().ToLowerInvariant() == "walk_paired") && (EndsFront(anim.Name) || anim.Name=="side_face")) bn = "turn_reverse";
+            var b = bn != null ? Def.ByName(bn) : null;
+            if (b != null && b != a && b != anim)
+            {
+                bridgeTo = a; bridgeAnim = b;
+                return StartAnimRaw(b, spawnChilds);
+            }
+            bridgeTo = null; bridgeAnim = null;
+            return StartAnimRaw(a, spawnChilds);
+        }
+
+        bool StartAnimRaw(AnimDef a0, bool spawnChilds)
+        {
+            var a = Map(a0);
+            int id = a0.Id;
             anim = a;
             step = 0;
             repeat = Math.Max(0, (int)E(a.Repeat));
@@ -758,11 +1032,11 @@ namespace Owieczka
                         Scr.Left + (int)E(c.X), Scr.Top + (int)E(c.Y), c.Next, flipped);
             // "fall" z XML przesuwa zwierzaka liniowo i bardzo wolno (Tuptus: 12 s na wysokosc ekranu).
             // Zamiast tego spada z prawdziwa grawitacja - jak owieczka i jak przy skokach - z klatkami tej animacji.
-            if (!isChild && !dragging && a.Name.Trim().ToLowerInvariant() == "fall") StartFallPhysics(a);
+            if (!isChild && !dragging && a0.Name.Trim().ToLowerInvariant() == "fall") StartFallPhysics(a0, a.Frames);
             return true;
         }
 
-        void StartFallPhysics(AnimDef fall)
+        void StartFallPhysics(AnimDef fall, List<int> frames)
         {
             AnimDef after = null;
             if (fall.Border != null)
@@ -772,7 +1046,7 @@ namespace Owieczka
                     if (Def.Anims.TryGetValue(n.Id, out t) && t != fall) { after = t; break; }
                 }
             if (after == null) after = Def.ByName("land");
-            PhysJump(0, 0, after, fall.Frames);
+            PhysJump(0, 0, after, frames);
         }
 
         static bool Matches(string only, int ctx)
@@ -838,6 +1112,7 @@ namespace Owieczka
         void StepCore()
         {
             if (dead || anim == null) return;
+            if (CarriedBy != null && CarryStep()) return;
             if (phys) { PhysStep(); return; }
             var cur = anim;
             int nf = cur.Frames.Count;
@@ -888,30 +1163,49 @@ namespace Owieczka
                 {
                     edgeDecided = true;
                     int r = rnd.Next(100);
-                    if (r < 30) { flipped = !flipped; x1 = -x1; x2 = -x2; }
+                    if (r < 30) {
+                        if(Direct24(-Facing,cur)){Render();Schedule(d1,d2,0);return;}
+                        flipped = !flipped; x1 = -x1; x2 = -x2;
+                    }
                     else if (r < 65) { PhysJump(mdir * 4.5 * scale, -7 * scale, null); return; }
                 }
                 else if (!near) edgeDecided = false;
             }
             int oldFeet = y + H;
             int mvx = step == 0 ? (int)x1 : (int)x1 + (int)((x2 - x1) * frac);
+            if(cur.Name.StartsWith("n24_")){
+                var walk=Def.ByName("walk");
+                int dist=Motion24(cur.Name,step,walk!=null && walk.X1.Trim()=="-4");
+                mvx=Facing*dist;
+                if(dist>0 && sup!=null && Ground2.Extent(sup,out eL,out eR)){
+                    int room=Math.Max(0,(Facing>0?eR-CX:CX-eL)-2);
+                    if(dist*speedMul>room)mvx=Facing*(int)(room/Math.Max(0.01,speedMul));
+                }
+                if(x+mvx*speedMul<SystemInformation.VirtualScreen.Left ||
+                   x+W+mvx*speedMul>SystemInformation.VirtualScreen.Right)mvx=0;
+            }
             if (!SpeechBubble.Asking(this)) x += (int)Math.Round(mvx * speedMul);      // pyta czlowieka: stoi
             if (step == 0) y += (int)y1; else y += (int)y1 + (int)((y2 - y1) * frac);
 
             step++;
             if (step >= steps)
             {
-                if (cur.Action.Trim().ToLowerInvariant() == "flip") flipped = !flipped;
+                if (Pivot24(cur.Name)) { flipped=face24==0 ? !flipped : face24>0; face24=0; }
+                else if (cur.Action.Trim().ToLowerInvariant() == "flip") flipped = !flipped;
                 string labNext = Lab.NextFor(this, cur.Name);      // wstrzymany w laboratorium: stoi albo powtarza animacje
                 var labA = labNext != null ? Def.ByName(labNext) : null;
-                if (cur.Gravity != null && sup != null && !isChild && labA == null)
+                if (cur.Gravity != null && sup != null && !isChild && labA == null && !(cur==bridgeAnim && bridgeTo!=null && HasN23()))
                 {
                     if (sup.Kind == Support.Pet && rnd.Next(100) < 40) { PhysJump(Facing * 3 * scale, -6 * scale, null); return; }
                     double hgt = Ground2.Height01(CX, y + H);
                     if (sup.Kind != Support.Floor && hgt > 0.45 && rnd.Next(100) < (int)(hgt * 45)) { PhysJump(Facing * 3.5 * scale, -6 * scale, null); return; }
                     if (rnd.Next(100) < (hgt > 0.6 ? 8 : 30) && TryLedgeJump()) return;
                 }
-                if (labA != null && sup != null) StartAnim(labA.Id, true);
+                if (bridgeAnim != null && cur == bridgeAnim && bridgeTo != null && sup != null)
+                {
+                    FinishBridge();
+                }
+                else if (labA != null && sup != null) StartAnim(labA.Id, true);
                 else if (cur.Seq.Count == 0) { EndOfChain(); Render(); Schedule(d1, d2, 1); return; }
                 else if (!GoNext(cur.Seq, GroundCtx()) && !GoNext(cur.Seq, CTX_ANY)) { EndOfChain(); Render(); Schedule(d1, d2, 1); return; }
             }
@@ -1002,7 +1296,8 @@ namespace Owieczka
         void Render()
         {
             if (frame == null) frame = Def.GetFrame(anim != null ? anim.Frames[0] : 0, scale, flipped);
-            Draw(frame, (byte)Math.Round(opacity * 255), x, y + (int)Math.Round(offY));
+            Draw(frame, Veil ? (byte)0 : (byte)Math.Round(opacity * 255), x, y + (int)Math.Round(offY) + BathLift);
+            if (!Veil) Nakladki.Update(this, frameIdx, flipped, x, y + (int)Math.Round(offY), scale);    // lapy nad partnerem (przytulanie, masaz)
         }
 
         // ------------------------------------------------------- fizyka skoku
@@ -1019,7 +1314,7 @@ namespace Owieczka
         List<int> LeapFrames()
         {
             if (physFrames != null && physFrames.Count > 0) return physFrames;
-            var a = Def.ByName("leap") ?? Def.ByName("fall");
+            var a = Map(Def.ByName("leap") ?? Def.ByName("fall"));
             return a != null ? a.Frames : anim.Frames;
         }
 
@@ -1060,7 +1355,7 @@ namespace Owieczka
                     if (Ground2.FloorAt(CX, ft) - ft > far && Ground2.FindLanding(this, CX, ft, ft + far) == null)
                     {
                         gentle = true; physAfter = null;
-                        var wk = Def.ByName("walk"); if (wk != null) physFrames = wk.Frames;
+                        var wk = Map(Def.ByName("climb_down") ?? Def.ByName("walk")); if (wk != null) physFrames = wk.Frames;   // schodzi tylem, przebierajac lapami
                         Social.Log("schodzi powoli: " + this);
                     }
                 }
@@ -1116,17 +1411,26 @@ namespace Owieczka
         // ------------------------------------------------------- IPet
         int IPet.CX { get { return CX; } }
         public int Feet { get { return y + H; } }
-        public int BodyWidth { get { return W; } }
+        // dla kocyka: polozenie komorki na ekranie, biezaca klatka arkusza, odbicie i nazwa pliku zwierzaka
+        public Bitmap CurrentFrame { get { return frame; } }
+        public void CellInfo(out Rectangle cell, out int fidx, out bool flip, out string file)
+        {
+            cell = new Rectangle(x, y + (int)Math.Round(offY), W, H); fidx = frameIdx; flip = flipped;
+            file = System.IO.Path.GetFileNameWithoutExtension(Def.Path ?? "").ToLowerInvariant();
+        }
+        public int BodyWidth { get { return mode == "baby" ? W / 2 : W; } }
         public int Facing { get { return flipped ? 1 : -1; } }
         public bool IsSheep { get { return Def.DisplayName == "Bela"; } }     // rysunkowa Bela: welna (mniej marznie, daje klebki), pasie sie trawa
         public bool Eating { get { return anim != null && anim.Name.Trim().ToLowerInvariant() == "eat"; } }
-        public bool Sleeping { get { return anim != null && anim.Name.ToLowerInvariant().Contains("sleep"); } }
+        public bool Sleeping { get { return anim != null && (anim.Name.ToLowerInvariant().Contains("sleep") || (InTransition && bridgeTo != null && bridgeTo.Name.ToLowerInvariant().Contains("sleep"))); } }
         public bool Free
         {
-            get { return !dead && !dragging && !phys && !isChild && sup != null && anim != null && anim.Gravity != null; }
+            get { return !dead && !dragging && !phys && !isChild && sup != null && anim != null && anim.Gravity != null && Environment.TickCount - holdUntil >= 0; }
         }
+        int holdUntil = Environment.TickCount;
+        public void Hold(int ms) { holdUntil = Environment.TickCount + ms; }      // scena (kapiel, krzaczek, domek): inne zachowania nie przerywaja
 
-        public int TopY { get { return y + (int)Math.Round(Def.TopInset * scale); } }
+        public int TopY { get { return y + (int)Math.Round((mode == "baby" ? 58 : Def.TopInset) * scale); } }
         public bool Grounded { get { return sup != null && !phys && !dragging && !dead; } }
         public bool Alive { get { return !dead && !IsDisposed; } }
         public bool Dragged { get { return dragging; } }
@@ -1134,15 +1438,16 @@ namespace Owieczka
 
         public void RunTowards(int d)
         {
-            FaceTo(d);
             var a = Def.ByName("run") ?? Def.ByName("walk");
+            if(Direct24(d,a))return;
+            FaceTo(d);
             if (a != null && anim != a) StartAnim(a.Id, true);
         }
 
         public void Cuddle()
         {
             var a = Def.ByName("greet") ?? Def.ByName("idle") ?? Def.ByName("sit");
-            if (a != null) { StartAnim(a.Id, true); repeat = Math.Max(repeat, 3); timer.Interval = 30; }
+            if (a != null) { StartAnim(a.Id, true); SetDuration(0, 3); timer.Interval = 30; }
         }
 
         public bool JumpOnto(IPet other)
@@ -1157,7 +1462,12 @@ namespace Owieczka
             return true;
         }
 
-        public void FaceTo(int d) { if (d != 0) flipped = d > 0; }
+        public void FaceTo(int d) {
+            if(d==0)return;
+            if(anim!=null && (Gait24(anim.Name) || Pivot24(anim.Name)) &&
+                Direct24(d,Pivot24(anim.Name)?(bridgeTo??Def.ByName("walk")):anim))return;
+            flipped=d>0;
+        }
 
         public void Greet()
         {
@@ -1169,6 +1479,7 @@ namespace Owieczka
 
         public void TurnAround()
         {
+            if(anim!=null && Gait24(anim.Name) && Direct24(-Facing,anim))return;
             var t = Def.ByName("turn");
             if (t != null && t.Frames.Count > 1 && t.Action.Trim().ToLowerInvariant() == "flip")
             { StartAnim(t.Id, true); timer.Interval = 30; return; }   // plynny obrot, odbicie na koncu animacji
@@ -1195,7 +1506,9 @@ namespace Owieczka
         {
             var w = Def.ByName("walk");
             if (w == null) return;
+            if(Direct24(d,w))return;
             FaceTo(d);
+            if(HasN24() && anim==w && !InTransition)return;
             StartAnim(w.Id, true);
         }
 
@@ -1230,6 +1543,7 @@ namespace Owieczka
         // test: przenosi na gore ekranu i puszcza - spada tak jak po upuszczeniu myszka
         public void TestDrop() { TestDrop(false); }
         // test: zrzut dokladnie nad innym zwierzakiem (sprawdza, czy nie stanie mu na plecach)
+        public void TestPlace(int cx) { x = cx - W / 2; Render(); }
         public void TestDropOn(IPet other) { x = other.CX - W / 2; TestDrop(false); }
         public void TestDropAt(int cx) { x = cx - W / 2; TestDrop(false); }
         public string AnimName { get { return anim == null ? "" : anim.Name; } }
@@ -1250,6 +1564,14 @@ namespace Owieczka
             var a = Def.ByName(name);
             if (a == null) return false;
             StartAnim(a.Id, true); timer.Interval = 30;
+            return true;
+        }
+
+        // Jak Play, ale petla animacji (od repeatfrom) powtarza sie tyle razy, by trwala ok. ms (np. "talk" tak dlugo jak mowa w dymku)
+        public bool PlayFor(string name, int ms)
+        {
+            if (!Play(name)) return false;
+            SetDuration(Math.Max(1, ms), 0);
             return true;
         }
 
@@ -1294,14 +1616,14 @@ namespace Owieczka
         {
             if (sup == null || phys || dragging) return;
             var a = Def.ByName("eat") ?? Def.ByName("eat1") ?? Def.ByName("idle");
-            if (a != null && anim != a) { StartAnim(a.Id, true); repeat = Math.Max(repeat, 2); timer.Interval = 30; }
+            if (a != null && anim != a) { StartAnim(a.Id, true); SetDuration(0, 2); timer.Interval = 30; }
         }
 
         public void Dizzy()
         {
             if (sup == null || phys || dragging) return;
             var a = Def.ByName("dizzy") ?? Def.ByName("land");
-            if (a != null) { StartAnim(a.Id, true); repeat = Math.Max(repeat, 1); timer.Interval = 30; }
+            if (a != null) { StartAnim(a.Id, true); SetDuration(0, 1); timer.Interval = 30; }
         }
 
         public void Doze()

@@ -29,6 +29,16 @@ namespace Owieczka
         public bool Baby;
         public int AgeMs, LoadedAt = Environment.TickCount;
         public int Age { get { return AgeMs + (Environment.TickCount - LoadedAt); } }
+        // dorastanie wedlug kalendarza: od dnia narodzin (Adopted) mija Life.GrowDays dni, takze gdy program byl zamkniety
+        public int DaysToGrow
+        {
+            get
+            {
+                DateTime d; if (!DateTime.TryParse(Adopted, out d)) d = DateTime.Today;
+                return Math.Max(0, Life.GrowDays - (int)(DateTime.Today - d.Date).TotalDays);
+            }
+        }
+        public bool Grown { get { return Life.Fast ? Age >= Life.GrowMs : DaysToGrow <= 0; } }
         public static void Reserve(string n) { used.Add(n); }
 
         static readonly string[] names =
@@ -94,7 +104,9 @@ namespace Owieczka
 
         public string Describe()
         {
-            string fam = Baby ? "Młode (dorośnie za " + Math.Max(1, (Life.GrowMs - Age) / 60000) + " min)\r\n" : "";
+            int dl = DaysToGrow;
+            string fam = !Baby ? "" : Life.Fast ? "Młode (dorośnie za " + Math.Max(1, (Life.GrowMs - Age) / 60000) + " min)\r\n"
+                : "Młode (dorośnie " + (dl <= 1 ? "jutro" : "za " + dl + " dni") + ")\r\n";
             if (!string.IsNullOrEmpty(Parents)) fam += "Rodzice: " + Parents + "\r\n";
             if (fam.Length > 0) fam += "\r\n";
             return fam + "Charakter: " + Label + "\r\n\r\n" +
@@ -167,6 +179,23 @@ namespace Owieczka
         Bitmap Make()
         {
             var b = new Bitmap(10 * k, 10 * k, PixelFormat.Format32bppArgb);
+            if (Przedmioty.Has("owoc-jablko"))
+            {
+                using (var g = Graphics.FromImage(b))
+                {
+                    float aw = 10 * k * 163f / 188;              // rysunkowe jablko; ugryzienia wycinaja polkola z prawej strony
+                    Przedmioty.Draw(g, "owoc-jablko", new RectangleF((10 * k - aw) / 2, 0, aw, 10 * k));
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                    using (var clear = new SolidBrush(Color.Transparent))
+                        for (int i = 0; i < Bites && i < 3; i++)
+                        {
+                            float r = 2.0f * k, bx = 10 * k - 0.4f * k, by = (3.4f + i * 2.5f) * k;     // kolejne kesy od gory
+                            g.FillEllipse(clear, bx - r, by - r, r * 2, r * 2);
+                        }
+                }
+                return b;
+            }
             using (var g = Graphics.FromImage(b))
                 for (int y = 0; y < 10; y++)
                     for (int x = 0; x < 10; x++)
@@ -197,6 +226,15 @@ namespace Owieczka
             Draw(bmp, (byte)fade, CX - 5 * k, Y - 10 * k);
         }
 
+        // jedzenie: jablko lezy tuz przed pyszczkiem jedzacego i jest rysowane przed nim
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
+        public void ToMouth(IPet e)
+        {
+            if (IsDisposed || !Landed) return;
+            CX = e.CX + e.Facing * (int)(e.BodyWidth * 0.42);
+            Redraw();
+            SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13);
+        }
         public void Bite()
         {
             Bites++;
@@ -270,7 +308,7 @@ namespace Owieczka
             {
                 t = FromMemory(p);
                 bool remembered = t != null;
-                if (t == null) { t = Traits.Random(rnd); t.Kind = Kind(p); }
+                if (t == null) { t = Traits.Random(rnd); t.Kind = Kind(p); Psy.Profile(t,rnd); }
                 traits[p] = t;
                 p.SetSpeed(t.SpeedMul);
                 if (t.Baby && Host != null) Host.SetBaby(p, true);
@@ -379,6 +417,8 @@ namespace Owieczka
             SoulTick(all, now, busy);
             ApplesBelow(all, now, busy);
             Growing(all);
+            FamilyTick(all, now, busy);
+            DomoweTick(all, now, busy);
             AutoSave(all, now);
             if (DemoApples && now - nextDemo >= 0 && all.Count > 0)
             {
@@ -526,11 +566,12 @@ namespace Owieczka
                 if (a.EatenBy != null)
                 {
                     var e = a.EatenBy;
-                    if (!e.Alive || e.Dragged || !e.Grounded) { a.EatenBy = null; continue; }
+                    if (!e.Alive || e.Dragged || !e.Grounded || Math.Abs(e.Feet - a.Y) > 6 || Math.Abs(e.CX - a.CX) > e.BodyWidth) { a.EatenBy = null; continue; }   // odszedl: przestaje jesc
                     int nd; nudge.TryGetValue(e, out nd);
                     if (now - nd >= 0)
                     {
                         nudge[e] = now + 1100;
+                        a.ToMouth(e);
                         a.Bite();
                         e.Eat();
                         Dzwieki.Play("chrupanie", 600);
@@ -578,6 +619,7 @@ namespace Owieczka
                 if (winner != null)
                 {
                     a.EatenBy = winner;
+                    a.ToMouth(winner);
                     winner.Eat();
                     Dzwieki.Play("chrupanie", 600);
                     nudge[winner] = now + 900;

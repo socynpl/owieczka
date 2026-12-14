@@ -38,7 +38,7 @@ namespace Owieczka
             new[] { new[] { "…", "Ojej, ", "Em… ", "Chyba… ", "Przepraszam, ", "Może… " }, new[] { " …chyba.", " Tak myślę.", " Jeśli można.", " …no.", " Przepraszam.", " Tak cichutko mówię." } },
             new[] { new[] { "Ech, ", "No tak. ", "Też coś… ", "Wiadomo: ", "Ech… ", "No i proszę. " }, new[] { " Ech.", " Jak zwykle.", " No trudno.", " Mogło być gorzej.", " Też mi nowina.", " I tyle." } },
             new[] { new[] { "Hop! ", "Patrz! ", "Juhu! ", "Ej, ej! ", "Hej! ", "Raz, dwa: " }, new[] { " Hop!", " Jeszcze raz!", " Juhu!", " Ale jazda!", " Szybko, szybko!", " I skok!" } },
-            new[] { new[] { "Melduję: ", "Spokojnie. ", "Sprawdził[em|am]: ", "W porządku. ", "Uwaga: ", "Czuwam. " }, new[] { " Wszystko pod kontrolą.", " Pilnuję.", " Możesz być spokojnie.", " Czuwam.", " Stado bezpieczne.", " Tak ma być." } },
+            new[] { new[] { "Melduję: ", "Spokojnie. ", "Sprawdził[em|am]: ", "W porządku. ", "Uwaga: ", "Czuwam. " }, new[] { " Wszystko pod kontrolą.", " Pilnuję.", " Możesz odetchnąć.", " Czuwam.", " Stado bezpieczne.", " Tak ma być." } },
         };
 
         static void SoulDataInit()
@@ -77,7 +77,7 @@ namespace Owieczka
             SoulDataLive();
             SoulDataA();
             SoulDataB();
-            SoulDataC(); SoulDataD(); SoulDataE(); SoulDataF(); SoulDataG(); SoulDataH();
+            SoulDataC(); SoulDataD(); SoulDataE(); SoulDataF(); SoulDataG(); SoulDataH(); ExtraSpeech();
         }
 
         // kwestie do zywszych zachowan: humor dnia, dasy, rozlaka, zaproszenia do zabawy, miejsca, deszcz
@@ -207,6 +207,7 @@ namespace Owieczka
         // ------------------------------------------------- polska odmiana imion: 0 mianownik, 1 dopelniacz, 2 celownik, 3 biernik, 4 narzednik
         public static string NameCase(string name, int c)
         {
+            if (c >= 1 && c <= 4 && name == "Ty") return new[]{"Ty","Ciebie","Tobie","Ciebie","Tobą"}[c];
             if (c == 0 || string.IsNullOrEmpty(name) || name.Length < 3 || name.Contains(" ") || name == "Ty") return name;
             string stem = name.Substring(0, name.Length - 1);
             char last = stem[stem.Length - 1];
@@ -223,6 +224,8 @@ namespace Owieczka
                     default: return stem + "ą";
                 }
             }
+            if (name.EndsWith("ś") || name.EndsWith("ź") || name.EndsWith("ć") || name.EndsWith("ń"))
+                return stem + "szcn"["śźćń".IndexOf(name[name.Length-1])] + (c==2 ? "iowi" : c==4 ? "iem" : "ia");
             string ms = name.EndsWith("ek") ? name.Substring(0, name.Length - 2) + "k" : name.EndsWith("el") ? name.Substring(0, name.Length - 2) + "l" : name.EndsWith("o") ? stem : name;
             char ml = ms[ms.Length - 1];
             if ("aeiouyąęó".IndexOf(ml) >= 0 && !name.EndsWith("io")) return name;         // nietypowe imie: zostaje w mianowniku
@@ -249,7 +252,7 @@ namespace Owieczka
             if (other != null && other != "")
                 text = text.Replace("{kto}", other).Replace("{Kto}", other).Replace("{kogo_d}", NameCase(other, 1)).Replace("{komu}", NameCase(other, 2))
                            .Replace("{kogo}", NameCase(other, 3)).Replace("{z_kim}", NameCase(other, 4)).Replace("{kim}", NameCase(other, 4));
-            else text = text.Replace("{kto}", "ktoś").Replace("{kogo_d}", "kogoś").Replace("{komu}", "komuś").Replace("{kogo}", "kogoś").Replace("{z_kim}", "kimś").Replace("{kim}", "kimś");
+            else text = text.Replace("{Kto}", "Ktoś").Replace("{kto}", "ktoś").Replace("{kogo_d}", "kogoś").Replace("{komu}", "komuś").Replace("{kogo}", "kogoś").Replace("{z_kim}", "kimś").Replace("{kim}", "kimś");
             bool fem = m.T.Gender == 2, ofem = other != null && other != "" && GenderOf(other) == 2;
             text = rxMe.Replace(text, x => x.Groups[fem ? 2 : 1].Value);
             return rxOther.Replace(text, x => x.Groups[ofem ? 2 : 1].Value);
@@ -292,43 +295,22 @@ namespace Owieczka
         }
 
         // ------------------------------------------------- skladanie zdania
-        string Compose(Mind m, string intent, Dictionary<string, string> slots, bool thought)
+        string Compose(Mind m, string intent, Dictionary<string, string> slots, bool direct, out string pick, out bool question)
         {
             int st = Stage(m);
             double val = m.Valence + (m.T.Happy - 0.5);
             int mood = val > 0.3 ? 1 : val < -0.3 ? 2 : 0;
             if (forceMood != 0) mood = forceMood;
             if (st == 1) { intent = "dzwiek"; }
-            var cands = new List<string>();
-            for (int s = st; s >= (st == 1 ? 1 : 2) && cands.Count == 0; s--)
-            {
-                List<string> l;
-                if (mood != 0 && templates.TryGetValue(intent + "|" + s + "|" + mood, out l)) cands.AddRange(l);
-                if (templates.TryGetValue(intent + "|" + s + "|0", out l) && (cands.Count == 0 || rnd.Next(2) == 0)) cands.AddRange(l);
-                if (s == 3)                                         // poziom "proste zdania" = dawne etapy 2 i 3 razem
-                {
-                    if (mood != 0 && templates.TryGetValue(intent + "|2|" + mood, out l)) cands.AddRange(l);
-                    if (templates.TryGetValue(intent + "|2|0", out l)) cands.AddRange(l);
-                }
-                cands.RemoveAll(c => !Fillable(c, slots));          // zasada prawdy: szablon z luka bez pokrycia w danych odpada
-            }
-            if (cands.Count == 0) return null;
-            DateTime now = DateTime.Now;
-            var fresh = cands.Where(c => { DateTime u; return !m.Used.TryGetValue(c, out u) || (now - u).TotalHours >= 24; }).ToList();
-            string pick;
-            if (fresh.Count == 0) pick = cands.OrderBy(c => m.Used[c]).First();
-            else
-            {
-                pick = fresh[rnd.Next(fresh.Count)];
-                if (fresh.Count > 2)
-                {
-                    string alt = fresh[rnd.Next(fresh.Count)];
-                    if (m.Stress > 0.7 && alt.Length < pick.Length) pick = alt;                 // zestresowany mowi krocej
-                    else if (m.Vigor > 0.75 && st >= 4 && alt.Length > pick.Length) pick = alt;    // pelen wigoru - dluzej
-                }
-            }
-            m.Used[pick] = now;
-            if (m.Used.Count > 600) foreach (var k in m.Used.OrderBy(x => x.Value).Take(200).Select(x => x.Key).ToList()) m.Used.Remove(k);
+            question = false;
+            pick = PickLine(m,intent,st,mood,slots,direct);
+            if (pick == null) return null;
+            string text = RenderLine(m,pick,slots);
+            return StyleLine(m,intent,st,mood,pick,text,out question);
+        }
+
+        string RenderLine(Mind m,string pick,Dictionary<string,string> slots)
+        {
             string other = slots != null && slots.ContainsKey("kto") ? slots["kto"] : null;
             string text = rxSlot.Replace(pick, x =>
             {
@@ -338,14 +320,27 @@ namespace Owieczka
                 else v = slots[low];
                 return char.IsUpper(name[0]) ? Cap(v) : v;
             });
-            text = Resolve(m, text, other);
+            return Resolve(m, text, other);
+        }
+
+        string StyleLine(Mind m,string intent,int st,int mood,string pick,string text,out bool question)
+        {
+            question = text.TrimEnd().EndsWith("?");
+            if (PlainSpeech(intent) || intent == "dzwiek" || m.Voice < 0 || m.Voice >= VoiceBricks.Length) return text;
+            List<string> personal;
+            if (templates.TryGetValue("glos"+m.Voice+"_"+intent+"|3|0",out personal) && personal.Contains(pick))
+            {
+                if (text.Length < 85 && rnd.Next(4)==0 && !text.Contains("?") && mood != 2)
+                    return NewWords[m.Voice][m.Variant & 1]+" "+text;
+                return text;
+            }
             // glos: wtracenia i ulubione slowo
             bool grim = mood == 2 && forceMood == 0 || intent == "boje_sie" || intent == "bol" || intent == "cierpienie" || intent == "zaloba" || intent == "pociesza" || intent == "ulga" || intent == "odmowa_reka" || intent.StartsWith("ekran_") || intent == "strach" || intent == "smutek" || intent == "wstyd" || intent.StartsWith("zlosc") || intent.StartsWith("odp_") || intent.StartsWith("prosba");
             if (grim) { }
             else if (st >= 3 && intent != "dzwiek" && text.Length < 110 && rnd.Next(100) < 38)
             {
                 var br = VoiceBricks[Math.Max(0, m.Voice)];
-                int i = rnd.Next(3) * 2 + (m.Variant & 1);
+                int i = rnd.Next(Math.Min(br[0].Length,br[1].Length)/2) * 2 + (m.Variant & 1);
                 if (rnd.Next(2) == 0 && !text.StartsWith("…") && char.IsUpper(text[0]) && !StartsWithName(text) && text.IndexOfAny(new[] { ' ', ',', '!' }) > 3 && text.IndexOf(',') != text.IndexOf(' ') - 1)
                     text = Resolve(m, br[0][i], null) + (KeepCap(text) || br[0][i].EndsWith("? ") || br[0][i].EndsWith("! ") || br[0][i].EndsWith(". ") ? text : char.ToLower(text[0]) + text.Substring(1));
                 else if (text.EndsWith(".") || text.EndsWith("!")) text += Resolve(m, br[1][i], null);
@@ -364,17 +359,18 @@ namespace Owieczka
                 string low = x.Groups[1].Value.ToLowerInvariant();
                 if (low == "kogo" || low == "kogo_d" || low == "komu" || low == "kim" || low == "z_kim") low = "kto";
                 string v;
-                if (slots == null || !slots.TryGetValue(low, out v) || string.IsNullOrEmpty(v)) return false;
+                if (slots == null || !slots.TryGetValue(low, out v) || string.IsNullOrWhiteSpace(v)) return false;
+                if (low=="kto" && v.Contains(" ") && !x.Groups[1].Value.Equals("kto",StringComparison.OrdinalIgnoreCase)) return false;
             }
             return true;
         }
 
         // ------------------------------------------------- kiedy zwierzak mowi
-        class Pending { public IPet P; public Mind M; public string Intent; public double Prio; public Dictionary<string, string> Slots; public bool Thought; public int Expire; }
+        class Pending { public Episode Memory; public IPet P; public Mind M; public string Intent; public double Prio; public Dictionary<string, string> Slots; public bool Thought; public int Expire; }
         readonly List<Pending> pending = new List<Pending>();
         int globalSpeechUntil, questionCd = Environment.TickCount + rnd.Next(5, 21) * 60000;
 
-        int forceMood, askHold; string lastSaid = ""; bool questionFast;
+        int forceMood, askHold; bool questionFast;
         bool GlobalSpeechFree(int now) { return now - globalSpeechUntil >= 0; }
         void MarkGlobalSpeech(int until) { globalSpeechUntil = until + (Talk >= 3 ? 20000 : Talk == 1 ? 120000 : 45000); }
 
@@ -398,13 +394,15 @@ namespace Owieczka
             {
                 conv.Remove(c);
                 if (!c.P.Alive || c.P.Sleeping) { conv.Clear(); break; }
-                if (c.IfQuestion && !lastSaid.EndsWith("?")) continue;
+                if (c.IfQuestion && !lastWasQuestion) continue;
                 var hearer = conv.FirstOrDefault(x => x.P != c.P);           // rozmowca nadstawia ucha
                 if (hearer != null && hearer.P.Alive && hearer.P.Free && !hearer.P.Sleeping) hearer.P.Play("listen");
-                Say(c.P, MindOf(c.P), c.Intent, c.Slots, false, true);
+                if(Quiet() || (c.Peer!=null && (!c.Peer.Alive || c.Peer.Sleeping || Math.Abs(c.Peer.CX-c.P.CX)>230 || !SameLevel(c.Peer,c.P))) || !Say(c.P, MindOf(c.P), c.Intent, c.Slots, false, true)){conv.Clear();break;}
                 if (c.After != null) c.After();
             }
             pending.RemoveAll(x => now - x.Expire >= 0 || !x.P.Alive);
+            if (Supporting) return;
+            if (Gentle) pending.RemoveAll(x=> x.Intent=="zaloba" || x.Intent=="skarga_na" || x.Intent=="dzien_zly" || x.Intent=="dasy_jeszcze");
             if (pending.Count > 0 && Talk > 0 && !Fullscreen)
             {
                 bool night = Night;
@@ -416,18 +414,34 @@ namespace Owieczka
                     if (!th && !GlobalSpeechFree(now) && x.Prio < 1) continue;
                     if (!th && now - x.M.LastSaidTick < (Talk >= 3 ? 60000 : 180000) && x.Prio < 0.85) continue;
                     pending.Remove(x);
-                    if (Say(x.P, x.M, x.Intent, x.Slots, th, false)) break;
+                    if (Say(x.P, x.M, x.Intent, x.Slots, th, false)) { if(x.Memory!=null) x.M.LastSpeechMemory=x.Memory; break; }
                 }
             }
-            QuestionTick(all, now);
+            if (!Gentle) QuestionTick(all, now);
         }
 
         // Wypowiedz albo mysl. Mysl widac tylko wtedy, gdy kursor jest blisko zwierzaka.
         bool sayNoGesture;                                    // gdy gest wybral juz wolajacy (np. kiwniecie po odpowiedzi)
+        static bool MowAnim(IPet p, int ms) { var x = p as XmlPet; return x != null ? x.PlayFor("talk", ms) : p.Play("talk"); }
         bool Say(IPet p, Mind m, string intent, Dictionary<string, string> slots, bool thought, bool force)
         {
-            if (!SoulOn || Talk == 0 && !force) return false;
-            string text = Compose(m, intent, slots, thought);
+            if (!SoulOn || Talk == 0 || Fullscreen || (!force && Quiet())) return false;
+            if (Supporting)
+            {
+                if (!force && !Urgent(intent)) return false;
+                StopSupport();
+            }
+            if (!p.Alive || SpeechBubble.Asking(p)) return false;
+            if (Stage(m)==1 && (intent.StartsWith("figiel") || intent=="sekret" ||
+                intent.StartsWith("odp_figiel") || intent=="odp_sekret")) return false;
+            if (thought)
+            {
+                var cursor = Cursor.Position;
+                if (Math.Abs(cursor.X-p.CX)>=420 || Math.Abs(cursor.Y-p.Feet)>=420) return false;
+            }
+            string line;
+            bool question;
+            string text = Compose(m,intent,slots,force,out line,out question);
             int now = Environment.TickCount;
             if (text == null)
             {
@@ -435,10 +449,9 @@ namespace Owieczka
                 if (p.Free) p.FaceTo(Math.Sign(Cursor.Position.X - p.CX) == 0 ? p.Facing : Math.Sign(Cursor.Position.X - p.CX));
                 return false;
             }
-            var c = Cursor.Position;
-            bool near = Math.Abs(c.X - p.CX) < 420 && Math.Abs(c.Y - p.Feet) < 420;
-            if (!thought || near) SpeechBubble.Show(p, text, thought, null, null);
-            if (thought) m.LastThought = now; else { lastSaid = text; Listeners(p); }      // ci obok odwracaja sie do mowiacego
+            SpeechBubble.Show(p, text, thought, null, null);
+            Spoken(m,line,question,thought);
+            if (thought) m.LastThought = now; else { Listeners(p); }      // ci obok odwracaja sie do mowiacego
             // gest do slow (animacje zlozone z czesci; kto ich nie ma, po prostu mowi bez gestu)
             if (!sayNoGesture && p.Free && !p.Sleeping && !SpeechBubble.Asking(p))
             {
@@ -446,12 +459,16 @@ namespace Owieczka
                     : intent == "odmowa" || intent == "odmowa_reka" ? "huff"
                     : intent.IndexOf("duma") >= 0 ? "proud"
                     : intent.StartsWith("tesk") ? "gaze"
-                    : intent == "plotka" ? "whisper"
+                    : intent == "przeprosiny" ? "apologize" : intent=="sekret" || intent == "plotka" ? "whisper"
                     : thought ? "think" : "talk";
-                if (!p.Play(g) && g != "talk" && g != "think") p.Play(thought ? "think" : "talk");
+                // "talk" (ruch pyszczka) trwa zaleznie od dlugosci komunikatu, niezaleznie od czasu dymka: 60 ms na znak
+                // (min. 0,6 s; 20 s to tylko bezpiecznik na bardzo dlugi tekst)
+                int mowaMs = Math.Max(600, Math.Min(20000, text.Length * 60));
+                bool ok = g == "talk" ? MowAnim(p, mowaMs) : p.Play(g);
+                if (!ok && g != "talk" && g != "think") { if (thought) p.Play("think"); else MowAnim(p, mowaMs); }
             }
             if (!thought) { m.Said++; m.LastSaidTick = now; if (!force) MarkGlobalSpeech(now); }
-            Social.Log("dusza: " + (thought ? "MYSLI " : "MOWI ") + m.T.Name + " [" + intent + ", poziom " + StageToLevel(Stage(m)) + (m.SpeechLock > 0 ? " zablok." : "") + "]: " + text);
+            Social.Log("dusza: " + (thought ? "MYSLI " : "MOWI ") + m.T.Name + " [" + intent + ", poziom " + StageToLevel(Stage(m)) + (m.SpeechLock > 0 ? " zablok." : "") + "]");
             return true;
         }
 
@@ -494,6 +511,7 @@ namespace Owieczka
 
         void SayMemory(IPet p, Mind m, Episode ep, bool thought)
         {
+            if (!PublicEpisode(ep)) return;
             string intent; Dictionary<string, string> sl;
             if (ep.Type == "wniosek") { intent = "wniosek"; sl = Sl("wniosek", Resolve(m, ep.Extra, null)); }
             else if (ep.Misty) { intent = "wspomnienie_mgla"; sl = Sl("kiedy", WhenText(ep.When), "gdzie", ep.Where == "" ? "gdzieś tutaj" : ep.Where); }
@@ -501,7 +519,14 @@ namespace Owieczka
             else if (ep.Source == "widz") { intent = "wspomnienie_widz"; sl = Sl("fraza", PhraseOf(m, ep), "kiedy", WhenText(ep.When)); }
             else if (ep.Type == "dawne_czasy") { intent = "dawne_czasy"; sl = null; }
             else { intent = "wspomnienie_ja"; sl = Sl("fraza", PhraseOf(m, ep), "kiedy", WhenText(ep.When)); }
-            QueueSay(p, m, intent, thought ? 0.4 : 0.9, sl, thought);
+            if (thought)
+            {
+                if (pending.Any(x=>x.P==p && x.Intent==intent)) return;
+                QueueSay(p,m,intent,.4,sl,true);
+                var queued=pending.FirstOrDefault(x=>x.P==p && x.Intent==intent);
+                if (queued!=null) queued.Memory=ep;
+            }
+            else { pending.RemoveAll(x=>x.P==p); if(Say(p,m,intent,sl,false,true)) m.LastSpeechMemory=ep; }
         }
 
         // ------------------------------------------------- rozmowa na zyczenie (menu zwierzaka)
@@ -523,7 +548,7 @@ namespace Owieczka
                 case "pamietasz":
                 {
                     if (closed) { intent = "zbywa"; break; }
-                    var ep = Recall(m, null, PlaceOf(p), null, m.TopEmo, x => x.Importance > 0.3) ?? m.Auto.OrderBy(x => rnd.Next()).FirstOrDefault(x => !x.Chapter);
+                    var ep = Recall(m, null, PlaceOf(p), null, m.TopEmo, x => x.Importance > 0.3) ?? m.Auto.OrderBy(x => rnd.Next()).FirstOrDefault(x => !x.Chapter && PublicEpisode(x));
                     if (ep == null) { intent = "nie_pamietam"; break; }
                     SayMemory(p, m, ep, false); return;
                 }
@@ -556,7 +581,7 @@ namespace Owieczka
                     if (q.Free && now - askHold >= 0) { if (q.Play("ask")) askHold = now + 30000; else { q.Play("wait"); askHold = now + 2500; } }
                 }
             if (SoulSpeed > 1 && !questionFast) { questionFast = true; questionCd = now + 25000; }
-            if (Talk < 2 || now - questionCd < 0 || soulAway || Fullscreen || IdleSeconds() > 90 || !GlobalSpeechFree(now) || rnd.Next(SoulSpeed > 1 ? 4 : 40) != 0) return;
+            if (Quiet() || Talk < 2 || now - questionCd < 0 || soulAway || Fullscreen || IdleSeconds() > 90 || !GlobalSpeechFree(now) || rnd.Next(SoulSpeed > 1 ? 4 : 40) != 0) return;
             foreach (var p in all.OrderBy(x => rnd.Next()))
             {
                 var m = MindOf(p);
@@ -594,7 +619,7 @@ namespace Owieczka
                 m.LastQuestion = SoulNow; questionCd = now + (SoulSpeed > 1 ? 60000 : rnd.Next(10, 61) * 60000);       // nastepne pytanie za 10-60 minut MarkGlobalSpeech(now + 20000);
                 m.Said++; m.LastSaidTick = now;
                 p.FaceTo(Math.Sign(Cursor.Position.X - p.CX) == 0 ? p.Facing : Math.Sign(Cursor.Position.X - p.CX));
-                Social.Log("dusza: PYTA " + m.T.Name + " [" + key + "]: " + text);
+                Social.Log("dusza: PYTA " + m.T.Name + " [" + key + "]");
                 SpeechBubble.Show(p, text, false, btn, ans => Answered(p, m, key, ans));
                 if (p.Play("ask")) askHold = now + 30000; else { p.Play("wait"); askHold = now + 2500; }
                 return;
@@ -604,12 +629,12 @@ namespace Owieczka
         void Answered(IPet p, Mind m, string key, string ans)
         {
             if (!p.Alive) return;
-            if (ans == null) { m.Answers[key] = "(cisza)"; if (!p.Play("sad")) p.Play("look"); sayNoGesture = true; Say(p, m, "odp_user_cisza", null, false, true); sayNoGesture = false; return; }       // brak odpowiedzi tez jest odpowiedzia
+            if (ans == null) { m.AnswerAt[key]=SoulNow; m.Answers[key]="(cisza)"; return; }       // brak odpowiedzi tez jest odpowiedzia
             m.Answers[key] = ans; m.AnswerAt[key] = SoulNow;
             Trust(m, 0.02);
             bool good = ans == "Tak" || ans == m.T.Name || ans == "Więcej świata" || ans == "Nigdy" || ans == "Dzień" || ans == "Noc";
-            if (key == "boli") { if (good) { m.Suffer = Math.Max(0, m.Suffer - 0.2); m.Warmth = Math.Min(1, m.Warmth + 0.15); } else m.Suffer = Math.Min(1, m.Suffer + 0.05); }
-            if (key == "zapomnisz") { if (good) { m.Warmth = Math.Min(1, m.Warmth + 0.2); Trust(m, 0.05); } else m.Suffer = Math.Min(1, m.Suffer + 0.15); }
+            if (key == "boli") { if (good) { m.Suffer = Math.Max(0, m.Suffer - 0.2); m.Warmth = Math.Min(1, m.Warmth + 0.15); } }
+            if (key == "zapomnisz") { if (good) { m.Warmth = Math.Min(1, m.Warmth + 0.2); Trust(m, 0.05); } }
             if (key == "smutek" && good) m.Warmth = Math.Min(1, m.Warmth + 0.1);        // wspolny smutek zbliza
             if (key == "praca") good = ans == "Nie";
             if (key == "odwazny") m.Self[2] = Math.Max(0, Math.Min(1, m.Self[2] + (good ? 0.15 : -0.15)));
@@ -622,9 +647,14 @@ namespace Owieczka
             }
             Personal(p, m, "odpowiedz", "Ty", m.T.Name, key + ": " + ans);
             forceMood = good ? 1 : 2;                                    // tresc odpowiedzi wybiera zestaw kwestii
-            if (!p.Play(good ? "nod" : "headshake")) p.Play("look");     // kiwa glowa albo kreci nia
-            sayNoGesture = true; Say(p, m, "odp_user", null, false, true); sayNoGesture = false;
-            forceMood = 0;
+            string reply=ReplyKind(key,ans);
+            try
+            {
+                if (!p.Play(reply=="odp_user" ? (good ? "nod" : "headshake") : "look")) p.Play("look");
+                sayNoGesture=true;
+                Say(p,m,reply,null,false,true);
+            }
+            finally { sayNoGesture=false; forceMood=0; }
             Social.Log("dusza: ODPOWIEDZ dla " + m.T.Name + " [" + key + "] = " + ans);
         }
     }

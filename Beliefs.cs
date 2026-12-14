@@ -140,7 +140,7 @@ namespace Owieczka
             var t = m.T;
             double[] tr = { t.Energy, t.Social, t.Brave, t.Playful, t.Curious, t.Greedy };
             for (int i = 0; i < 6; i++) m.Self[i] += (tr[i] - m.Self[i]) * 0.000003 * (SoulSpeed > 1 ? 200 : 1);
-            if (now / 1000 % 30 != (Math.Abs(m.Id.GetHashCode()) % 30)) return;
+            if (!m.Timers.Due("belief",now,30000)) return;
             // przelom w relacji: nowa przyjazn
             foreach (var o in all)
             {
@@ -175,7 +175,7 @@ namespace Owieczka
         bool soulAway, soulGreeted, fwSoulHooked;
         int soulAwaySince, fwSoulAt, fwSoulSeen, appAt, workSince, roleAt;
         public static bool Fullscreen;
-        string appCat = "";
+        readonly Clock worldTimers=new Clock(); string appCat = "";
         string nightDay = "";
 
         int UsualHour()
@@ -233,6 +233,7 @@ namespace Owieczka
             else if (soulAway && idle < 5)
             {
                 soulAway = false;
+                if (SupportMode==2 && Talk>=2) care.AfterBreak(DateTime.Now);
                 double mins = (now - soulAwaySince) / 60000.0;
                 foreach (var x in minds.Values) x.Worried = false;
                 if (mins >= 30) RecordArrival();
@@ -275,12 +276,12 @@ namespace Owieczka
                 if (p.CX - vs.Left < p.BodyWidth || vs.Right - p.CX < p.BodyWidth)
                 {
                     var m = MindOf(p);
-                    if (now / 1000 % 60 == 0) m.EdgeVisits++;
+                    if (m.Timers.Due("edge",now,60000)) m.EdgeVisits++;
                     if (m.EdgeVisits >= 5 && Reflect(p, m, "refleksja_krawedz")) m.EdgeVisits = 0;
                 }
             }
             // kursor przechodzi przez rzeczy, a zwierzak nie; drugi taki sam jak ja
-            if (now / 1000 % 20 == 3)
+            if (worldTimers.Due("pred",now,20000))
                 foreach (var p in all)
                 {
                     var m = MindOf(p);
@@ -408,7 +409,7 @@ namespace Owieczka
                     if (!m.Firsts.Contains("fr:" + d.Key.Name)) continue;
                     m.Emo[EMiss] = 0.9; Cheer(p, -0.15);
                     m.Suffer = Math.Min(1, m.Suffer + 0.45);                       // zaloba po przyjacielu
-                    { var gp = p; var gm = m; string gn = d.Key.Name; Later(SoulSpeed > 1 ? 30000 : 15 * 60000, () => { if (gp.Alive) QueueSay(gp, gm, "zaloba", 0.8, "kto", gn, false); }); }
+                    { var gp = p; var gm = m; string gn = d.Key.Name; Later(SoulSpeed > 1 ? 30000 : 15 * 60000, () => { if (gp.Alive && gone.ArchLine!="" && PetByName(gn)==null) QueueSay(gp, gm, "zaloba", 0.8, "kto", gn, false); }); }
                     m.Goals.Add(new Goal { Kind = "szukaj", Target = d.Key.Name + "|" + S(d.Key.FavSpot), Weight = 0.8, Created = SoulNow });
                     QueueSay(p, m, "odejscie_pyta", 0.8, "kto", d.Key.Name, false);
                 }
@@ -429,6 +430,8 @@ namespace Owieczka
             saved.Insert(0, new Saved { T = t });
             double gap = (DateTime.Now - m.LastSeen).TotalMinutes;
             m.ArchLine = "";
+            pending.RemoveAll(x => (x.Intent=="zaloba" || x.Intent=="odejscie_pyta") && x.Slots!=null &&
+                x.Slots.ContainsKey("kto") && x.Slots["kto"]==name);
             Host.SpawnKind(t.Kind);
             Later(1500, () =>
             {
@@ -441,19 +444,20 @@ namespace Owieczka
         }
 
         // ------------------------------------------------- zycie stada: rozmowy, plotka, role
-        class ConvLine { public bool IfQuestion; public IPet P; public string Intent; public Dictionary<string, string> Slots; public int At; public Action After; }
+        class ConvLine { public IPet Peer; public bool IfQuestion; public IPet P; public string Intent; public Dictionary<string, string> Slots; public int At; public Action After; }
         readonly List<ConvLine> conv = new List<ConvLine>();
         int convCd = Environment.TickCount + 60000;
 
         void HerdTick(List<IPet> all, int now, Func<IPet, bool> busy)
         {
-            if (conv.Count > 0 || now - convCd < 0 || Talk < 2 || Fullscreen || all.Count < 2 || rnd.Next(12) != 0) return;
+            if (Supporting || Quiet() || conv.Count > 0 || now - convCd < 0 || Talk < 2 || Fullscreen || all.Count < 2 || rnd.Next(12) != 0) return;
             foreach (var a in all.OrderBy(x => rnd.Next()))
             {
                 if (!a.Free || a.Sleeping || busy(a)) continue;
                 var ma = MindOf(a);
                 if (Stage(ma) < 3) continue;
-                var b = all.FirstOrDefault(o => o != a && o.Free && !o.Sleeping && !busy(o) && SameLevel(o, a) && Math.Abs(o.CX - a.CX) < 170 && Affinity(a, o) > -0.3);
+                var b=all.Where(o=>o!=a && o.Free && !o.Sleeping && !busy(o) && SameLevel(o,a) && Math.Abs(o.CX-a.CX)<170 && Affinity(a,o)>-0.3)
+                    .OrderByDescending(o=>ma.Psy.With(MindOf(o)).Score()+rnd.NextDouble()*0.4).FirstOrDefault();
                 if (b == null) continue;
                 if (!GlobalSpeechFree(now)) return;
                 var mb = MindOf(b);
@@ -475,25 +479,41 @@ namespace Owieczka
             string an = ma.T.Name, bn = mb.T.Name;
             a.FaceTo(Math.Sign(b.CX - a.CX)); b.FaceTo(Math.Sign(a.CX - b.CX));
             int t = now + 300;
-            Action<IPet, string, Dictionary<string, string>, Action> line = (p, intent, slots, after) => { conv.Add(new ConvLine { P = p, Intent = intent, Slots = slots, At = t, After = after }); t += 3200; };
+            Action<IPet, string, Dictionary<string, string>, Action> line = (p, intent, slots, after) => { conv.Add(new ConvLine { Peer=p==a?b:a, P = p, Intent = intent, Slots = slots, At = t, After = after }); t += 3200; };
             string topic;
             // 1. sprostowanie plotki, ktora po drodze sie zmienila
             var wrong = mb.Epi.FirstOrDefault(x => !x.Misty && x.Source == "slysz:" + an && x.Tag.Contains("~"));
-            var mine = ma.Epi.LastOrDefault(x => !x.Misty && x.Source != "sen" && x.Type != "wniosek" && !x.Source.StartsWith("slysz") && x.Importance > 0.35
-                         && (SoulNow - x.When).TotalDays < 2 && x.Who != bn && x.Whom != bn && TypeInfo(x.Type) != null && (TypeInfo(x.Type).Charge > 0.2 || x.Who != an && x.Who != "") && x.Type != "prosba" && !mb.Epi.Any(y => y.Type == x.Type && y.Who == x.Who && Math.Abs((y.When - x.When).TotalHours) < 12));
+            var mine = ma.Epi.LastOrDefault(x => !x.Misty && (x.Source=="ja" || x.Source=="widz") && x.Type != "wniosek" && x.Importance > 0.35
+                         && (SoulNow - x.When).TotalDays < 2 && x.Who != bn && x.Whom != bn && TypeInfo(x.Type) != null && (TypeInfo(x.Type).Charge > 0.2 || x.Who != an && x.Who != "") && x.Type != "prosba" && !mb.Epi.Any(y => Psy.Same(y,x)));
             var together = ma.Epi.LastOrDefault(x => !x.Misty && x.Source == "ja" && (x.Who == bn || x.Whom == bn) && TypeInfo(x.Type) != null && TypeInfo(x.Type).Charge > 0 && (SoulNow - x.When).TotalHours > 1);
             IPet third = all.FirstOrDefault(o => o != a && o != b && Affinity(a, o) < -0.25);
             int roll = rnd.Next(100);
-            if (wrong != null)
+            bool words=Stage(ma)>=3 && Stage(mb)>=3;
+            if(words && mb.Psy.TrickBy==ma.Id){
+                topic="przyznanie się";
+                line(a,"figiel_prawda",null,()=>{mb.Psy.TrickBy=""; mb.Psy.With(ma).Meet(0.3,false);});
+                line(b,"odp_figiel_prawda",null,null);
+            } else if(words && wrong==null && roll<7 && HasProp("domek") && ma.T.Playful>0.55 && mb.Psy.TrickBy==""){
+                topic="figiel";
+                line(a,"figiel",null,()=>{mb.Psy.TrickBy=ma.Id; mb.Psy.With(ma).Meet(-0.15,false);});
+                line(b,"odp_figiel",null,null);
+            } else if(words && wrong==null && roll>=7 && roll<16 && ma.Psy.With(mb).Trust>0.55 && mine!=null){
+                topic="sekret";
+                line(a,"sekret",Sl("fraza",PhraseOf(ma,mine)),()=>{
+                    var secret=Clone(mine); secret.Source="sekret:"+an; secret.Importance*=0.6;
+                    mb.Epi.Add(secret);
+                });
+                line(b,"odp_sekret",null,null);
+            } else if (wrong != null)
             {
                 topic = "sprostowanie";
-                var truth = ma.Epi.LastOrDefault(x => x.Type == wrong.Type && x.Who == wrong.Who && !x.Source.StartsWith("slysz"));
+                var truth = ma.Epi.LastOrDefault(x => Psy.Same(x,wrong) && (x.Source=="ja" || x.Source=="widz"));
                 if (truth != null)
                 {
                     line(a, "sprostowanie", Sl("fraza", PhraseOf(ma, truth)), () => { wrong.Where = truth.Where; wrong.Whom = truth.Whom; wrong.Tag = wrong.Tag.Replace("~", ""); });
                     line(b, "odp_tak", null, null);
                 }
-                else wrong.Tag = wrong.Tag.Replace("~", "");
+                else return;
             }
             else if (mine != null && roll < 45)
             {
@@ -541,7 +561,9 @@ namespace Owieczka
                 line(b, mb.Trust >= 0.45 ? "odp_tak" : "odp_nie", null, null);
                 conv[conv.Count - 1].IfQuestion = true;          // odpowiada tylko wtedy, gdy naprawde padlo pytanie
             }
-            Bond(a, b, 0.03);
+            if(conv.Count==0)return;
+            var first=conv[0]; var effect=first.After;
+            first.After=()=>{ if(effect!=null)effect(); Bond(a,b,0.03); };
             MarkGlobalSpeech(now + conv.Count * 3200);
             Social.Log("dusza: ROZMOWA " + an + " + " + bn + ": " + topic);
         }

@@ -70,6 +70,22 @@ namespace Owieczka
                 g.Clear(Color.Transparent);
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.ScaleTransform(k, k);
+                if (Przedmioty.Has("rakietka"))
+                {
+                    var sz = Przedmioty.Size("rakietka");
+                    float h = 25.5f, w = sz.Width * h / sz.Height, x0 = 6 - w / 2, y0 = 25.6f - h;
+                    Przedmioty.Draw(g, "rakietka", new RectangleF(x0, y0, w, h));
+                    if (Lit)
+                    {
+                        // iskra biegnie po loncie od konca do tuby
+                        double t = Math.Min(1, fuse / FuseMs);
+                        float fx = x0 + w * (float)(0.93 - 0.33 * t), fy = y0 + h * (float)(0.66 - 0.08 * t);
+                        float r = 1.8f + (float)rnd.NextDouble() * 0.9f;
+                        Przedmioty.Draw(g, "iskra", new RectangleF(fx - r, fy - r, r * 2, r * 2 * 163f / 177));
+                    }
+                }
+                else
+                {
                 // patyk wbity w podloze
                 using (var p = new Pen(Color.FromArgb(150, 105, 60), 1f)) g.DrawLine(p, 6, 15, 6, 25.5f);
                 // korpus: czerwona tuba ze zlotym paskiem, stozek u gory
@@ -94,6 +110,7 @@ namespace Owieczka
                         using (var b = new SolidBrush(i % 2 == 0 ? Color.FromArgb(255, 255, 210, 90) : Color.FromArgb(255, 255, 140, 40)))
                             g.FillRectangle(b, (float)(tip.X + Math.Cos(a) * r), (float)(tip.Y + Math.Sin(a) * r), 0.7f, 0.7f);
                     }
+                }
                 }
             }
             Draw(bmp, 255, cx - LW * k / 2, ground - LH * k);

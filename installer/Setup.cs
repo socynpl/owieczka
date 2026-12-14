@@ -18,7 +18,7 @@ namespace OwieczkaSetup
     static class Program
     {
         public const string AppName = "Owieczka";
-        public const string Version = "1.4";
+        public const string Version = "1.5";
         public const string UninstKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Owieczka";
         public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -65,25 +65,109 @@ namespace OwieczkaSetup
 
         public static string PathOf(Process p) { try { return p.MainModule.FileName; } catch (Exception) { return null; } }
 
+        internal static bool Same(string a, string b)
+        {
+            return !string.IsNullOrWhiteSpace(a) && !string.IsNullOrWhiteSpace(b) &&
+                string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+        }
+        internal static string Installed()
+        {
+            using (var k = Registry.CurrentUser.OpenSubKey(UninstKey))
+                return k == null ? null : k.GetValue("InstallLocation") as string;
+        }
+        internal static string SafeFile(string dir, string relative)
+        {
+            string root = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
+            string file = Path.GetFullPath(Path.Combine(root, relative));
+            if (Path.IsPathRooted(relative) || relative.Contains(":") ||
+                !file.StartsWith(root, StringComparison.OrdinalIgnoreCase) || Same(root, Path.GetPathRoot(root)))
+                throw new IOException("Nieprawidłowa ścieżka pakietu.");
+            for (string p = file; p != null; p = Path.GetDirectoryName(p))
+            {
+                if ((File.Exists(p) || Directory.Exists(p)) && (File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("Wybierz folder bez łączy.");
+            }
+            return file;
+        }
+        static bool EqualContents(Stream src, string file)
+        {
+            using (var h = System.Security.Cryptography.SHA256.Create())
+            using (var disk = File.OpenRead(file))
+                return h.ComputeHash(src).SequenceEqual(h.ComputeHash(disk));
+        }
+        internal static void RemovePackaged(string dir, Assembly asm)
+        {
+            using (var rd = new StreamReader(asm.GetManifestResourceStream("manifest.txt")))
+            {
+                string line;
+                while ((line = rd.ReadLine()) != null)
+                {
+                    var pair = line.Split('\t');
+                    if (pair.Length != 2) throw new InvalidDataException();
+                    string file = SafeFile(dir, pair[1]);
+                    if (!File.Exists(file)) continue;
+                    using (var src = asm.GetManifestResourceStream(pair[0]))
+                        if (src != null && EqualContents(src, file)) File.Delete(file);
+                }
+            }
+        }
+        internal static void CopyProfile(string from, string to)
+        {
+            if (Same(from, to)) return;
+            var files = new[] { "owieczka-pamiec.txt", "owieczka-dusze.txt", "owieczka-dzienniki.txt" };
+            if (files.Any(n => File.Exists(SafeFile(to,n)))) throw new IOException("W miejscu docelowym istnieje już profil.");
+            if (!File.Exists(SafeFile(from,files[0]))) throw new IOException("Brak pamięci źródłowej.");
+            var stage = SafeFile(to, ".profil-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(stage);
+            var ready = new List<string>();
+            var moved = new List<string>();
+            try
+            {
+                foreach (var name in files)
+                {
+                    var src = SafeFile(from, name);
+                    if (!File.Exists(src)) continue;
+                    var tmp = SafeFile(stage,name);
+                    File.Copy(src,tmp);
+                    ready.Add(name);
+                    using (var stream = File.OpenRead(src))
+                        if (!EqualContents(stream,tmp)) throw new IOException("Błąd weryfikacji kopii.");
+                }
+                foreach (var name in ready)
+                {
+                    File.Move(SafeFile(stage,name), SafeFile(to,name));
+                    moved.Add(name);
+                }
+            }
+            catch
+            {
+                foreach (var name in moved) File.Move(SafeFile(to,name), SafeFile(stage,name));
+                throw;
+            }
+            finally
+            {
+                foreach (var name in ready) File.Delete(SafeFile(stage,name));
+                Directory.Delete(stage, false);
+            }
+        }
         static void Uninstall(bool quiet)
         {
-            string dir = null;
-            using (var k = Registry.CurrentUser.OpenSubKey(UninstKey)) if (k != null) dir = k.GetValue("InstallLocation") as string;
-            if (string.IsNullOrEmpty(dir)) dir = Path.GetDirectoryName(Application.ExecutablePath);
-            if (!quiet && MessageBox.Show("Odinstalować Owieczkę?\n\nZostanie usunięty folder:\n" + dir + "\n(razem z pamięcią zwierzaków).", "Owieczka", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            foreach (var p in Running()) { try { p.Kill(); p.WaitForExit(3000); } catch (Exception) { } }
+            string dir = Installed();
+            if (!Same(dir, Path.GetDirectoryName(Application.ExecutablePath)) ||
+                !Same(Application.ExecutablePath, Path.Combine(dir, "Odinstaluj.exe")) || Running().Count != 0)
+            {
+                Environment.ExitCode = 1;
+                if (!quiet) MessageBox.Show("Zamknij Owieczkę z menu i użyj deinstalatora z folderu instalacji.");
+                return;
+            }
+            if (!quiet && MessageBox.Show("Usunąć niezmienione pliki programu z " + dir +
+                "?\nProfil, własne pliki i sam deinstalator pozostaną.", "Owieczka", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            try { RemovePackaged(dir, Assembly.GetExecutingAssembly()); }
+            catch (Exception ex) { Environment.ExitCode = 1; if (!quiet) MessageBox.Show(ex.Message); return; }
             try { File.Delete(StartMenuLnk); } catch (Exception) { }
             try { File.Delete(DesktopLnk); } catch (Exception) { }
             using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true)) if (k != null) k.DeleteValue("Owieczka", false);
             Registry.CurrentUser.DeleteSubKeyTree(UninstKey, false);
-            // the uninstaller lives in that folder - delete it after this process exits
-            string self = Application.ExecutablePath;
-            bool inside = self.StartsWith(dir, StringComparison.OrdinalIgnoreCase);
-            foreach (var f in Directory.Exists(dir) ? Directory.GetFiles(dir, "*", SearchOption.AllDirectories) : new string[0])
-                if (!string.Equals(f, self, StringComparison.OrdinalIgnoreCase)) { try { File.Delete(f); } catch (Exception) { } }
-            if (inside)
-                Process.Start(new ProcessStartInfo("cmd.exe", "/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"" + dir + "\"") { WindowStyle = ProcessWindowStyle.Hidden, CreateNoWindow = true });
-            else { try { Directory.Delete(dir, true); } catch (Exception) { } }
             if (!quiet) MessageBox.Show("Owieczka została odinstalowana. Do zobaczenia!", "Owieczka", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
@@ -144,9 +228,9 @@ namespace OwieczkaSetup
                 string exe = Program.PathOf(p);
                 if (exe == null) continue;
                 string mem = Path.Combine(Path.GetDirectoryName(exe), "owieczka-pamiec.txt");
-                if (File.Exists(mem) && !string.Equals(Path.GetDirectoryName(exe), Program.DefaultDir, StringComparison.OrdinalIgnoreCase)) { oldMemory = mem; break; }
+                if (File.Exists(mem)) { oldMemory = mem; break; }
             }
-            cbMove = new CheckBox { Text = "Przenieś zwierzaki i ustawienia z działającej Owieczki", Checked = oldMemory != null, Enabled = oldMemory != null, Visible = oldMemory != null, AutoSize = true, Location = new Point(22, 252) };
+            cbMove = new CheckBox { Text = "Kopiuj zwierzaki, ustawienia, dusze i dzienniki", Checked = oldMemory != null, Enabled = oldMemory != null, Visible = oldMemory != null, AutoSize = true, Location = new Point(22, 252) };
             Controls.Add(cbMove);
 
             bar = new ProgressBar { Bounds = new Rectangle(20, 286, 460, 14), Visible = false };
@@ -174,14 +258,16 @@ namespace OwieczkaSetup
             bar.Visible = true;
             try
             {
-                // 1. close running copies (files may be in use; the memory is saved every few seconds)
-                var running = Program.Running();
-                if (running.Count > 0)
-                {
-                    status.Text = "Zamykam działającą Owieczkę…"; Refresh();
-                    foreach (var p in running) { try { p.Kill(); p.WaitForExit(4000); } catch (Exception) { } }
-                }
+                if (Program.Running().Count != 0)
+                    throw new IOException("Zamknij Owieczkę z menu w zasobniku, potem ponów instalację.");
+                dir = Path.GetFullPath(dir);
+                Program.SafeFile(dir, "Owieczka.exe");
+                if (Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any() &&
+                    !(Program.Same(dir, Program.Installed()) && File.Exists(Program.SafeFile(dir,"Odinstaluj.exe"))))
+                    throw new IOException("Wybierz nowy, pusty podfolder dla Owieczki.");
                 Directory.CreateDirectory(dir);
+                Program.SafeFile(dir, "Odinstaluj.exe");
+                if (cbMove.Checked && oldMemory != null) Program.CopyProfile(Path.GetDirectoryName(oldMemory), dir);
 
                 // 2. files from resources ("files/<relative path>")
                 var asm = Assembly.GetExecutingAssembly();
@@ -196,17 +282,13 @@ namespace OwieczkaSetup
                 foreach (var it in list)
                 {
                     string n = it[0], rel = it[1].Replace('/', Path.DirectorySeparatorChar);
-                    string dst = Path.Combine(dir, rel);
+                    string dst = Program.SafeFile(dir, rel);
                     status.Text = "Kopiuję: " + rel; status.Refresh();
                     Directory.CreateDirectory(Path.GetDirectoryName(dst));
                     using (var src = asm.GetManifestResourceStream(n))
                     using (var f = File.Create(dst)) src.CopyTo(f);
                     bar.Value++;
                 }
-                // 3. pets' memory from the old copy (only if the new folder has none)
-                string mem = Path.Combine(dir, "owieczka-pamiec.txt");
-                if (cbMove.Checked && oldMemory != null && !File.Exists(mem)) File.Copy(oldMemory, mem);
-
                 // 4. uninstaller = this exe
                 string uninst = Path.Combine(dir, "Odinstaluj.exe");
                 if (!string.Equals(Application.ExecutablePath, uninst, StringComparison.OrdinalIgnoreCase)) File.Copy(Application.ExecutablePath, uninst, true);

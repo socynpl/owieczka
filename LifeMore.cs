@@ -14,7 +14,26 @@ namespace Owieczka
     {
         public static IPetHost Host;
         public static string SavePath;
-        public static int GrowMs = 10 * 60 * 1000;     // mlode dorasta po 10 minutach
+        internal bool ProfileBlocked { get; private set; }
+        internal static string ProfilePath(string root, string[] args)
+        {
+            if (Array.IndexOf(args, "--dusza-test") >= 0) root = Path.Combine(root, "profil-test");
+            else if (Array.IndexOf(args, "--katalog") >= 0 || Array.IndexOf(args, "--czapki-arkusz") >= 0 ||
+                     Array.IndexOf(args, "--lab-pasek") >= 0) root = Path.Combine(root, "profil-narzedzi");
+            return Path.Combine(root, "owieczka-pamiec.txt");
+        }
+        void BlockProfile(string file, int row, Exception ex)
+        {
+            if (ProfileBlocked) return;
+            ProfileBlocked = true;
+            string msg = "Zapis profilu zablokowany do ponownego uruchomienia. Plik " +
+                Path.GetFileName(file) + ", wiersz " + row + " (" + ex.GetType().Name +
+                "). Zamknij program i sprawdź kopie profilu. Zmiany tej sesji nie zostaną zapisane.";
+            Social.Log(msg);
+            if (Host != null) System.Windows.Forms.MessageBox.Show(msg, "Owieczka");
+        }
+        public static int GrowMs = 10 * 60 * 1000;     // tryb testowy (--fast): mlode dorasta po GrowMs czasu dzialania
+        public static int GrowDays = 7;                  // normalnie: od narodzin do doroslosci mija tydzien (kalendarzowo)
         public static bool Fast;                         // test: szybkie narodziny i dorastanie
 
         // ------------------------------------------------- pamiec
@@ -26,12 +45,16 @@ namespace Owieczka
 
         public void Load()
         {
-            if (SavePath == null || !File.Exists(SavePath)) return;
+            if (SavePath == null || ProfileBlocked || !File.Exists(SavePath)) return;
+            int row = 0;
             try
             {
+                if (new FileInfo(SavePath).Length == 0) throw new InvalidDataException();
                 foreach (var line in File.ReadAllLines(SavePath))
                 {
                     var f = line.Split('\t');
+                    row++;
+                    if (f[0] == "pet" && f.Length < 15) throw new InvalidDataException();
                     if (f[0] == "pet" && f.Length >= 15)
                     {
                         var t = ParsePet(f);
@@ -40,7 +63,10 @@ namespace Owieczka
                     }
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "dusza") SoulOn = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "rozmownosc") { int tk; if (int.TryParse(f[2], out tk) && tk >= 0 && tk <= 3) Talk = tk; }
-                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "obserwacja") WatchApps = f[2] == "1";
+                    else if(f.Length>=3 && f[0]=="set" && f[1]=="wsparcie") SupportMode=ReadSupportMode(f[2]);
+                    else if(f.Length>=3 && f[0]=="set" && f[1]=="autoTalk") AutoTalk=f[2]=="1";
+            else if(f.Length>=3 && f[0]=="set" && f[1]=="offline") OfflineStories=f[2]=="1";
+            else if (f[0] == "set" && f.Length >= 3 && f[1] == "obserwacja") WatchApps = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "tuptus_foto") TuptusFoto = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "duszainfo") SoulInfoShown = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "neon") Neon.Set(f[2] == "1");
@@ -52,6 +78,7 @@ namespace Owieczka
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "potrzeby") PottyOn = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "potrzeby2") NeedsOn = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "opieka") CareParse(f[2]);
+                    else if (LoadFamily(f)) { }
                     else if (f[0] == "prop" && f.Length >= 4) pendingProps.Add(f);
                     else if (f[0] == "stock" && f.Length >= 3) { int sn; if (int.TryParse(f[2], out sn)) Stock[f[1]] = sn; }
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "hukfw") Fireworks.SoundOn = f[2] == "1";
@@ -64,6 +91,12 @@ namespace Owieczka
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "kabel") Lights.CableWalk = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "swieta") holidayDone = f[2];
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "snieg") { int sl; if (int.TryParse(f[2], out sl)) SnowOverlay.Level = sl; }
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "ognisko") { int fs; if (int.TryParse(f[2], out fs) && fs >= 0 && fs < Fire.StyleNames.Length) Fire.Style = fs; }
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "kretczapka") { int mh; if (int.TryParse(f[2], out mh) && mh >= -1 && mh < Mole.HatNames.Length) Mole.HatChoice = mh; }
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "choinka") { int cl; if (int.TryParse(f[2], out cl) && cl >= 0 && cl < Tree.LookNames.Length) Tree.Look = cl; }
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "ozdoby") { int oz; if (int.TryParse(f[2], out oz) && oz >= 0 && oz < Tree.OrnamentNames.Length) Tree.Ornaments = oz; }
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "miska") { int bc; if (int.TryParse(f[2], out bc) && bc >= 0 && bc < Bowl.ContentNames.Length) Bowl.Content = bc; }
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "ikony") { int ic; if (int.TryParse(f[2], out ic)) EmoteBubble.IconStyle = ic; }
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "platki") { int st; if (int.TryParse(f[2], out st) && st >= 0 && st < SnowOverlay.StyleNames.Length) SnowOverlay.Style = st; }
                     else if (f[0] == "set" && f.Length >= 5 && f[1] == "sterzw")
                     {
@@ -81,7 +114,7 @@ namespace Owieczka
                 }
                 Social.Log("pamiec: wczytano " + saved.Count + " zwierzakow, " + pendingBonds.Count + " znajomosci");
             }
-            catch (Exception ex) { Social.Log("pamiec: blad odczytu " + ex.Message); }
+            catch (Exception ex) { saved.Clear(); pendingBonds.Clear(); BlockProfile(SavePath, row, ex); }
         }
 
         public static bool SoulInfoShown;
@@ -115,7 +148,7 @@ namespace Owieczka
                 S(t.Hunger), S(t.Bored), S(t.Dirty), S(t.UserBond), t.Trick ?? "", S(t.TrickSkill), (t.FavSong ?? "").Replace('\t', ' '), S(t.FavSpot), t.Id ?? "", t.Gender.ToString() });
         }
 
-        static double D(string s) { return double.Parse(s, IC); }
+        static double D(string s) { double v = double.Parse(s, IC); if (double.IsNaN(v) || double.IsInfinity(v)) throw new FormatException(); return v; }
         static string S(double v) { return v.ToString("0.###", IC); }
 
         // Ile zwierzakow danego gatunku czeka w pamieci na powrot (ponad te juz zyjace).
@@ -158,7 +191,7 @@ namespace Owieczka
 
         public void Save(List<IPet> all)
         {
-            if (SavePath == null) return;
+            if (SavePath == null || ProfileBlocked) return;
             try
             {
                 var lines = new List<string> { "# Pamiec zwierzakow: charaktery i znajomosci (zapisywane co minute)" };
@@ -169,6 +202,12 @@ namespace Owieczka
                 foreach (var h in PetLook.Temporary) lines.Add("set\tchwilowy\t" + h);
                 lines.Add("set\tsnieg\t" + SnowOverlay.Level);
                 lines.Add("set\tplatki\t" + SnowOverlay.Style);
+                lines.Add("set\tkretczapka\t" + Mole.HatChoice);
+                lines.Add("set\tognisko\t" + Fire.Style);
+                lines.Add("set\tchoinka\t" + Tree.Look);
+                lines.Add("set\tozdoby\t" + Tree.Ornaments);
+                lines.Add("set\tmiska\t" + Bowl.Content);
+                lines.Add("set\tikony\t" + EmoteBubble.IconStyle);
                 lines.Add("set\trano\t" + morningDone);
                 lines.Add("set\tsniezki\t" + (SnowballsAuto ? "1" : "0"));
                 lines.Add("set\tpotrzeby\t" + (PottyOn ? "1" : "0"));
@@ -176,10 +215,14 @@ namespace Owieczka
                 lines.Add("set\topieka\t" + CareText());
                 lines.Add("set\tdusza\t" + (SoulOn ? "1" : "0"));
                 lines.Add("set\trozmownosc\t" + Talk);
-                lines.Add("set\tobserwacja\t" + (WatchApps ? "1" : "0"));
+                lines.Add("set\twsparcie\t"+SupportMode);
+                lines.Add("set\tautoTalk\t"+(AutoTalk?"1":"0"));
+            lines.Add("set\toffline\t"+(OfflineStories?"1":"0"));
+            lines.Add("set\tobserwacja\t" + (WatchApps ? "1" : "0"));
                 lines.Add("set\ttuptus_foto\t" + (TuptusFoto ? "1" : "0"));
                 lines.Add("set\tduszainfo\t" + (SoulInfoShown ? "1" : "0"));
                 lines.AddRange(PropLines());
+                lines.AddRange(FamilyLines());
                 lines.AddRange(StockLines());
                 lines.Add("set\thukfw\t" + (Fireworks.SoundOn ? "1" : "0"));
                 lines.Add("set\tdzwieki\t" + (Dzwieki.On ? "1" : "0"));
@@ -218,9 +261,9 @@ namespace Owieczka
                     }
                 foreach (var b in pendingBonds)                  // znajomosci, ktore jeszcze czekaja na swoich zwierzakow
                     lines.Add(string.Join("\t", new[] { "bond", b.Item1, b.Item2, S(b.Item3) }));
-                File.WriteAllLines(SavePath, lines);
+                WriteSafe(SavePath, lines);
             }
-            catch (Exception) { }
+            catch (Exception ex) { BlockProfile(SavePath, 0, ex); }
         }
 
         void AutoSave(List<IPet> all, int now)
@@ -236,6 +279,7 @@ namespace Owieczka
         public void MaybeBaby(IPet a, IPet b, List<IPet> all)
         {
             int now = Environment.TickCount;
+            if (LoveOn || !BabiesOn) return;            // z zakochiwaniem mlode rodza sie po chwili we dwoje (Rodzina.cs)
             if (Fast && babyCd - now > 30000) babyCd = now;
             if (Host == null || now - babyCd < 0) return;
             Traits ta = Of(a), tb = Of(b);
@@ -244,28 +288,7 @@ namespace Owieczka
             if (all.Count >= 20 || traits.Values.Count(x => x.Baby) >= 3) return;
             if (!Fast && rnd.Next(100) >= 35) return;
             babyCd = now + (Fast ? 30000 : 8 * 60000);
-            int mid = (a.CX + b.CX) / 2;
-            var kid = Host.SpawnLike(a, mid, Math.Min(a.Feet, b.Feet), true);
-            if (kid == null) return;
-            var t = Traits.Random(rnd);
-            Func<double, double, double> mix = (x, y) => Math.Max(0, Math.Min(1, Math.Round((x + y) / 2 + (rnd.NextDouble() - 0.5) * 0.4, 2)));
-            t.Energy = Math.Min(1, mix(ta.Energy, tb.Energy) + 0.15);
-            t.Social = mix(ta.Social, tb.Social);
-            t.Brave = mix(ta.Brave, tb.Brave);
-            t.Playful = Math.Min(1, mix(ta.Playful, tb.Playful) + 0.2);
-            t.Curious = Math.Min(1, mix(ta.Curious, tb.Curious) + 0.15);
-            t.Greedy = mix(ta.Greedy, tb.Greedy);
-            t.Happy = 0.9;
-            t.Baby = true;
-            t.Kind = Kind(a);
-            t.Parents = ta.Name + " i " + tb.Name;
-            t.LoadedAt = now;
-            traits[kid] = t;
-            kid.SetSpeed(t.SpeedMul);
-            Bond(kid, a, 0.8); Bond(kid, b, 0.8); Bond(a, b, 0.1);
-            following[kid] = new KeyValuePair<IPet, int>(a, now + GrowMs);
-            EmoteBubble.Show(a, "heart"); EmoteBubble.Show(b, "heart");
-            Social.Log("narodziny! " + t.Name + " - mlode " + ta.Name + " i " + tb.Name);
+            SpawnBaby(a, b, (a.CX + b.CX) / 2, Math.Min(a.Feet, b.Feet));
         }
 
         void Growing(List<IPet> all)
@@ -273,9 +296,15 @@ namespace Owieczka
             foreach (var p in all)
             {
                 Traits t; if (!traits.TryGetValue(p, out t) || !t.Baby) continue;
-                if (t.Age < GrowMs || !p.Grounded) continue;
+                if (!t.Grown || !p.Grounded) continue;
                 t.Baby = false;
-                if (Host != null) Host.SetBaby(p, false);
+                var xg = p as XmlPet;
+                if (xg != null && xg.Mode == "baby" && xg.Has("baby_grow"))
+                {
+                    xg.Play("baby_grow");                                   // rosnie z iskierkami; ostatnia klatka to dorosly
+                    var pp = p; Later(1500, () => { if (Host != null && pp.Alive) Host.SetBaby(pp, false); });
+                }
+                else if (Host != null) Host.SetBaby(p, false);
                 following.Remove(p);
                 EmoteBubble.Show(p, "star");
                 Social.Log("doroslo: " + t.Name);

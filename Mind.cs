@@ -18,7 +18,7 @@ namespace Owieczka
 
     class Percept
     {
-        public PType Info;
+        public string EventId=Guid.NewGuid().ToString("N"); public PType Info;
         public string Type, Who = "", Whom = "", Where = "", Extra = "";
         public DateTime When;
         public double Weight, Charge;
@@ -30,7 +30,7 @@ namespace Owieczka
         public string Type, Who = "", Whom = "", Where = "", Extra = "";
         public DateTime When, LastRecall;
         public int Emotion = -1; public double EmoStr, Importance;
-        public int Recalls;
+        public string EventId=""; public int Recalls, Against;
         public string Source = "ja";       // ja / widz / slysz:Imie / sen / wniosek / dawno
         public bool Misty, Chapter;
         public string Tag = "";            // pora dnia i pogoda w chwili zdarzenia
@@ -42,6 +42,9 @@ namespace Owieczka
 
     class Mind
     {
+        public Psy Psy = new Psy();
+        public Episode LastSpeechMemory; // tylko bieżąca sesja
+        public Clock Timers = new Clock();
         public const int NE = 13;
         public static readonly string[] EmoNames = { "wdzięczność", "zadowolenie", "radość", "zazdrość", "złość", "smutek", "strach", "ciekawość", "wstyd", "duma", "tęsknota", "ból", "cierpienie" };
         public static readonly double[] EmoVal = { 0.8, 0.6, 0.6, -0.5, -0.7, -0.7, -0.8, 0.3, -0.5, 0.8, -0.4, -0.9, -1.0 };
@@ -182,7 +185,9 @@ namespace Owieczka
             PT("zgoda po pojedynkach: ", "zgoda", .5, .6, "", "pogodzi[łem|łam] się z {z_kim}", "{kto} pogodzi<ł|ła> się z {z_kim}", "heart");
             PT("pocieszyl: ", "pocieszenie", .5, .6, "", "pocieszy[łem|łam] {kogo}", "{kto} pocieszy<ł|ła> {kogo}", "hug");
             PT("buziak dla mlodego: ", "buziak", .4, .6, "", "da[łem|łam] buziaka młodemu", "{kto} da<ł|ła> buziaka młodemu", "kiss");
-            PT("narodziny! ", "narodziny", .9, .8, "L", "przysz[edłem|łam] na świat", "urodzi<ł|ła> się {kto}", "heart");
+            PT("para! ", "para", .9, .8, "", "zakocha[łem|łam] się i mam parę", "{kto} zakocha<ł|ła> się i ma parę", "heart");
+            PT("oczekuje na mlode: ", "oczekiwanie", .8, .7, "", "czeka[łem|łam] na młode", "{kto} czeka<ł|ła> na młode", "heart");
+            PT("narodziny! ", "narodziny", .9, .8, "", "przysz[edłem|łam] na świat", "urodzi<ł|ła> się {kto}", "heart");
             PT("doroslo: ", "doroslosc", .8, .6, "A", "doros[łem|łam]", "{kto} doros<ł|ła>", "star");
             PT("zrzucony z bardzo wysoka: ", "zrzucenie_wysokie", .9, -.9, "UL", "spad[łem|łam] z bardzo wysoka z Twojej ręki i bardzo bolało", "{kto} spad<ł|ła> z bardzo wysoka", "spiral");
             PT("zrzucony: ", "zrzucenie", .6, -.7, "UL", "spad[łem|łam] z wysoka z Twojej ręki i bolało", "{kto} spad<ł|ła> z wysoka", "sweat");
@@ -390,8 +395,8 @@ namespace Owieczka
         void SoulTick(List<IPet> all, int now, Func<IPet, bool> busy)
         {
             soulAll = all;
-            if (!SoulOn) { logQueue.Clear(); return; }
-            if (now - soulTickAt < 1000) return;
+            if (!SoulOn) { if(Supporting) ResetSupport(); logQueue.Clear(); return; }
+            if (soulStarted && unchecked((uint)(now - soulTickAt)) < 1000u) return;
             soulTickAt = now;
             if (!soulStarted) { soulStarted = true; soulStartAt = now; SoulLoad(); }
             foreach (var p in all) MindOf(p);
@@ -419,13 +424,23 @@ namespace Owieczka
                     m.Focus = Math.Max(0, m.Focus - 0.02 * Math.Max(0, m.Inbox.Count - 1));
                     m.Inbox.Clear();
                 }
-                BodyTick(p, m);
+                ResumeOnce(p,m);
+            BodyTick(p, m);
                 SufferTick(p, m, now);
                 DragTick(p, m, now);
-                MemoryTick(p, m, now);
+                double mood=m.Psy.Mood(SoulNow);
+                if(mood!=0 && m.Timers.Due("mood",now,30000)){
+                    Cheer(p,mood*.012);
+                    if(Math.Abs(mood)>.42 && p.Free && !busy(p) && !p.Sleeping && !p.Dragged && m.Cur==null && m.Timers.Due("expression",now,120000))
+                        { if(mood>0)p.Play("proud"); else if(!p.Play("idle_sad"))p.Play("sad"); }
+                }
+            MemoryTick(p, m, now);
                 BeliefTick(p, m, all, now);
-                GoalTick(p, m, all, now, busy);
+                if(m.Psy.Choice=="")m.Psy.Options=string.Join(", ", m.Goals.OrderByDescending(g=>g.Weight).Take(3).Select(g=>GoalText(m,g)).ToArray());
+            GoalTick(p, m, all, now, busy);
             }
+            if(worldTimers.Due("story",now,60000))SharedStory(all,busy);
+            SupportTick(all,now,busy);
             HerdTick(all, now, busy);
             SpeechTick(all, now);
             if (now - soulSaveAt >= 0) { soulSaveAt = now + 180000; SoulSave(); }
@@ -499,6 +514,17 @@ namespace Owieczka
             if (e >= 0 && (self || target || world) && inten > 0.3) PlaceMark(p, m, Mind.EmoVal[e] * inten);     // to miejsce bedzie sie dobrze albo zle kojarzyc
 
             Remember(p, m, pc, self || target ? "ja" : "widz", e, inten, sal);
+            if(other!=null && other!=p && (self || target))
+                m.Psy.With(MindOf(other)).Meet(pc.Charge,self);
+            if(!mine && other!=null && pc.Charge>0.4 && pc.Whom!="" && m.Psy.With(MindOf(other)).Like>0.65)
+                m.Psy.With(MindOf(other)).Envy=Math.Min(1,m.Psy.With(MindOf(other)).Envy+0.03);
+            if(e>=0 && mine && inten>.22 && pc.Type!="wniosek")
+                {
+                    m.Psy.Feel(pc.Type, Mind.EmoVal[e]*inten, SoulNow);
+                    if (pc.Type=="fajerwerki" && e==EFear && m.Fears.Contains("huk"))
+                        LocalRemark(p,m,"po_huku",now);
+                }
+            if((target || self) && Math.Abs(pc.Charge)>.25)m.Psy.Grow(t,pc.Charge,ty,SoulNow);
             BeliefPercept(p, m, pc, self, target, e, inten);
             GoalPercept(p, m, pc, self, target, e, inten, now);
             Express(p, m, e, inten, pc, other, now);
@@ -546,7 +572,7 @@ namespace Owieczka
                     else { EmoteBubble.Show(p, "sweat"); GoHomeSpot(p, m, now); }
                     break;
                 case EPride: p.FaceTo(toCursor); p.Bop(); EmoteBubble.Show(p, "star"); break;
-                case EShame: p.TurnAround(); EmoteBubble.Show(p, "blush"); break;
+                case EShame: if(!p.Play("look_down"))p.TurnAround(); EmoteBubble.Show(p, "blush"); break;
                 case ECurious: p.FaceTo(toOther); break;
                 case EMiss: p.FaceTo(toCursor); EmoteBubble.Show(p, "dots"); break;
                 case EPain: EmoteBubble.Show(p, "sweat"); break;

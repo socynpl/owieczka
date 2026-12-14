@@ -12,10 +12,77 @@ using System.Windows.Forms;
 namespace Owieczka
 {
     // ------------------------------------------------- rysunki rzeczy z zapasow
+    // rysunkowe grafiki przedmiotow: grafika\przedmioty.png + przedmioty.txt (tools/przedmioty.py)
+    static class Przedmioty
+    {
+        // dwa arkusze: przedmioty (male rzeczy) i sceny (domek, ognisko, bocian, krzaczek - pelne pola do nakladania warstw)
+        static Bitmap atlas; static Dictionary<string, Rectangle> cells; static readonly Dictionary<string, Bitmap> owner = new Dictionary<string, Bitmap>(); static bool tried;
+        static void Load()
+        {
+            if (tried) return; tried = true;
+            cells = new Dictionary<string, Rectangle>();
+            foreach (var res in new[] { "przedmioty", "sceny", "domowe" })
+                try
+                {
+                    var asm = typeof(Przedmioty).Assembly; Bitmap bm = null;
+                    bm = Nakladki.Res(res + ".png");
+                    if (bm == null) continue;
+                    if (atlas == null) atlas = bm;
+                    using (var rs = asm.GetManifestResourceStream(res + ".txt"))
+                        if (rs != null) using (var rd = new System.IO.StreamReader(rs))
+                        {
+                            string line;
+                            while ((line = rd.ReadLine()) != null)
+                            {
+                                var t = line.Split(' ');
+                                if (t.Length == 5) { cells[t[0]] = new Rectangle(int.Parse(t[1]), int.Parse(t[2]), int.Parse(t[3]), int.Parse(t[4])); owner[t[0]] = bm; }
+                            }
+                        }
+                }
+                catch { }
+        }
+        public static bool Has(string name) { Load(); return atlas != null && cells != null && cells.ContainsKey(name); }
+        public static SizeF Size(string name) { Load(); Rectangle r; return Has(name) && cells.TryGetValue(name, out r) ? new SizeF(r.Width, r.Height) : SizeF.Empty; }
+        public static bool Draw(Graphics g, string name, RectangleF dest) { return Draw(g, name, dest, 255); }
+        public static bool Draw(Graphics g, string name, RectangleF dest, int alpha)
+        {
+            if (!Has(name)) return false;
+            var src = cells[name]; var atlas = owner[name];
+            var im = g.InterpolationMode; var po = g.PixelOffsetMode;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            if (alpha >= 255) g.DrawImage(atlas, dest, src, GraphicsUnit.Pixel);
+            else
+                using (var ia = new System.Drawing.Imaging.ImageAttributes())
+                {
+                    var cm = new System.Drawing.Imaging.ColorMatrix { Matrix33 = alpha / 255f };
+                    ia.SetColorMatrix(cm);
+                    g.DrawImage(atlas, new[] { dest.Location, new PointF(dest.Right, dest.Top), new PointF(dest.Left, dest.Bottom) }, src, GraphicsUnit.Pixel, ia);
+                }
+            g.InterpolationMode = im; g.PixelOffsetMode = po;
+            return true;
+        }
+        // rysuje w skali f (piksele logiczne na piksel arkusza), srodek dolu w (cx, bottom)
+        public static bool DrawAt(Graphics g, string name, float cx, float bottom, float f)
+        {
+            var s = Size(name); if (s.IsEmpty) return false;
+            return Draw(g, name, new RectangleF(cx - s.Width * f / 2, bottom - s.Height * f, s.Width * f, s.Height * f));
+        }
+    }
+
     static class ItemArt
     {
         public static void Draw(Graphics g, string kind, RectangleF r)
         {
+            string art = kind == "wełna" ? "welna" : kind == "patyk" ? "patyk" : kind == "kamień" ? "kamien" : kind == "moneta" ? "moneta"
+                       : kind == "kość" ? "kosc" : kind == "nasiono" ? "nasiono" : kind == "kryształ" ? "krysztal" : null;
+            if (art != null && Przedmioty.Has(art))
+            {
+                var sz = Przedmioty.Size(art);                     // rysunkowe ikonki (te same co w dymkach), w proporcjach
+                float sc = Math.Min(r.Width / sz.Width, r.Height / sz.Height) * (art == "moneta" ? 0.8f : 1f);
+                float w = sz.Width * sc, h = sz.Height * sc;
+                Przedmioty.Draw(g, art, new RectangleF(r.X + (r.Width - w) / 2, r.Y + (r.Height - h) / 2, w, h));
+                return;
+            }
             var st = g.Save();
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TranslateTransform(r.X, r.Y); g.ScaleTransform(r.Width / 16f, r.Height / 16f);
@@ -65,8 +132,12 @@ namespace Owieczka
             using (var g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias; g.ScaleTransform(k, k);
+                if (Mole.DrawMound(g, new RectangleF(0, 7 - 18 * 24f / 110, 18, 18 * 24f / 110))) { }      // przednia czesc kopca kreta
+                else
+                {
                 using (var b = new LinearGradientBrush(new RectangleF(0, 0, 18, 8), Color.FromArgb(135, 90, 50), Color.FromArgb(70, 45, 25), 90f)) g.FillPie(b, 1, 1, 16, 12, 180, 180);
                 using (var b = new SolidBrush(Color.FromArgb(90, 55, 30))) { g.FillEllipse(b, 4, 3, 2, 1.5f); g.FillEllipse(b, 10, 2, 2.5f, 1.5f); g.FillEllipse(b, 13, 4.5f, 2, 1.3f); }
+                }
             }
             left = cx - w / 2; top = floor - h;
             timer = new Timer { Interval = 100 };
@@ -89,6 +160,13 @@ namespace Owieczka
         protected override void Render(Graphics g)
         {
             bool open = Flash > 0;
+            if (Przedmioty.Has("skrzynia-zamknieta") && Przedmioty.Has("skrzynia-otwarta"))
+            {
+                const float f = 0.1075f;                  // ta sama skala dla obu stanow: podstawa i zatrzask na jednej osi
+                if (open) using (var b = new SolidBrush(Color.FromArgb(70 + (frame % 2) * 50, 255, 225, 110))) g.FillEllipse(b, 4, 3, 18, 9);
+                Przedmioty.DrawAt(g, open ? "skrzynia-otwarta" : "skrzynia-zamknieta", LW / 2f, LH, f);
+                return;
+            }
             g.TranslateTransform(0, 1.6f);            // skrzynia stoi na ziemi
             var wood = Color.FromArgb(150, 98, 50); var dark = Color.FromArgb(92, 58, 30); var metal = Color.FromArgb(215, 180, 70);
             using (var sh = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(sh, 1, 19, 24, 3);
@@ -169,7 +247,7 @@ namespace Owieczka
         public string NeedMaterial { get { return Done ? "" : Mats[Stage]; } }
         public Hut(int cx, int k) : base("domek", cx, 74, 64, k) { }
         public override int State { get { return Stage; } set { Stage = Math.Max(0, Math.Min(Steps.Length, value)); } }
-        protected override bool Animated { get { return Done && Inside > 0; } }
+        protected override bool Animated { get { return Done && (Inside > 0 || Privacy); } }
         protected override bool Smooth { get { return true; } }
         public int DoorHalf { get { return 21 * k; } }
         protected override void Used()
@@ -209,8 +287,25 @@ namespace Owieczka
                 g.FillPolygon(b, left ? new[] { new PointF(6, 21.8f), new PointF(37, 0), new PointF(37, 2.2f), new PointF(9, 22.2f) } : new[] { new PointF(68, 21.8f), new PointF(37, 0), new PointF(37, 2.2f), new PointF(65, 22.2f) });
         }
 
+        public bool Privacy;        // chwila we dwoje: drzwi zamkniete, zawieszka "Nie przeszkadzac!"
         protected override void Render(Graphics g)
         {
+            if (Stage >= 1 && Przedmioty.Has("domek-budowa-01"))
+            {
+                // rysunkowy domek z czesci: 8 krokow budowy, gotowy (w nocy ze swiatlem), otwarty gdy ktos jest w srodku
+                var field = new RectangleF(7, 8, 60, 56);
+                using (var sh = new SolidBrush(Color.FromArgb(50, 0, 0, 0))) g.FillEllipse(sh, 9, 60.5f, 56, 4);
+                int h = DateTime.Now.Hour; bool night = h >= 20 || h < 6;
+                string n = !Done ? "domek-budowa-0" + Math.Min(9, Stage) : Privacy ? "domek-gotowy" : Inside > 0 ? "domek-otwarty" : night ? "domek-noca" : "domek-gotowy";
+                Przedmioty.Draw(g, n, field);
+                if (Done && Privacy)
+                {
+                    Przedmioty.Draw(g, night ? "drzwi-zamkniete-swiatlo" : "drzwi-zamkniete", field);
+                    float sw = 9.5f, shh = 13;
+                    Przedmioty.Draw(g, "zawieszka-0" + (frame / 6 % 2 + 1), new RectangleF(37 + 7, 31, sw, shh));
+                }
+                return;
+            }
             using (var sh = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(sh, 3, 60, 68, 5);
             if (Stage < 2)
             {
@@ -301,8 +396,27 @@ namespace Owieczka
             g.Restore(st);
         }
 
+        static readonly string[] StageArt = { "roslina-01-kielek", "roslina-02-sadzonka", "roslina-03-mlode-drzewko", "roslina-04-jablonka" };
+
         protected override void Render(Graphics g)
         {
+            if (Przedmioty.Has(StageArt[Growth]))
+            {
+                const float f = 0.165f;                   // doniczka ma te sama szerokosc w kazdym etapie
+                int s0 = Growth;
+                var sz = Przedmioty.Size(StageArt[s0]);
+                Przedmioty.DrawAt(g, StageArt[s0], 22, 60, f);
+                if (s0 == 3)
+                {
+                    float w = sz.Width * f, h = sz.Height * f, x0 = 22 - w / 2, y0 = 60 - h;
+                    float[][] at = { new[] { 0.26f, 0.30f }, new[] { 0.70f, 0.22f }, new[] { 0.50f, 0.42f } };
+                    for (int i = 0; i < Fruit && i < 3; i++)
+                        Przedmioty.Draw(g, "owoc-jablko", new RectangleF(x0 + at[i][0] * w - 2.6f, y0 + at[i][1] * h - 3f, 5.2f, 6f));
+                }
+                for (int i = 0; i < 4 && drops > 0; i++)
+                    using (var b = new SolidBrush(Color.FromArgb(220, 110, 180, 245))) g.FillEllipse(b, 14 + i * 5, 50 - ((drops + i * 2) % 5) * 2.2f, 1.2f, 2);
+                return;
+            }
             float cx = 22, gy = 60;
             using (var b = new LinearGradientBrush(new RectangleF(11, 55, 22, 6), Color.FromArgb(130, 86, 48), Color.FromArgb(72, 46, 26), 90f)) g.FillPie(b, 12, 55.5f, 20, 9, 180, 180);
             int s = Growth;
@@ -365,8 +479,26 @@ namespace Owieczka
             if (impact > 6 && Spin > 0) { Spin = 0; Redraw(); }           // twarde ladowanie przewraca krecacego sie baczka
             if (impact > 3) Social.Log("baczek spadl (" + impact.ToString("0.0") + ")");
         }
+        // klatki z grafika\baczek-klatki.png (8 pol 96x80: 0 lezy, 1-7 wirowanie)
+        static Bitmap art; static bool artTried;
         protected override void Render(Graphics g)
         {
+            if (!artTried)
+            {
+                artTried = true;
+                try { using (var rs = typeof(SpinTop).Assembly.GetManifestResourceStream("baczek-klatki.png")) if (rs != null) art = new Bitmap(rs); }
+                catch (Exception) { art = null; }
+            }
+            if (art != null)
+            {
+                int f = Spin == 0 ? 0 : 1 + frame % 7;
+                var s0 = g.Save();
+                if (Spin > 0) g.TranslateTransform((float)Math.Sin(frame * 0.5) * (Spin < 120 ? 1.2f : 0.3f), 0);
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.DrawImage(art, new RectangleF(0, 0, 24, 20), new Rectangle(f * 96, 0, 96, 80), GraphicsUnit.Pixel);
+                g.Restore(s0);
+                return;
+            }
             // bryla baczka: kopulka u gory, stozek zwezajacy sie do czubka; paski sa przyciete do tej bryly
             var st = g.Save();
             if (Spin == 0) { g.TranslateTransform(12, 13.2f); g.RotateTransform(97); g.TranslateTransform(-12, -10.5f); }      // lezy na boku, caly w kadrze
@@ -400,7 +532,96 @@ namespace Owieczka
         int age;
         readonly int life;
         public int Age { get { return age; } }
-        public Mole(int cx, int k, string offer, int price) : base("handlarz", cx, 38, 36, k) { Offer = offer; Price = price; life = Life.NeedsFast ? 500 : 1500; }
+        public Mole(int cx, int k, string offer, int price) : base("handlarz", cx, 38, 36, k)
+        {
+            Offer = offer; Price = price; life = Life.NeedsFast ? 500 : 1500;
+            Hat = HatChoice >= 0 ? HatChoice : AutoHat(DateTime.Now, new Random());
+        }
+        public int Hat;                         // 0 slomkowy, 1 czapka Mikolaja, 2 cylinder z monoklem, 3 jarmulka z pejsami, 4 sztrajml z pejsami
+        public static int HatChoice = -1;       // -1: wedlug kalendarza (ustawienia: "Nakrycie kreta handlarza")
+        public static readonly string[] HatNames = { "Słomkowy kapelusz", "Czapka Mikołaja", "Cylinder i monokl", "Jarmułka i pejsy", "Sztrajmł i pejsy" };
+
+        // wedlug kalendarza: w szabat i swieta zydowskie sztrajml z pejsami; w grudniu i do Trzech Kroli czapka Mikolaja;
+        // w pozostale dni losowo slomkowy kapelusz, cylinder z monoklem albo jarmulka z pejsami
+        public static int AutoHat(DateTime d, Random r)
+        {
+            if (JewishFestive(d)) return 4;
+            if (d.Month == 12 || (d.Month == 1 && d.Day <= 6)) return 1;
+            int x = r.Next(100);
+            return x < 45 ? 0 : x < 70 ? 2 : 3;
+        }
+
+        // szabat (od piatku 16:00 do konca soboty) i swieta: Rosz ha-Szana, Jom Kipur, Sukot z Simchat Tora, Chanuka, Pesach, Szawuot
+        public static bool JewishFestive(DateTime d)
+        {
+            if (d.DayOfWeek == DayOfWeek.Saturday || (d.DayOfWeek == DayOfWeek.Friday && d.Hour >= 16)) return true;
+            try
+            {
+                var hc = new System.Globalization.HebrewCalendar();
+                var day = d.Date;
+                int y = hc.GetYear(day);
+                bool leap = hc.IsLeapYear(y);
+                int nisan = leap ? 8 : 7, sivan = leap ? 10 : 9;
+                int[,] fe = { { 1, 1, 2 }, { 1, 10, 1 }, { 1, 15, 9 }, { 3, 25, 8 }, { nisan, 15, 8 }, { sivan, 6, 2 } };   // miesiac, dzien, ile dni
+                for (int i = 0; i < fe.GetLength(0); i++)
+                {
+                    var st = hc.ToDateTime(y, fe[i, 0], fe[i, 1], 0, 0, 0, 0);
+                    if (day >= st && day < st.AddDays(fe[i, 2])) return true;
+                    if (day.AddDays(1) == st && d.Hour >= 16) return true;                 // swieto zaczyna sie wieczorem dnia poprzedniego
+                }
+            }
+            catch (Exception) { }
+            return false;
+        }
+        int soldAt = -1;
+
+        // ---- grafika (grafika\kret.png: komorki 114x108 = 3x pole logiczne 38x36, 8 w rzedzie)
+        // klatki: 0-6 wynurza sie, 7-10 czeka, 11-14 pokazuje towar, 15-18 dziekuje, 19-25 chowa sie;
+        // 26 slomkowy, 27 Mikolaja, 28 cylinder, 29 monokl, 30 nora (tyl), 31 kopiec (przod), 32 tabliczka, 33 jarmulka, 34 pejsy, 35 sztrajml
+        static Bitmap art; static bool artTried;
+        static Bitmap Art()
+        {
+            if (!artTried)
+            {
+                artTried = true;
+                try { using (var st = typeof(Mole).Assembly.GetManifestResourceStream("kret.png")) if (st != null) art = new Bitmap(st); }
+                catch (Exception) { art = null; }
+            }
+            return art;
+        }
+
+        // przednia czesc kopca (pole 31) - tez jako kopczyk po zakopaniu skarbu
+        public static bool DrawMound(Graphics g, RectangleF dest)
+        {
+            var a = Art(); if (a == null) return false;
+            var im = g.InterpolationMode; g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawImage(a, dest, new Rectangle(7 * 114 + 2, 3 * 108 + 84, 110, 24), GraphicsUnit.Pixel);
+            g.InterpolationMode = im; return true;
+        }
+        // przesuniecie nakrycia w dol (piksele pola 152x144) dla klatek 0..25
+        static readonly int[] hatDy = { 95, 76, 60, 44, 28, 12, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 1, 0, 12, 28, 44, 60, 76, 95 };
+        static readonly int[] waitPat = { 0, 0, 0, 0, 0, 1, 0, 0, 0, 2, 2, 2, 0, 0, 3, 3, 3, 0 };
+        static void Cell(Graphics g, Bitmap a, int i, float dy)
+        {
+            g.DrawImage(a, new RectangleF(0, dy, 38, 36), new RectangleF((i % 8) * 114, (i / 8) * 108, 114, 108), GraphicsUnit.Pixel);
+        }
+        // ktora klatka teraz i czy widac tabliczke
+        int Frame(out bool sign)
+        {
+            sign = false;
+            int left = life - age;
+            if (age < 7) return age;
+            if (left <= 7) return 19 + Math.Min(6, 7 - left);
+            if (Sold)
+            {
+                int t = age - Math.Max(0, soldAt);
+                return t < 16 ? 15 + (t / 2) % 4 : 7;
+            }
+            sign = true;
+            int c = (age - 7) % 90;
+            if (c >= 66) return 11 + Math.Min(3, (c - 66) / 2);                    // unosi lapke z towarem i trzyma
+            return 7 + waitPat[((age - 7) / 2) % waitPat.Length];
+        }
         public override bool Persist { get { return false; } }
         public override int State { get { return 0; } set { } }
         protected override bool Animated { get { return true; } }
@@ -410,10 +631,45 @@ namespace Owieczka
         {
             age++;
             if (Sold && age < life - 25) age = life - 25;
+            if (Sold && soldAt < 0) soldAt = age;
             if (age >= life) { Social.Log("kret handlarz odszedl"); Close(); }
         }
         protected override void Used() { var l = Social.Instance != null ? Social.Instance.Life : null; if (l != null) l.Buy(this, null); }
         protected override void Render(Graphics g)
+        {
+            var a = Art();
+            if (a == null) { RenderOld(g); return; }
+            bool sign; int f = Frame(out sign);
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            Cell(g, a, 30, 0);                                                     // wylot nory
+            Cell(g, a, f, 0);                                                      // kret
+            var st = g.Save();
+            g.SetClip(new RectangleF(0, 0, 38, 127 / 4f));                         // nakrycie znika za kopcem razem z kretem
+            float dy = hatDy[f] / 4f;
+            if (Hat == 2) { Cell(g, a, 28, dy); Cell(g, a, 29, dy); }                    // cylinder z monoklem
+            else if (Hat == 3) { Cell(g, a, 34, dy); Cell(g, a, 33, dy); }               // pejsy, jarmulka
+            else if (Hat == 4) { Cell(g, a, 34, dy); Cell(g, a, 35, dy); }               // pejsy, sztrajml
+            else Cell(g, a, Hat == 1 ? 27 : 26, dy);
+            g.Restore(st);
+            Cell(g, a, 31, 0);                                                     // przod kopca
+            if (f >= 13 && f <= 14 && !Sold)
+            {
+                // towar nad uniesiona lapka
+                string ic = Offer == "nasiona" ? "nasiono" : Offer == "wełna" ? "wełna" : Offer == "smakołyki" ? "kość" : null;
+                if (ic != null) ItemArt.Draw(g, ic, new RectangleF(3.2f, 15f - (f == 14 ? 0.6f : 0), 7.5f, 7.5f));
+            }
+            if (sign && !Sold)
+            {
+                Cell(g, a, 32, 0);                                                 // tabliczka: pole 26,2..37 x 20,5..27,7
+                ItemArt.Draw(g, "moneta", new RectangleF(27.3f, 21.6f, 4.8f, 4.8f));
+                using (var fn = new Font("Segoe UI", 5.2f, FontStyle.Bold, GraphicsUnit.Pixel)) using (var b = new SolidBrush(Color.FromArgb(70, 40, 15)))
+                    g.DrawString(Price.ToString(), fn, b, 32.1f, 20.9f);
+            }
+        }
+
+        // dawny kret rysowany w kodzie (gdy brak grafiki)
+        void RenderOld(Graphics g)
         {
             float up = Math.Min(1, age / 10f) * Math.Min(1, (life - age) / 10f);       // wynurza sie i chowa
             float my = 31 - 19 * up;

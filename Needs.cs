@@ -31,6 +31,8 @@ namespace Owieczka
             using (var sh = new Pen(Color.FromArgb(120, 40, 30, 30), Math.Max(1f, k * 0.8f)))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
+                float aw = h * 191f / 200;                    // rysunkowe trzy zadrapania z obrysem
+                if (!Przedmioty.Draw(g, "slady-pazurow", new RectangleF((w - aw) / 2, 0, aw, h)))
                 for (int i = 0; i < 3; i++)
                 {
                     float x = (2 + i * 4) * k;
@@ -131,6 +133,7 @@ namespace Owieczka
             needsAt = now;
             LullabyTick(all, now, busy);
             FavSongTick(all, now, busy);
+            RestoreProps();                  // zapisane rzeczy wracaja zawsze, takze gdy potrzeby sa wylaczone
             if (!NeedsOn) return;
             double sp = NeedsFast ? 40 : 1;
             int snow = SnowOverlay.Level;
@@ -169,7 +172,7 @@ namespace Owieczka
                 if (p.Sleeping || p.Dragged) continue;
                 if (ErrandTick(p, t, now, busy)) continue;
                 HungerActs(p, t, all, now, busy);
-                BoredActs(p, t, all, now, busy);
+                if(!SoulOn) BoredActs(p, t, all, now, busy);
                 ColdActs(p, t, all, now, busy);
                 DirtyActs(p, t, all, now, busy);
                 MoodActs(p, t, now, busy);
@@ -355,7 +358,7 @@ namespace Owieczka
                 int away = p.CX >= cx ? 1 : -1;
                 EmoteBubble.Show(p, "anger");
                 p.FaceTo(away); p.WalkTowards(away);
-                Social.Log("zaniedbany, stroi focha: " + t.Name);
+                Social.Log("gorszy humor, szuka spokoju: " + t.Name);
             }
             else if (t.Happy > 0.8 && t.UserBond > 0.3 && Math.Abs(cx - p.CX) < 700 && Math.Abs(cx - p.CX) > 80 && Cd(p, "lgnie", now, 6 * 60000))
             {
@@ -567,7 +570,7 @@ namespace Owieczka
             int target = wa.Left + (int)(wa.Width * (0.06 + 0.88 * t.FavSpot));
             var bed = Find<Blanket>(); var home = Find<Hut>();
             if (home != null && home.Done && SameFloor(p, home)) target = home.CX;                 // najlepiej spi sie we wlasnym domku
-            else if (bed != null && bed.Sleeper == null && SameFloor(p, bed)) target = bed.CX;      // wolny kocyk jest lepszy niz gola ziemia
+            else if (bed != null && bed.FreeFor(p) && SameFloor(p, bed)) { target = bed.CX; bed.Reserve(p); }   // wolny kocyk jest lepszy niz gola ziemia (tylko dla jednego)
             int dx = target - p.CX;
             int until;
             if (!bedUntil.TryGetValue(p, out until)) { if (Math.Abs(dx) < 50) return false; bedUntil[p] = until = now + 20000; EmoteBubble.Show(p, "zzz"); Social.Log("idzie spac w ulubione miejsce: " + t.Name); }

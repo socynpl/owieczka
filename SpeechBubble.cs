@@ -32,9 +32,16 @@ namespace Owieczka
             p.CloseFigure(); return p;
         }
 
-        SpeechBubble(IPet pet, string text, bool thought, string[] btn, Action<string> onAnswer)
+        readonly bool supportOnly;
+        Action onDismiss;
+        public static void DismissAction(IPet p,Action fn)
         {
-            this.pet = pet; this.onAnswer = onAnswer;
+            SpeechBubble b;
+            if (active.TryGetValue(p,out b) && b.supportOnly && !b.IsDisposed) b.onDismiss=fn;
+        }
+        SpeechBubble(IPet pet, string text, bool thought, string[] btn, Action<string> onAnswer,bool support)
+        {
+            this.pet = pet; this.onAnswer = onAnswer; supportOnly=support;
             Text = "dymek";
             CacheBitmap = true;
             var ink = Color.FromArgb(40, 36, 50);
@@ -101,7 +108,7 @@ namespace Owieczka
                 }
             }
             string dump = Environment.GetEnvironmentVariable("OWIECZKA_DYMEK");        // tylko do testow wygladu
-            if (!string.IsNullOrEmpty(dump)) try { bmp.Save(dump + (thought ? "-mysl" : btn != null ? "-pytanie" : "-mowa") + ".png"); } catch (Exception) { }
+            if (!support && !string.IsNullOrEmpty(dump)) try { bmp.Save(dump + (thought ? "-mysl" : btn != null ? "-pytanie" : "-mowa") + ".png"); } catch (Exception) { }
             life = btn != null ? 25000 : Math.Min(9000, 2600 + text.Length * 60);
             timer = new Timer { Interval = 30 };
             timer.Tick += (s, e) => Follow();
@@ -128,7 +135,11 @@ namespace Owieczka
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
-            if (onAnswer == null) { age = life - 300; return; }             // klikniecie zamyka zwykly dymek
+            if (onAnswer == null) {
+                if (supportOnly) { var h=onDismiss; if(h!=null) h(); else age=life-300; }
+                else age=life-300;
+                return;
+            }             // klikniecie zamyka zwykly dymek
             foreach (var b in buttons)
                 if (b.Key.Contains(e.Location))
                 {
@@ -140,6 +151,20 @@ namespace Owieczka
 
         public static void Show(IPet p, string text, bool thought, string[] buttons, Action<string> onAnswer)
         {
+            OpenBubble(p,text,thought,buttons,onAnswer,false);
+        }
+        public static void CloseSupport(IPet p)
+        {
+            SpeechBubble b;
+            if (active.TryGetValue(p,out b) && !b.IsDisposed && b.supportOnly)
+            { b.answered=true; b.timer.Stop(); b.Close(); }
+        }
+        public static void ShowSupport(IPet p,string text,string[] buttons,Action<string> answer)
+        {
+            OpenBubble(p,text,false,buttons,answer,true);
+        }
+        static void OpenBubble(IPet p,string text,bool thought,string[] buttons,Action<string> onAnswer,bool support)
+        {
             if (p == null || !p.Alive) return;
             SpeechBubble old;
             if (active.TryGetValue(p, out old) && !old.IsDisposed)
@@ -148,7 +173,7 @@ namespace Owieczka
                 old.timer.Stop(); old.Close();
             }
             EmoteBubble.Hide(p);
-            var b = new SpeechBubble(p, text, thought, buttons, onAnswer);
+            var b = new SpeechBubble(p, text, thought, buttons, onAnswer,support);
             active[p] = b;
             b.FormClosed += (s, a) => { SpeechBubble cur; if (active.TryGetValue(p, out cur) && cur == b) active.Remove(p); };
             b.Show();

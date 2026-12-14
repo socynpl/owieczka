@@ -16,7 +16,7 @@ namespace Owieczka
         readonly Life life; readonly IPet pet;
         readonly TabControl tabs = new TabControl();
         readonly CheckBox numbers = new CheckBox { Text = "Pokaż, jak to działa (liczby)", AutoSize = true };
-        readonly string[] names = { "Życie", "Wspomnienia", "Ja", "Ty i inni", "Dziennik", "Listy i sny" };
+        readonly string[] names = { "Życie", "Wspomnienia", "Ja", "Ty i inni", "Dziennik", "Listy i sny", "Co i dlaczego" };
         static readonly Dictionary<IPet, SoulWindow> open = new Dictionary<IPet, SoulWindow>();
 
         public static void Open(Life life, IPet p)
@@ -189,7 +189,8 @@ namespace Owieczka
                     if (m.Diary.Count == 0) L("Dziennik jest jeszcze pusty. Pierwszy wpis pojawi się po pierwszym śnie po pełnym dniu.");
                     foreach (var n in m.Diary.OrderByDescending(x => x.When)) { L(n.When.ToString("dddd, d MMMM yyyy")); L(n.Text); L(""); }
                     break;
-                case 5:
+                case 6: Explain(m,L,num); break;
+            case 5:
                     L("Listy:");
                     if (m.Letters.Count == 0) L("  (żadnego jeszcze nie napisano)");
                     foreach (var n in m.Letters.OrderByDescending(x => x.When)) { L("  " + n.When.ToString("d MMM yyyy, HH:mm") + (n.Read ? "" : "  (nieprzeczytany)")); L("  " + n.Text.Replace("\r\n", "\r\n  ")); L(""); }

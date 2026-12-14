@@ -123,9 +123,9 @@ namespace Owieczka
             Maker = owner; Poop = poop; this.cx = cx; this.y = y; this.k = Math.Max(1, k);
             Text = poop ? "kupka" : "kałuża";
             Cursor = Cursors.Hand;
-            size = Math.Max(10, (int)(owner.BodyWidth * (poop ? 0.22 : 0.55)));
+            size = Math.Max(10, (int)((owner != null ? owner.BodyWidth : 60 * this.k) * (poop ? 0.22 : 0.55)));
             life = poop ? 90000 : 30000;
-            var s = owner.Standing;
+            var s = owner != null ? owner.Standing : null;
             if (s != null && (s.Kind == Support.Window || s.Kind == Support.Element))
             {
                 Native.RECT r;
@@ -186,6 +186,8 @@ namespace Owieczka
                     g.Clear(Color.Transparent); g.SmoothingMode = SmoothingMode.AntiAlias;
                     float w = (float)(size * (0.3 + 0.7 * grow)), h = Math.Max(3f, w / 3.2f);
                     var rc = new RectangleF(W / 2f - w / 2, H - h - 2, w, h);
+                    if (Przedmioty.Draw(g, "kaluza-zwierzaka", new RectangleF(rc.X - w * 0.05f, rc.Y - h * 0.25f, w * 1.1f, h * 1.4f), 215)) { }
+                    else
                     using (var br = new SolidBrush(Color.FromArgb(150, 245, 215, 40))) g.FillEllipse(br, rc);
                     using (var br = new SolidBrush(Color.FromArgb(120, 255, 250, 200))) g.FillEllipse(br, rc.X + w * 0.2f, rc.Y + h * 0.2f, w * 0.25f, h * 0.3f);
                 }
@@ -207,6 +209,13 @@ namespace Owieczka
                 else
                 {
                     Color dark = Color.FromArgb(255, 105, 62, 28), mid = Color.FromArgb(255, 140, 86, 40);
+                    if (Przedmioty.Has("kupka"))
+                    {
+                        float kw = s * 1.7f, kh = kw * 38f / 42;           // rysunkowa kupka z ikonek
+                        Przedmioty.Draw(g, "kupka", new RectangleF(bx - kw / 2, by - kh, kw, kh));
+                    }
+                    else
+                    {
                     // trzy pietra
                     using (var br = new SolidBrush(dark)) g.FillEllipse(br, bx - s * 0.75f, by - s * 0.5f, s * 1.5f, s * 0.55f);
                     using (var br = new SolidBrush(mid)) g.FillEllipse(br, bx - s * 0.55f, by - s * 0.85f, s * 1.1f, s * 0.5f);
@@ -217,6 +226,7 @@ namespace Owieczka
                         using (var pen = new Pen(dark, Math.Max(2f, s * 0.18f)) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawPath(pen, path);
                     }
                     using (var br = new SolidBrush(Color.FromArgb(150, 255, 230, 200))) g.FillEllipse(br, bx - s * 0.35f, by - s * 0.78f, s * 0.25f, s * 0.13f);
+                    }
                     // smrodek: falujace zielone linie
                     if (age < life - 3000)
                         using (var pen = new Pen(Color.FromArgb(170, 90, 170, 60), Math.Max(1.5f, s * 0.1f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
@@ -272,8 +282,7 @@ namespace Owieczka
             if (aff > 0.35 && r < 40 && PairCd(key, "przytulas", now, 40000))
             {
                 a.FaceTo(toB); b.FaceTo(-toB);
-                if (!a.Play("hug")) a.Cuddle();
-                if (!b.Play("hug")) b.Cuddle();
+                if (!HugWithArms(a, b)) { if (!a.Play("hug")) a.Cuddle(); if (!b.Play("hug")) b.Cuddle(); }
                 EmoteBubble.Show(a, "hug"); Later(250, () => EmoteBubble.Show(b, "hug"));
                 HeartPuff.Burst(mx, top + 4, 7, false, ScaleK);
                 Later(1700, () => { if (a.Alive && b.Alive && !a.Sleeping && !b.Sleeping && prnd.Next(2) == 0) { a.Bop(); b.Bop(); } });   // kolysanie w objeciach

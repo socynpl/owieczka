@@ -13,3 +13,6 @@ installer/OwieczkaSetup.exe
 # dusze i dzienniki zwierzakow (prywatne)
 owieczka-dusze*.txt
 owieczka-dzienniki.txt
+
+# pliki tymczasowe Pythona
+__pycache__/

@@ -105,12 +105,20 @@ namespace Owieczka
         };
         static Bitmap artAtlas; static bool artTried;
         static readonly Dictionary<string, Bitmap> artCache = new Dictionary<string, Bitmap>();
+        // styl ikon w dymkach: 0 rysunkowe 48x48 (ikony-emocji.png), 1 pikselowe 16x16 (ikony-pikselowe.png, ta sama kolejnosc)
+        public static readonly string[] IconStyleNames = { "Rysunkowe", "Pikselowe" };
+        static int iconStyle;
+        public static int IconStyle
+        {
+            get { return iconStyle; }
+            set { int v = Math.Max(0, Math.Min(1, value)); if (v == iconStyle) return; iconStyle = v; artTried = false; artAtlas = null; artCache.Clear(); cache.Clear(); }
+        }
         public static Bitmap Art(string kind)
         {
             if (!artTried)
             {
                 artTried = true;
-                try { using (var st = typeof(EmoteBubble).Assembly.GetManifestResourceStream("ikony-emocji.png")) if (st != null) artAtlas = new Bitmap(st); }
+                try { using (var st = typeof(EmoteBubble).Assembly.GetManifestResourceStream(iconStyle == 1 ? "ikony-pikselowe.png" : "ikony-emocji.png")) if (st != null) artAtlas = new Bitmap(st); }
                 catch (Exception) { artAtlas = null; }
             }
             if (artAtlas == null || kind == null) return null;
@@ -118,7 +126,8 @@ namespace Owieczka
             if (artCache.TryGetValue(kind, out b)) return b;
             int i = Array.IndexOf(artOrder, kind);
             if (i < 0) return null;
-            b = artAtlas.Clone(new Rectangle((i % 8) * 48, (i / 8) * 48, 48, 48), PixelFormat.Format32bppArgb);
+            int cs = iconStyle == 1 ? 16 : 48;
+            b = artAtlas.Clone(new Rectangle((i % 8) * cs, (i / 8) * cs, cs, cs), PixelFormat.Format32bppArgb);
             artCache[kind] = b;
             return b;
         }
@@ -134,7 +143,8 @@ namespace Owieczka
             {
                 g.Clear(Color.Transparent);
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.InterpolationMode = art.Width <= 16 ? System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor : System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                if (art.Width <= 16) g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
                 float r = 3.2f * K, x0 = 1, y0 = 1, x1 = bw - 1, y1 = bh - 1, cx = bw / 2f;
                 path.AddArc(x0, y0, r * 2, r * 2, 180, 90);
                 path.AddArc(x1 - r * 2, y0, r * 2, r * 2, 270, 90);
@@ -488,7 +498,7 @@ namespace Owieczka
                 int hop = cuddle + (int)(5 + ta.Playful * 15);
                 int ride = hop + (int)(4 + ta.Playful * 10 + ta.Brave * 6);
                 if (r < greet) { a.FaceTo(toB); b.FaceTo(-toB); a.Greet(); b.Greet(); EmoteBubble.Show(a, "heart"); EmoteBubble.Show(b, "heart"); Life.Bond(a, b, 0.1); return "powitanie"; }
-                if (r < cuddle) { a.FaceTo(toB); b.FaceTo(-toB); a.Cuddle(); b.Cuddle(); EmoteBubble.Show(a, "heart"); EmoteBubble.Show(b, "heart"); Life.Bond(a, b, 0.15); Life.Cheer(a, 0.08); Life.Cheer(b, 0.08); return "przytulanie"; }
+                if (r < cuddle) { a.FaceTo(toB); b.FaceTo(-toB); if (!Life.HugWithArms(a, b)) { a.Cuddle(); b.Cuddle(); } EmoteBubble.Show(a, "heart"); EmoteBubble.Show(b, "heart"); Life.Bond(a, b, 0.15); Life.Cheer(a, 0.08); Life.Cheer(b, 0.08); return "przytulanie"; }
                 if (r < hop) { a.HopOver(toB, jumpDist + Math.Abs(dx)); EmoteBubble.Show(a, "note"); Life.Bond(a, b, 0.03); return "przeskok"; }
                 if (r < ride && a.JumpOnto(b)) { EmoteBubble.Show(a, "star"); EmoteBubble.Show(b, tb.Brave > 0.5 ? "note" : "sweat"); Life.Bond(a, b, tb.Brave > 0.5 ? 0.06 : -0.04); return "wskakuje na plecy"; }
                 if (r < ride) { string inv = Life.Invite(a, b, toB); if (inv != null) return inv; }      // bez wskakiwania: zaproszenie do zabawy
@@ -611,7 +621,7 @@ namespace Owieczka
                     int drop = p.Feet - st[0], scr = Screen.PrimaryScreen.Bounds.Height;
                     if (drop < scr * 0.28) continue;
                     Log((drop > scr * 0.6 ? "zrzucony z bardzo wysoka: " : "zrzucony: ") + Life.Of(p).Name + " (" + drop + " px)");
-                    var q = p; q.Dizzy(); EmoteBubble.Show(q, "spiral");
+                    var q = p; if (!q.Play("hurt")) { q.Dizzy(); EmoteBubble.Show(q, "spiral"); }      // guz, lezki i dzielny usmiech
                 }
             }
             var gone = new List<IPet>(); foreach (var d in dropAir.Keys) if (!all.Contains(d)) gone.Add(d);
