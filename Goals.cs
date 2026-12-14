@@ -59,7 +59,7 @@ namespace Owieczka
             Social.Log("dusza: SPELNIONE MARZENIE " + m.T.Name + ": " + DreamText(d));
             Personal(p, m, "marzenie", m.T.Name, "", DreamText(d));
             QueueSay(p, m, "marzenie_spelnione", 1, null, null, false);
-            GiveKeepsake(p, m, "kryształ", "tę pamiątkę po spełnionym marzeniu");
+            GiveKeepsake(p, m, "kryształ", "ten kryształ po spełnionym marzeniu");
         }
 
         // ------------------------------------------------- co zdarzenie zmienia w celach
@@ -267,9 +267,25 @@ namespace Owieczka
             Social.Log("dusza: ZAPOWIEDZ " + t.Name + ": " + GoalText(m, pick) + " (wybor z " + scored.Count + ")");
         }
 
+        static string RitualText(string thing)
+        {
+            switch (thing)
+            {
+                case "choinka": return "przed snem przy choince";
+                case "kocyk": return "przed snem na kocyku";
+                case "ognisko": return "przed snem przy ognisku";
+                case "buda": case "domek": return "przed snem w domku";
+                case "miska": return "przed snem przy misce";
+                case "woda": return "przed snem przy wodzie";
+                case "balia": return "przed snem przy balii";
+                case "skrzynia": return "przed snem przy skrzyni";
+                case "lozko": case "łóżko": return "przed snem w łóżku";
+                default: return "przed snem: " + thing;
+            }
+        }
         public string GoalText(Mind m, Goal g)
         {
-            if(Psy.Local(g))return g.Kind=="pauza"?"odpocząć":"pobawić się";
+            if(Psy.Local(g))return g.Kind=="pauza"?"idę odpocząć":"idę się pobawić";
             switch (g.Kind)
             {
                 case "przepros": return "idę przeprosić " + NameCase(g.Target, 3);

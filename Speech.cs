@@ -25,20 +25,20 @@ namespace Owieczka
 
         static readonly string[][] VoiceWords =
         {
-            new[] { "kochanie", "miło", "ciepło" }, new[] { "ha", "no proszę", "phi" }, new[] { "ciekawe", "hm", "kto wie" }, new[] { "mniam", "pycha", "smakowicie" },
+            new[] { "naprawdę", "miło", "ciepło" }, new[] { "ha", "no proszę", "phi" }, new[] { "ciekawe", "hm", "kto wie" }, new[] { "mniam", "pycha", "smakowicie" },
             new[] { "ojej", "chyba", "może" }, new[] { "ech", "też coś", "no tak" }, new[] { "hop", "juhu", "patrz" }, new[] { "spokojnie", "w porządku", "czuwam" }
         };
         // cegielki glosu: [glos][0 = poczatek zdania, 1 = koniec zdania]; odmiana A bierze parzyste, B nieparzyste
         static readonly string[][][] VoiceBricks =
         {
-            new[] { new[] { "Wiesz, ", "Posłuchaj, ", "Och, ", "Mój drogi świecie, ", "Dobrze, że mówię: ", "Powiem Ci: " }, new[] { " Miło, prawda?", " Tak mi dobrze.", " Lubię to.", " Ciepło mi od tego.", " Dobrze nam tu.", " Tulę." } },
+            new[] { new[] { "Wiesz, ", "Posłuchaj, ", "Och, ", "Mój drogi świecie, ", "Wiesz co, ", "Powiem Ci: " }, new[] { " Miło, prawda?", " Tak mi dobrze.", " Lubię to.", " Ciepło mi od tego.", " Dobrze nam tu.", " Miło." } },
             new[] { new[] { "No, ", "Ha! ", "Słuchaj, ", "A co! ", "No proszę, ", "Phi, " }, new[] { " I co Ty na to?", " Ha!", " Tak właśnie.", " Nie ma mocnych.", " Kto jak nie ja?", " I już." } },
             new[] { new[] { "Hm… ", "Ciekawe… ", "Tak sobie myślę: ", "Wiesz… ", "Zastanawiam się… ", "Kto wie… " }, new[] { " Ciekawe dlaczego.", " Tak mi się wydaje.", " Pomyślę o tym.", " Świat jest dziwny.", " Hm.", " Kto to wie." } },
-            new[] { new[] { "Mniam… ", "O, ", "Wiesz co? ", "Pycha: ", "Słuchaj, ", "Mmm, " }, new[] { " A teraz coś na ząb.", " Zgłodnia[łem|łam] od tego.", " Pycha.", " Przydałoby się jabłko.", " Mniam.", " I przekąska." } },
+            new[] { new[] { "Mniam… ", "O, ", "Wiesz co? ", "Hmm, ", "Słuchaj, ", "Mmm, " }, new[] { " A teraz coś na ząb.", " Zgłodnia[łem|łam] od tego.", " Pycha.", " Przydałoby się jabłko.", " Mniam.", " I przekąska." } },
             new[] { new[] { "…", "Ojej, ", "Em… ", "Chyba… ", "Przepraszam, ", "Może… " }, new[] { " …chyba.", " Tak myślę.", " Jeśli można.", " …no.", " Przepraszam.", " Tak cichutko mówię." } },
             new[] { new[] { "Ech, ", "No tak. ", "Też coś… ", "Wiadomo: ", "Ech… ", "No i proszę. " }, new[] { " Ech.", " Jak zwykle.", " No trudno.", " Mogło być gorzej.", " Też mi nowina.", " I tyle." } },
             new[] { new[] { "Hop! ", "Patrz! ", "Juhu! ", "Ej, ej! ", "Hej! ", "Raz, dwa: " }, new[] { " Hop!", " Jeszcze raz!", " Juhu!", " Ale jazda!", " Szybko, szybko!", " I skok!" } },
-            new[] { new[] { "Melduję: ", "Spokojnie. ", "Sprawdził[em|am]: ", "W porządku. ", "Uwaga: ", "Czuwam. " }, new[] { " Wszystko pod kontrolą.", " Pilnuję.", " Możesz odetchnąć.", " Czuwam.", " Stado bezpieczne.", " Tak ma być." } },
+            new[] { new[] { "Melduję: ", "Spokojnie. ", "Sprawdził[em|am]: ", "W porządku. ", "Uwaga: ", "Czuwam. " }, new[] { " Wszystko pod kontrolą.", " Pilnuję.", " Możesz odetchnąć.", " Czuwam.", " Spokojnie.", " Tak ma być." } },
         };
 
         static void SoulDataInit()
@@ -58,7 +58,7 @@ namespace Owieczka
             Tp("roslina_patrzy", 5, 0, "Rośnie tak wolno, że trzeba pamiętać, jaka była, żeby to zobaczyć. Ja pamiętam.", "Roślina nigdzie się nie spieszy. Uczę się tego od niej.", "Kiedyś była nasionkiem w ziemi. Lubię rzeczy, które mają swoją historię.");
             Tp("praca_dlugo", 3, 0, "Długo dziś pracujesz.", "Dużo dziś pracy.", "Może mała przerwa?", "Pracujesz i pracujesz.");
             Tp("praca_dlugo", 4, 0, "Długo dziś pracujesz, więc może chwila przerwy?", "Pracujesz od dawna, a ja tu jestem, gdyby co.", "Dużo dziś pracy, ale zrobisz to. Wiem.");
-            Tp("praca_dlugo", 5, 0, "Długo dziś pracujesz. Ja też mam swoje sprawy, ale chętnie popatrzę, jak odpoczywasz.", "Od rana praca. Nawet ognisko czasem musi przygasnąć, żeby potem lepiej grzać.");
+            Tp("praca_dlugo", 5, 0, "Długo dziś pracujesz. Ja też mam swoje sprawy, ale chętnie popatrzę, jak odpoczywasz.", "Już długo pracujesz. Nawet ognisko czasem musi przygasnąć, żeby potem lepiej grzać.");
             Tp("odp_user", 2, 1, "Tak!", "Juhu!", "Dobrze!", "Mhm!", "Aha!");
             Tp("odp_user", 2, 2, "Aha.", "Och.", "Hm.", "No tak.", "Mhm.");
             Tp("odp_user", 3, 1, "To dobrze!", "Cieszę się.", "Tak myśl[ałem|ałam]!", "Zapamiętam to.", "Miło to słyszeć.");
@@ -66,14 +66,14 @@ namespace Owieczka
             Tp("odp_user", 4, 1, "To dobrze, bo właśnie tak myśl[ałem|ałam].", "Cieszę się i zapamiętam to na długo.", "Dziękuję, że mi mówisz.");
             Tp("odp_user", 4, 2, "Rozumiem, chociaż liczy[łem|łam] na coś innego.", "Dobrze, że mówisz prawdę, nawet jeśli trochę kłuje.", "Zapamiętam, ale dalej Cię lubię.");
             Tp("odp_user_cisza", 3, 0, "Nie musisz odpowiadać.", "To może innym razem.", "Cisza też jest odpowiedzią.", "Dobrze, zapytam kiedy indziej.");
-            Tp("przypomnienie_snieg", 3, 0, "Podobno nie lubisz śniegu. A pada!", "Śnieg! A Ty za nim nie przepadasz.", "Pada. Pamiętam, że to nie Twoja pogoda.");
+            Tp("przypomnienie_snieg", 3, 0, "Pamiętam, że nie przepadasz za śniegiem. A pada!", "Śnieg! A Ty za nim nie przepadasz.", "Pada. Pamiętam, że to nie Twoja pogoda.");
             Tp("przypomnienie_snieg", 4, 0, "Pamiętam, że nie lubisz śniegu, a jednak znowu pada.", "Mówisz, że śnieg to nie Twoja pogoda, ale ja się cieszę za nas dwoje.");
             Tp("odp_plotka", 2, 0, "Naprawdę?", "Oo!", "Coś takiego!", "Serio?", "No, no!", "Aha!");
             Tp("odp_plotka", 3, 0, "Naprawdę? Nie wiedzia[łem|łam].", "Coś takiego!", "No proszę, kto by pomyślał.", "Oo, dobrze wiedzieć.", "Serio? Opowiedz jeszcze.", "Zapamiętam to.", "Ciekawe rzeczy opowiadasz.");
             Tp("odp_plotka", 4, 0, "Naprawdę? Nie wiedzia[łem|łam], ale teraz już wiem.", "Coś takiego, a ja nic nie zauważy[łem|łam]!", "Dobrze, że mówisz, bo lubię wiedzieć, co się dzieje.", "Serio? To zapamiętam, chociaż wiem to tylko od Ciebie.", "No proszę, a myśl[ałem|ałam], że nic mnie już dziś nie zdziwi.");
             Tp("odp_wspomnienie", 2, 0, "Pamiętam!", "Tak, tak!", "Oj, pamiętam.", "No pewnie!", "Mhm!");
-            Tp("odp_wspomnienie", 3, 0, "Pamiętam! To było dobre.", "Jak mogł[bym|abym] zapomnieć.", "Pewnie, że pamiętam.", "Oj tak. Lubię to wspomnienie.", "Pamiętam, jakby to było dziś.", "Tak! Powtórzmy to kiedyś.");
-            Tp("odp_wspomnienie", 4, 0, "Pamiętam, bo to jedno z moich lepszych wspomnień.", "Jak mogł[bym|abym] zapomnieć, skoro by[łem|łam] tam z Tobą.", "Pewnie, że pamiętam, i chętnie bym to powtórzy[ł|ła].", "Pamiętam, a kiedy o tym mówisz, robi mi się cieplej.", "Tak, i dobrze, że pamiętamy to we dwoje.");
+            Tp("odp_wspomnienie", 3, 0, "Pamiętam! To było dobre.", "Jak m[ógłbym|ogłabym] zapomnieć.", "Pewnie, że pamiętam.", "Oj tak. Lubię to wspomnienie.", "Pamiętam, jakby to było dziś.", "Tak! Powtórzmy to kiedyś.");
+            Tp("odp_wspomnienie", 4, 0, "Pamiętam, bo to jedno z moich lepszych wspomnień.", "Jak m[ógłbym|ogłabym] zapomnieć, skoro by[łem|łam] tam z Tobą.", "Pewnie, że pamiętam, i chętnie bym to powtórzy[ł|ła].", "Pamiętam, a kiedy o tym mówisz, robi mi się cieplej.", "Tak, i dobrze, że pamiętamy to we dwoje.");
             SoulDataLive();
             SoulDataA();
             SoulDataB();
@@ -243,7 +243,7 @@ namespace Owieczka
             return (name ?? "").Split(' ')[0].EndsWith("a") ? 2 : 1;
         }
 
-        static readonly Regex rxMe = new Regex(@"\[([^\[\]|]*)\|([^\[\]|]*)\]"), rxOther = new Regex(@"<([^<>|]*)\|([^<>|]*)>"), rxSlot = new Regex(@"\{(\w+)\}");
+        static readonly Regex rxMe = new Regex(@"\[([^\[\]|]*)\|([^\[\]|]*)\]"), rxOther = new Regex(@"<([^<>|]*)\|([^<>|]*)>"), rxWe = new Regex(@"«([^«»|]*)\|([^«»|]*)»"), rxSlot = new Regex(@"\{(\w+)\}");
 
         // wstawia imie drugiego zwierzaka we wlasciwym przypadku i wybiera formy zalezne od plci
         public string Resolve(Mind m, string text, string other)
@@ -255,6 +255,7 @@ namespace Owieczka
             else text = text.Replace("{Kto}", "Ktoś").Replace("{kto}", "ktoś").Replace("{kogo_d}", "kogoś").Replace("{komu}", "komuś").Replace("{kogo}", "kogoś").Replace("{z_kim}", "kimś").Replace("{kim}", "kimś");
             bool fem = m.T.Gender == 2, ofem = other != null && other != "" && GenderOf(other) == 2;
             text = rxMe.Replace(text, x => x.Groups[fem ? 2 : 1].Value);
+            text = rxWe.Replace(text, x => x.Groups[fem && ofem ? 2 : 1].Value);
             return rxOther.Replace(text, x => x.Groups[ofem ? 2 : 1].Value);
         }
 
@@ -317,6 +318,8 @@ namespace Owieczka
                 string name = x.Groups[1].Value, low = name.ToLowerInvariant(), v;
                 if (low == "kto" || low == "kogo" || low == "kogo_d" || low == "komu" || low == "kim" || low == "z_kim")
                     v = NameCase(other, low == "kto" ? 0 : low == "kogo_d" ? 1 : low == "komu" ? 2 : low == "kogo" ? 3 : 4);
+                else if (low == "dni_ms") v = SpanLoc(slots["dni"]);
+                else if (low == "dni_mian") v = slots["dni"] == "godzinę" ? "godzina" : slots["dni"];
                 else v = slots[low];
                 return char.IsUpper(name[0]) ? Cap(v) : v;
             });
@@ -345,7 +348,7 @@ namespace Owieczka
                     text = Resolve(m, br[0][i], null) + (KeepCap(text) || br[0][i].EndsWith("? ") || br[0][i].EndsWith("! ") || br[0][i].EndsWith(". ") ? text : char.ToLower(text[0]) + text.Substring(1));
                 else if (text.EndsWith(".") || text.EndsWith("!")) text += Resolve(m, br[1][i], null);
             }
-            else if (st >= 3 && rnd.Next(100) < 8 && m.FavWord != "" && text.EndsWith(".")) text = text.Substring(0, text.Length - 1) + ", " + m.FavWord + ".";
+            else if (st >= 3 && rnd.Next(100) < 8 && m.FavWord != "" && text.EndsWith(".")) text = text.Substring(0, text.Length - 1) + ", " + (m.FavWord == "kochanie" ? "naprawdę" : m.FavWord) + ".";
             return text;
         }
 
@@ -358,6 +361,7 @@ namespace Owieczka
             {
                 string low = x.Groups[1].Value.ToLowerInvariant();
                 if (low == "kogo" || low == "kogo_d" || low == "komu" || low == "kim" || low == "z_kim") low = "kto";
+                if (low == "dni_ms" || low == "dni_mian") low = "dni";
                 string v;
                 if (slots == null || !slots.TryGetValue(low, out v) || string.IsNullOrWhiteSpace(v)) return false;
                 if (low=="kto" && v.Contains(" ") && !x.Groups[1].Value.Equals("kto",StringComparison.OrdinalIgnoreCase)) return false;
@@ -454,7 +458,7 @@ namespace Owieczka
             if (text == null)
             {
                 // za mlody albo brak danych: zostaje spojrzenie (zachowanie bez slow)
-                if (p.Free) p.FaceTo(Math.Sign(Cursor.Position.X - p.CX) == 0 ? p.Facing : Math.Sign(Cursor.Position.X - p.CX));
+                if (p.Free && !p.Sleeping) p.FaceTo(Math.Sign(Cursor.Position.X - p.CX) == 0 ? p.Facing : Math.Sign(Cursor.Position.X - p.CX));
                 return false;
             }
             SpeechBubble.Show(p, text, thought, null, null);
@@ -491,7 +495,7 @@ namespace Owieczka
             }
             else if (e == EPain) QueueSay(p, m, "bol", 0.95, null, null, false);
             else if (ty == "za_duzo" && target) QueueSay(p, m, "glaskanie_dosc", 0.7, null, null, false);
-            else if (ty == "pochwala" && target) QueueSay(p, m, "nauka_pochwala", 0.8, "sztuczka", (TrickName(m.T.Trick) ?? "sztuczkę").ToLowerInvariant(), false);   // czytelna nauka
+            else if (ty == "pochwala" && target) { var tn = TrickName(m.T.Trick); if (tn != null) QueueSay(p, m, "nauka_pochwala", 0.8, "sztuczka", tn.ToLowerInvariant(), false); }   // czytelna nauka
             else if (ty == "prosba" && self)
                 QueueSay(p, m, pc.Extra == "hunger" ? "prosba_glod" : pc.Extra == "cold" ? "prosba_zimno" : pc.Extra == "dirty" ? "prosba_brud" : "prosba_nuda", 0.85, null, null, false);
             else if (ty == "prosba_ok" && target) QueueSay(p, m, "podziekowanie", 0.8, null, null, false);
@@ -526,7 +530,7 @@ namespace Owieczka
             else if (ep.Source.StartsWith("slysz:")) { intent = "wspomnienie_slysz"; sl = Sl("fraza", PhraseOf(m, ep), "kto", ep.Source.Substring(6)); }
             else if (ep.Source == "widz") { intent = "wspomnienie_widz"; sl = Sl("fraza", PhraseOf(m, ep), "kiedy", WhenText(ep.When)); }
             else if (ep.Type == "dawne_czasy") { intent = "dawne_czasy"; sl = null; }
-            else { intent = "wspomnienie_ja"; sl = Sl("fraza", PhraseOf(m, ep), "kiedy", WhenText(ep.When)); }
+            else { intent = (SoulNow.Date - ep.When.Date).TotalDays <= 1 ? "wspomnienie_swieze" : "wspomnienie_ja"; sl = Sl("fraza", PhraseOf(m, ep), "kiedy", WhenText(ep.When)); }
             if (thought)
             {
                 if (pending.Any(x=>x.P==p && x.Intent==intent)) return;
@@ -596,8 +600,8 @@ namespace Owieczka
                 if (p.Sleeping || !p.Free || Stage(m) < 3 || m.Trust < 0.35 || (SoulNow - m.LastQuestion).TotalHours < 1.5) continue;
                 var keys = new List<string> { "snieg", "praca", "odwazny", "mysli", "krawedz", "smutek", "zapomnisz", "sen", "wolisz", "zmeczenie", "muzyka", "dobry" };
                 if (m.Suffer > 0.3 || m.Emo[EPain] > 0.2) keys.Add("boli");
-                if (scrTopic != "") keys.Add("ekran");
-                foreach (var k2 in new[] { "praca", "zmeczenie", "smutek", "ekran", "boli" })          // te pytania wracaja po kilku dniach
+                if (scrTopic != "" && scrTopic != "poczta" && scrTopic != "zakupy") keys.Add("ekran");
+                foreach (var k2 in new[] { "praca", "zmeczenie", "smutek", "boli" })          // te pytania wracaja po kilku dniach
                 { DateTime ad; if (m.AnswerAt.TryGetValue(k2, out ad) && (SoulNow - ad).TotalDays > 3) m.Answers.Remove(k2); }
                 if (all.Count >= 3) keys.Add("ulubieniec");
                 keys.RemoveAll(k => m.Answers.ContainsKey(k));
@@ -611,17 +615,17 @@ namespace Owieczka
                     case "mysli": text = "Myślisz o mnie czasem?"; btn = new[] { "Tak", "Nie" }; break;
                     case "krawedz": text = "Co jest za krawędzią ekranu?"; btn = new[] { "Więcej świata", "Nic", "Nie wiem" }; break;
                     case "smutek": text = "Czy Tobie też bywa smutno?"; btn = new[] { "Tak", "Nie" }; break;
-                    case "zapomnisz": text = "Zapomnisz o mnie kiedyś?"; btn = new[] { "Nigdy", "Nie wiem" }; break;
+                    case "zapomnisz": text = "Lubisz do nas zaglądać?"; btn = new[] { "Tak", "Czasem" }; break;
                     case "sen": text = "Śni Ci się coś czasem?"; btn = new[] { "Tak", "Nie" }; break;
                     case "wolisz": text = "Wolisz dzień czy noc?"; btn = new[] { "Dzień", "Noc" }; break;
                     case "zmeczenie": text = "Masz dziś siłę?"; btn = new[] { "Tak", "Nie bardzo" }; break;
                     case "muzyka": text = "Lubisz, kiedy gra muzyka?"; btn = new[] { "Tak", "Nie" }; break;
                     case "dobry": text = Resolve(m, "Jestem dobr[ym|ą] przyjaci[elem|ółką]?", null); btn = new[] { "Tak", "Nie" }; break;
                     case "boli": text = "Boli mnie. Posiedzisz ze mną?"; btn = new[] { "Tak", "Nie teraz" }; break;
-                    case "ekran": text = "To, co czytasz, jest ciekawe?"; btn = new[] { "Tak", "Nie" }; break;
+                    case "ekran": text = "Ciekawe masz dziś zajęcie?"; btn = new[] { "Tak", "Nie" }; break;
                     default:
                         text = "Kogo lubisz najbardziej?";
-                        btn = new[] { m.T.Name }.Concat(all.Where(o => o != p).OrderBy(x => rnd.Next()).Take(2).Select(o => Of(o).Name)).ToArray();
+                        btn = new[] { m.T.Name }.Concat(all.Where(o => o != p).OrderBy(x => rnd.Next()).Take(2).Select(o => Of(o).Name)).Concat(new[] { "Wszystkich!" }).ToArray();
                         break;
                 }
                 if (IsFullNow()) return;
@@ -642,7 +646,7 @@ namespace Owieczka
             if (ans == null) { m.AnswerAt[key]=SoulNow; m.Answers[key]="(cisza)"; return; }       // brak odpowiedzi tez jest odpowiedzia
             m.Answers[key] = ans; m.AnswerAt[key] = SoulNow;
             Trust(m, 0.02);
-            bool good = ans == "Tak" || ans == m.T.Name || ans == "Więcej świata" || ans == "Nigdy" || ans == "Dzień" || ans == "Noc";
+            bool good = ans == "Tak" || ans == m.T.Name || ans == "Wszystkich!" || ans == "Więcej świata" || ans == "Nigdy" || ans == "Dzień" || ans == "Noc";
             if (key == "boli") { if (good) { m.Suffer = Math.Max(0, m.Suffer - 0.2); m.Warmth = Math.Min(1, m.Warmth + 0.15); } }
             if (key == "zapomnisz") { if (good) { m.Warmth = Math.Min(1, m.Warmth + 0.2); Trust(m, 0.05); } }
             if (key == "smutek" && good) m.Warmth = Math.Min(1, m.Warmth + 0.1);        // wspolny smutek zbliza
@@ -653,7 +657,7 @@ namespace Owieczka
             {
                 // odpowiedz ma skutki: wybrany sie cieszy, pytajacy pominiety troche zazdrosci
                 if (good) { m.Warmth = Math.Min(1, m.Warmth + 0.15); m.Emo[EPride] = 0.7; }
-                else { m.Emo[EEnvy] = 0.5; Opinion(m, ans, "ulubieniec", 1); var o = PetByName(ans); if (o != null) { MindOf(o).Warmth = Math.Min(1, MindOf(o).Warmth + 0.05); } }
+                else { Opinion(m, ans, "ulubieniec", 1); var o = PetByName(ans); if (o != null) { MindOf(o).Warmth = Math.Min(1, MindOf(o).Warmth + 0.05); } }
             }
             Personal(p, m, "odpowiedz", "Ty", m.T.Name, key + ": " + ans);
             forceMood = good ? 1 : 2;                                    // tresc odpowiedzi wybiera zestaw kwestii

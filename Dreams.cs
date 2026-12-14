@@ -141,7 +141,7 @@ namespace Owieczka
                 m.DreamIcons = new[] { TypeInfo(ea.Type).Icon, TypeInfo(eb.Type).Icon };
             }
             m.LastDream = Resolve(m, m.LastDream, null);
-            m.Dreams.Add(new Note2 { When = SoulNow, Text = (m.DreamBad ? "Zły sen: " : "") + Cap(m.LastDream) + "." });
+            m.Dreams.Add(new Note2 { When = SoulNow, Text = (m.DreamBad ? "Zły sen: " + m.LastDream : Cap(m.LastDream)) + "." });
             m.DreamShowAt = Environment.TickCount + 3000;
             Social.Log("dusza: SEN " + m.T.Name + (m.DreamBad ? " (zly)" : "") + ": " + m.LastDream);
         }
@@ -168,7 +168,7 @@ namespace Owieczka
                 string fr = PhraseOf(m, ep);
                 if (ep.Source == "widz") fr = "widzia[łem|łam], jak " + fr;
                 else if (ep.Source.StartsWith("slysz")) fr = "podobno " + fr;
-                if (st >= 4 && ep.Emotion == ESad || st >= 4 && ep.Emotion == EAnger) fr += ", i było mi z tym źle";
+                if (st >= 4 && ep.Emotion == ESad || st >= 4 && ep.Emotion == EAnger) fr += " i było mi z tym źle";
                 else if (st >= 3 && ep.Emotion == EPain) fr += ", bardzo bolało";
                 else if (st >= 4 && ep.Emotion == EPride) fr += ", jestem z siebie dumn[y|a]";
                 string sent = Cap(Resolve(m, fr, null)) + ".";
@@ -191,11 +191,11 @@ namespace Owieczka
                 var m = MindOf(p);
                 if (Stage(m) < 2 || (DateTime.Now - m.LastLetter).TotalHours < 12) continue;
                 DateTime since = SoulNow.AddMilliseconds(-(now - soulAwaySince) * SoulSpeed);
-                var ep = m.Epi.Concat(m.Work).Where(x => PublicEpisode(x) && !x.Misty && x.When >= since && x.Importance > 0.6 && x.Type != "wniosek" && x.Type != "ty_znikasz").OrderByDescending(x => x.Importance).FirstOrDefault();
+                var ep = m.Epi.Concat(m.Work).Where(x => PublicEpisode(x) && !x.Misty && x.When >= since && x.Importance > 0.6 && x.Type != "wniosek" && x.Type != "ty_znikasz" && x.Type != "odejscie" && x.Who != "Ty" && (TypeInfo(x.Type) == null || !TypeInfo(x.Type).Has('U'))).OrderByDescending(x => x.Importance).FirstOrDefault();
                 if (ep == null) continue;
                 m.LastLetter = DateTime.Now;
                 int st = Stage(m);
-                string body = st <= 2 ? Cap(PhraseOf(m, ep)) + "!" : "Nie było Cię przy nas, a " + PhraseOf(m, ep) + ". " + (m.T.Happy > 0.5 ? "Opowiem Ci więcej, kiedy będziesz." : "Chcę Ci o tym opowiedzieć.");
+                string body = st <= 2 ? Cap(PhraseOf(m, ep)) + "!" : "Kiedy Cię nie było, " + PhraseOf(m, ep) + ". " + (m.T.Happy > 0.5 ? "Opowiem Ci więcej, kiedy będziesz." : "Chcę Ci o tym opowiedzieć.");
                 var n = new Note2 { When = DateTime.Now, Text = Resolve(m, body, null) + "\r\n\r\n— " + m.T.Name };
                 m.Letters.Add(n);
                 var env = new Envelope(n, m.T.Name, p.CX + p.Facing * p.BodyWidth, ScaleK);

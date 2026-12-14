@@ -160,7 +160,7 @@ namespace Owieczka
             PT("pochwala za sztuczke: ", "pochwala", .6, .7, "UA", "dosta[łem|łam] pochwałę za sztuczkę", "{kto} dosta<ł|ła> pochwałę za sztuczkę", "star");
             PT("prosba spelniona", "prosba_ok", .6, .7, "U", "poprosi[łem|łam] o pomoc i ją dosta[łem|łam]", "{kto} dosta<ł|ła> od Ciebie pomoc", "heart");
             PT("prosi o pomoc", "prosba", .3, -.2, "", "prosi[łem|łam] o pomoc", "{kto} prosi<ł|ła> o pomoc", "?");
-            PT("zaniedbany", "zaniedbanie", .5, -.5, "", "czu[łem|łam] się zaniedban[y|a]", "{kto} czu<ł|ła> się zaniedban<y|a>", "dots");
+            PT("zaniedbany", "zaniedbanie", .5, -.5, "", "brakowało mi trochę uwagi", "{kto} chcia<ł|ła> więcej uwagi", "dots");
             PT("miska napelniona przez", "miska_ty", .3, .4, "UN", null, "miska znowu była pełna dzięki Tobie", "hungry");
             PT("balia napelniona przez", "balia_ty", .2, .2, "UN", null, "w balii znowu była woda od Ciebie", "sweat");
             PT("czlowiek dolozyl drewna", "ogien_ty", .3, .4, "UN", null, "ognisko dostało od Ciebie drewna", "stick");
@@ -170,7 +170,7 @@ namespace Owieczka
             PT("postawiono: ", "postawiono", .45, .3, "UN", null, "pojawiła się u nas nowa rzecz", "gift");
             PT("sprzatnieto: ", "sprzatnieto", .35, -.2, "UN", null, "zniknęła jedna z naszych rzeczy", "?");
             PT("jablko spada", "jablko_z_nieba", .2, .3, "N", null, "z nieba spadło jabłko", "apple");
-            PT("uzytkownika nie ma", "ty_znikasz", .3, -.2, "UN", null, "zosta[łem|łam] bez Ciebie", "dots");
+            PT("uzytkownika nie ma", "ty_znikasz", .3, -.2, "UN", null, "czeka[łem|łam], aż wrócisz", "dots");
             PT("uzytkownik wrocil", "ty_wracasz", .5, .6, "UN", null, "znowu Cię zobaczy[łem|łam]", "heart");
             // --- jedzenie
             PT("zjadl jablko: ", "jablko", .3, .5, "", "zjad[łem|łam] jabłko", "{kto} zjad<ł|ła> jabłko", "apple");
@@ -191,8 +191,8 @@ namespace Owieczka
             PT("oczekuje na mlode: ", "oczekiwanie", .8, .7, "", "czeka[łem|łam] na młode", "{kto} czeka<ł|ła> na młode", "heart");
             PT("narodziny! ", "narodziny", .9, .8, "", "przysz[edłem|łam] na świat", "urodzi<ł|ła> się {kto}", "heart");
             PT("doroslo: ", "doroslosc", .8, .6, "A", "doros[łem|łam]", "{kto} doros<ł|ła>", "star");
-            PT("zrzucony z bardzo wysoka: ", "zrzucenie_wysokie", .9, -.9, "UL", "spad[łem|łam] z bardzo wysoka z Twojej ręki i bardzo bolało", "{kto} spad<ł|ła> z bardzo wysoka", "spiral");
-            PT("zrzucony: ", "zrzucenie", .6, -.7, "UL", "spad[łem|łam] z wysoka z Twojej ręki i bolało", "{kto} spad<ł|ła> z wysoka", "sweat");
+            PT("zrzucony z bardzo wysoka: ", "zrzucenie_wysokie", .9, -.9, "UL", "spad[łem|łam] z bardzo wysoka i mocno się potłuk[łem|łam]", "{kto} spad<ł|ła> z bardzo wysoka", "spiral");
+            PT("zrzucony: ", "zrzucenie", .6, -.7, "UL", "spad[łem|łam] z wysoka i trochę się potłuk[łem|łam]", "{kto} spad<ł|ła> z wysoka", "sweat");
             PT("rzut: ", "rzut", .6, -.6, "UL", "by[łem|łam] rzucon[y|a] i bolało", "{kto} by<ł|ła> rzucon<y|a>", "sweat");
             PT("oberwal pilka: ", "pilka_cios", .3, -.4, "L", "oberwa[łem|łam] piłką", "{kto} oberwa<ł|ła> piłką", "!");
             PT("kopie pilke: ", "pilka", .2, .4, "", "kopa[łem|łam] piłkę", "{kto} kopa<ł|ła> piłkę", "ball");

@@ -160,7 +160,7 @@ namespace Owieczka
             if (adopted.Month == SoulNow.Month && adopted.Day == SoulNow.Day && SoulNow.Year > adopted.Year && m.Firsts.Add("rocz:" + SoulNow.Year))
             {
                 Personal(p, m, "rocznica", t.Name, "", "");
-                if (Stage(m) >= 5) QueueSay(p, m, "refleksja_rocznica", 0.9, null, null, false);
+                if (Stage(m) >= 5 && SoulNow.Year - adopted.Year == 1) QueueSay(p, m, "refleksja_rocznica", 0.9, null, null, false);
             }
             m.AloneTicks += all.Any(o => o != p && Math.Abs(o.CX - p.CX) < 600) ? 0 : 1;
             foreach (var kv in following) if (kv.Value.Key == p) m.Led++;
@@ -190,6 +190,20 @@ namespace Owieczka
         {
             var n = DateTime.Now;
             arriveHist[n.DayOfWeek == DayOfWeek.Saturday || n.DayOfWeek == DayOfWeek.Sunday ? 1 : 0][n.Hour]++;
+        }
+
+        // "godzinę" -> "godzinie", "dwa dni" -> "dwóch dniach" (do "po {dni_ms}")
+        public static string SpanLoc(string acc)
+        {
+            if (acc == "godzinę") return "godzinie";
+            if (acc == "cały dzień") return "całym dniu";
+            if (acc == "dzień") return "dniu";
+            var p = acc.Split(' ');
+            if (p.Length != 2) return acc;
+            string[] w = { "dwa", "dwie", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć", "dziesięć", "jedenaście", "dwanaście" };
+            string[] l = { "dwóch", "dwóch", "trzech", "czterech", "pięciu", "sześciu", "siedmiu", "ośmiu", "dziewięciu", "dziesięciu", "jedenastu", "dwunastu" };
+            int i = Array.IndexOf(w, p[0]);
+            return (i >= 0 ? l[i] : p[0]) + " " + (p[1].StartsWith("godzin") ? "godzinach" : "dniach");
         }
 
         public static string Span(double minutes)

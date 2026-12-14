@@ -472,6 +472,7 @@ namespace Owieczka
                 l.RemoveAll(x => now - x > 2000);
                 if (l.Count < 3 || !Cd(p, "drapanie", now, 1500)) continue;
                 var t = Of(p);
+                if (p.Sleeping) { EmoteBubble.Show(p, "heart"); Cheer(p, 0.02); continue; }    // drapany przez sen: mruczy, ale sie nie budzi
                 int n; scratchCount.TryGetValue(p, out n); scratchCount[p] = ++n;
                 if (!p.Play("wait") && !p.Play("look")) p.Play("lie");
                 EmoteBubble.Show(p, "heart");

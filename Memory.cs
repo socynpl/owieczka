@@ -235,7 +235,7 @@ namespace Owieczka
             new Rule { Type = "psota", About = "inny", Min = 2, Text = "{kto} lubi psocić", Opinion = "psotny" },
             new Rule { Type = "znalezisko", About = "inny", Min = 3, Text = "{kto} ma nosa do skarbów", Opinion = "zaradny" },
             new Rule { Type = "ptak_sploszony", About = "inny", Min = 2, Text = "{kto} płoszy nam ptaki", Opinion = "niecierpliwy" },
-            new Rule { Type = "berek", About = "para", Min = 3, Text = "z {kim} najlepiej się bawi", Opinion = "wesoły" },
+            new Rule { Type = "berek", About = "para", Min = 3, Text = "z {kim} najlepiej mi się bawi", Opinion = "wesoły" },
             new Rule { Type = "znalezisko", About = "ja", Min = 3, Text = "mam nosa do skarbów" },
             new Rule { Type = "pochwala", About = "ja", Min = 3, Text = "umiem zrobić na Tobie wrażenie" },
             new Rule { Type = "domek_krok", About = "ja", Min = 3, Text = "lubię budować" },
@@ -320,7 +320,7 @@ namespace Owieczka
                 c.Misty = true;
                 m.Firsts.Remove(c.Where);
                 Social.Log("dusza: WNIOSEK OBALONY " + m.T.Name + ": " + c.Extra);
-                QueueSay(p, m, "wniosek_obalony", 0.7, "wniosek", Resolve(m, c.Extra, null), false);
+                if (c.Who != "Ty") QueueSay(p, m, "wniosek_obalony", 0.7, "wniosek", Resolve(m, c.Extra, null), false);
                 return;
             }
         }

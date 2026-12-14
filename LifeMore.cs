@@ -104,6 +104,8 @@ namespace Owieczka
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "mysli") { int tk; if (int.TryParse(f[2], out tk) && tk >= 0 && tk <= 2) Thoughts = tk; }
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "rozmownosc") { int tk; if (int.TryParse(f[2], out tk) && tk >= 0 && tk <= 3) Talk = tk; }
                     else if(f.Length>=3 && f[0]=="set" && f[1]=="wsparcie") SupportMode=ReadSupportMode(f[2]);
+                    else if(f.Length>=3 && f[0]=="set" && f[1]=="wsparcie-trudne") ReadHardDays(f[2]);
+                    else if(f.Length>=3 && f[0]=="set" && f[1]=="wsparcie-pomoc") { long tk; if (long.TryParse(f[2], System.Globalization.NumberStyles.Integer, IC, out tk) && tk > 0 && tk < DateTime.MaxValue.Ticks) CrisisOffered = new DateTime(tk); }
                     else if(f.Length>=3 && f[0]=="set" && f[1]=="autoTalk") AutoTalk=f[2]=="1";
             else if(f.Length>=3 && f[0]=="set" && f[1]=="offline") OfflineStories=f[2]=="1";
             else if (f[0] == "set" && f.Length >= 3 && f[1] == "obserwacja") WatchApps = f[2] == "1";
@@ -260,6 +262,8 @@ namespace Owieczka
                 lines.Add("set\taktualizacje\t" + (Aktualizacje.Auto ? "1" : "0"));
                 if (Aktualizacje.PozniejWersja != "") lines.Add("set\taktualizacje-pozniej\t" + Aktualizacje.PozniejWersja.Replace('\t', ' ') + "\t" + Aktualizacje.PozniejDo.Ticks.ToString(IC));
                 lines.Add("set\twsparcie\t"+SupportMode);
+                if (HardDays.Count > 0) lines.Add("set\twsparcie-trudne\t"+HardDaysText());
+                if (CrisisOffered != DateTime.MinValue) lines.Add("set\twsparcie-pomoc\t"+CrisisOffered.Ticks.ToString(IC));
                 lines.Add("set\tautoTalk\t"+(AutoTalk?"1":"0"));
             lines.Add("set\toffline\t"+(OfflineStories?"1":"0"));
             lines.Add("set\tobserwacja\t" + (WatchApps ? "1" : "0"));

@@ -133,7 +133,7 @@ namespace Owieczka
                     L("");
                     foreach (var e in m.Auto.OrderBy(x => x.When))
                     {
-                        if (e.Chapter) { L(e.When.ToString("yyyy-MM") + "  —  rozdział: " + e.Extra); continue; }
+                        if (e.Chapter) { L(e.When.ToString("yyyy-MM") + "  —  rozdział: " + e.Extra.Split(':')[0]); continue; }
                         string note = e.Extra == "pierwszy raz" || e.Extra == "to mnie zmieniło" ? "  (" + e.Extra + ")" : e.Type == "marzenie" && e.Extra != "" ? ": " + e.Extra : "";
                         L(e.When.ToString("d MMM yyyy") + "  —  " + Cap(PhraseOf(m, e)) + note);
                     }
@@ -142,7 +142,7 @@ namespace Owieczka
                         L(""); L("Wspomnienia, które mnie zmieniły:");
                         foreach (var c in m.Cores) L("  • " + c.When.ToString("d MMM yyyy") + ": " + Cap(Resolve(m, c.Text, null)) + (num ? "  [" + c.Trait + " " + c.Delta.ToString("+0.00;-0.00", IC) + "]" : ""));
                     }
-                    if (m.Keepsake != "") { L(""); L("Pamiątka: " + m.Keepsake.Replace("ten ", "").Replace("tę ", "")); }
+                    if (m.Keepsake != "") { L(""); L("Pamiątka: " + KeepsakeNom(m.Keepsake)); }
                     break;
                 case 1:
                 {
@@ -171,7 +171,7 @@ namespace Owieczka
                     L("Co jest dla mnie ważne: " + string.Join(", ", m.Values));
                     L("Czego się boję: " + (m.Fears.Count == 0 ? "niczego" : string.Join(", ", m.Fears.ToArray())));
                     L("Marzenie: " + (m.Dream == "" ? "szukam nowego" : DreamText(m.Dream)) + (m.DreamsDone.Count > 0 ? "   (spełnione: " + string.Join(", ", m.DreamsDone.Select(d => DreamText(d)).ToArray()) + ")" : ""));
-                    if (m.Role != "") L("Moje miejsce w stadzie: " + m.Role);
+                    if (m.Role != "") L("Moje miejsce w stadzie: " + Resolve(m, RoleText(m.Role), null));
                     L("");
                     L("Ciało dzisiaj:");
                     L("  stres:        " + (num ? m.Stress.ToString("0.00", IC) : BodyWord(m.Stress, "spokój", "lekkie napięcie", "duże napięcie")));
@@ -184,9 +184,9 @@ namespace Owieczka
                     if (m.Ways.Count > 0)
                     {
                         L(""); L("Moje sposoby:");
-                        foreach (var kv in m.Ways) { var b = kv.Value.OrderByDescending(x => x.Value).First(); L("  na " + kv.Key + ": " + WayText(b.Key).Replace("idę ", "") + (num ? "  (" + b.Value.ToString("0", IC) + " razy)" : "")); }
+                        foreach (var kv in m.Ways) { var b = kv.Value.OrderByDescending(x => x.Value).First(); L("  na " + NeedAcc(kv.Key) + ": " + WayText(b.Key) + (num ? "  (" + b.Value.ToString("0", IC) + " razy)" : "")); }
                     }
-                    if (m.Rituals.Count > 0) L("Rytuały: " + string.Join(", ", m.Rituals.Select(r => "przed snem " + r.Substring(4)).ToArray()));
+                    if (m.Rituals.Count > 0) L("Rytuały: " + string.Join(", ", m.Rituals.Select(r => RitualText(r.Substring(4))).ToArray()));
                     if (m.Goals.Count > 0) { L(""); L("Co mam do zrobienia: " + string.Join("; ", m.Goals.Select(g => GoalText(m, g)).ToArray())); }
                     break;
                 }
@@ -196,11 +196,12 @@ namespace Owieczka
                     L("  zaufanie: " + (num ? m.Trust.ToString("0.00", IC) : BodyWord(m.Trust, "jeszcze Ci nie ufam", "ufam Ci", "ufam Ci całkowicie")));
                     if (m.Style != "") L("  więź: " + (m.Style == "ufny" ? "spokojna i ufna" : m.Style == "lękowy" ? "mocna, ale boję się rozstań" : "trzymam dystans, ale pamiętam"));
                     int usual = UsualHour();
-                    if (usual >= 0) L("  zwykle pojawiasz się około " + usual + ":00");
-                    L("  głaskań: " + m.Petted + (m.Asked > 0 ? ",  prośby: " + m.Asked + ", spełnione: " + m.Helped : "") + (m.Rough > 0 ? ",  ostre traktowanie: " + m.Rough : ""));
+                    if (usual >= 0) L("  zwykle widzimy się " + (num ? "około " + usual + ":00" : usual < 12 ? "rano" : usual < 18 ? "po południu" : "wieczorem"));
+                    if (num) L("  głaskań: " + m.Petted + (m.Asked > 0 ? ",  prośby: " + m.Asked + ", spełnione: " + m.Helped : "") + (m.Rough > 0 ? ",  ostre traktowanie: " + m.Rough : ""));
+                    else L("  " + (m.Petted > 20 ? "często mnie głaszczesz" : m.Petted > 0 ? "czasem mnie głaszczesz" : "jeszcze się poznajemy") + (m.Rough > 2 ? ", czasem bywa szorstko" : ""));
                     foreach (var e in m.Epi.Where(x => x.Type == "wniosek" && x.Who == "Ty" && !x.Misty)) L("  • " + Cap(Resolve(m, e.Extra, null)));
-                    if (m.Answers.Count > 0) { L(""); L("Twoje odpowiedzi, które pamiętam:"); foreach (var kv in m.Answers) L("  " + QuestionTitle(kv.Key) + "  →  " + kv.Value); }
-                    if (UserTopics.Count > 0) { L(""); L("O czym czytasz najczęściej (widzę Ci przez ramię): " + string.Join(", ", UserTopics.OrderByDescending(x => x.Value).Take(5).Select(x => TopicAbout(x.Key) + " (" + x.Value + ")").ToArray())); }
+                    if (m.Answers.Count > 0) { L(""); L("Twoje odpowiedzi, które pamiętam:"); foreach (var kv in m.Answers) L("  " + Resolve(m, QuestionTitle(kv.Key), null) + "  →  " + kv.Value); }
+                    if (WatchApps && UserTopics.Count > 0) { L(""); L("Rzeczy z Twojego ekranu, które mnie zaciekawiły: " + string.Join(", ", UserTopics.Where(x => x.Key != "poczta" && x.Key != "zakupy" && x.Key != "smutne" && x.Key != "zdrowie").OrderByDescending(x => x.Value).Take(5).Select(x => TopicAbout(x.Key)).ToArray())); }
                     L(""); L("Co myślę o innych:");
                     bool any = false;
                     foreach (var o in soulAll)
@@ -211,7 +212,7 @@ namespace Owieczka
                         string ops = op == null ? "" : string.Join(", ", op.Where(x => x.Value >= 1).OrderByDescending(x => x.Value).Take(3).Select(x => x.Key).ToArray());
                         if (Math.Abs(a) < 0.1 && ops == "") continue;
                         any = true;
-                        L("  " + on + ": " + (a > 0.6 ? "przyjaciel" : a > 0.25 ? "lubię" : a > -0.2 ? "znajomy" : "nie przepadam") + (ops != "" ? "  (" + ops + ")" : "") + (num ? "  [" + a.ToString("0.00", IC) + "]" : ""));
+                        L("  " + on + ": " + (a > 0.6 ? Resolve(m, "<przyjaciel|przyjaciółka>", on) : a > 0.25 ? "lubię" : a > -0.2 ? Resolve(m, "<znajomy|znajoma>", on) : "nie przepadam") + (ops != "" ? "  (" + ops + ")" : "") + (num ? "  [" + a.ToString("0.00", IC) + "]" : ""));
                     }
                     if (!any) L("  jeszcze nikogo dobrze nie znam");
                     foreach (var e in m.Epi.Where(x => x.Type == "wniosek" && x.Who != "Ty" && x.Who != t.Name && !x.Misty)) L("  • " + Cap(Resolve(m, e.Extra, null)));
@@ -236,12 +237,35 @@ namespace Owieczka
             return sb.ToString();
         }
 
+        static string RoleText(string r)
+        {
+            switch (r)
+            {
+                case "opiekun": return "[opiekun|opiekunka]";
+                case "psotnik": return "[psotnik|psotnica]";
+                case "samotnik": return "[samotnik|samotniczka]";
+                case "przywódca": return "[przywódca|przywódczyni]";
+                default: return r;
+            }
+        }
+        static string KeepsakeNom(string k)
+        {
+            if (k.StartsWith("ten ")) return k.Substring(4);
+            if (k.StartsWith("tę łupinkę")) return "łupinka" + k.Substring(10);
+            if (k.StartsWith("tę pamiątkę")) return "pamiątka" + k.Substring(11);
+            if (k.StartsWith("tę ")) return k.Substring(3);
+            return k;
+        }
+        static string NeedAcc(string need)
+        {
+            switch (need) { case "nuda": return "nudę"; case "glod": case "głód": return "głód"; default: return need; }
+        }
         static string QuestionTitle(string key)
         {
             switch (key)
             {
-                case "snieg": return "Lubisz śnieg?"; case "praca": return "Dużo dziś pracy?"; case "odwazny": return "Czy jestem odważny?";
-                case "mysli": return "Myślisz o mnie czasem?"; case "smutek": return "Czy Tobie też bywa smutno?"; case "zapomnisz": return "Zapomnisz o mnie kiedyś?"; case "sen": return "Śni Ci się coś czasem?"; case "wolisz": return "Wolisz dzień czy noc?"; case "zmeczenie": return "Masz dziś siłę?"; case "muzyka": return "Lubisz, kiedy gra muzyka?"; case "dobry": return "Czy jestem dobrym przyjacielem?"; case "boli": return "Posiedzisz ze mną?"; case "ekran": return "To, co czytasz, jest ciekawe?"; case "krawedz": return "Co jest za krawędzią ekranu?"; case "ulubieniec": return "Kogo lubisz najbardziej?";
+                case "snieg": return "Lubisz śnieg?"; case "praca": return "Dużo dziś pracy?"; case "odwazny": return "Czy jestem odważn[y|a]?";
+                case "mysli": return "Myślisz o mnie czasem?"; case "smutek": return "Czy Tobie też bywa smutno?"; case "zapomnisz": return "Lubisz do nas zaglądać?"; case "sen": return "Śni Ci się coś czasem?"; case "wolisz": return "Wolisz dzień czy noc?"; case "zmeczenie": return "Masz dziś siłę?"; case "muzyka": return "Lubisz, kiedy gra muzyka?"; case "dobry": return "Czy jestem dobr[ym przyjacielem|ą przyjaciółką]?"; case "boli": return "Posiedzisz ze mną?"; case "ekran": return "To, co czytasz, jest ciekawe?"; case "krawedz": return "Co jest za krawędzią ekranu?"; case "ulubieniec": return "Kogo lubisz najbardziej?";
                 default: return key;
             }
         }

@@ -285,6 +285,7 @@ namespace Owieczka
         Point lastCursor;
         int partyCd, lastTick = Environment.TickCount;
         bool userAway;
+        readonly HashSet<IPet> zNudow = new HashSet<IPet>();      // zasnely z nudow pod nieobecnosc czlowieka (tylko je budzi powrot)
         public int ScaleK = 3;
         public static bool DemoApples;
         int nextDemo = Environment.TickCount + 15000;
@@ -526,7 +527,7 @@ namespace Owieczka
                 bool inside = Math.Abs(dx) < p.BodyWidth * 1.4 && c.Y > p.TopY - p.BodyWidth && c.Y < p.Feet + 10;
                 bool was = cursorInside.Contains(p);
                 if (inside) cursorInside.Add(p); else cursorInside.Remove(p);
-                if (Grudged(p) || cursorTagUntil != 0) continue;
+                if (Grudged(p) || cursorTagUntil != 0 || p.Sleeping) continue;          // kursor nie budzi spiacych
                 if (!inside || was || !p.Free || busy(p) || !Ready(p, now)) continue;
                 // kursor tuz nad zwierzakiem (np. najechanie, zeby kliknac) - bez reakcji, gdy prawie stoi
                 var t = Of(p);
@@ -657,7 +658,7 @@ namespace Owieczka
                     if (p.Free && !busy(p) && rnd.Next(1000) < 6)
                     {
                         p.Doze();
-                        if (p.Sleeping) EmoteBubble.Show(p, "zzz");
+                        if (p.Sleeping) { EmoteBubble.Show(p, "zzz"); zNudow.Add(p); }
                     }
             }
             else if (userAway && idle < 2)
@@ -668,10 +669,12 @@ namespace Owieczka
                 IPet best = null;
                 foreach (var p in all)
                 {
-                    if (p.Sleeping) { p.WakeUp(); EmoteBubble.Show(p, "!"); }
-                    else if (p.Free) EmoteBubble.Show(p, "heart");
-                    if (best == null || Of(p).Social > Of(best).Social) best = p;
+                    // budzi tylko drzemiacych z nudow; zmeczony spioch (np. w lozku) spi dalej
+                    if (p.Sleeping && zNudow.Contains(p) && Of(p).Tired < 0.5) { p.WakeUp(); EmoteBubble.Show(p, "!"); }
+                    else if (p.Free && !p.Sleeping) EmoteBubble.Show(p, "heart");
+                    if (!p.Sleeping && (best == null || Of(p).Social > Of(best).Social)) best = p;
                 }
+                zNudow.Clear();
                 // najbardziej towarzyski biegnie sie przywitac
                 if (best != null && Of(best).Social > 0.5) { best.RunTowards(Math.Sign(c.X - best.CX)); EmoteBubble.Show(best, "heart"); }
                 WelcomeBack(all, awayMax);

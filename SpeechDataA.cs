@@ -8,12 +8,12 @@ namespace Owieczka
 
             // powitanie_krotko
             Tp("powitanie_krotko", 2, 0, "Ty!", "O! Ty!", "Jesteś!", "Już jesteś!", "Hej, Ty!", "O, znowu Ty!");
-            Tp("powitanie_krotko", 3, 0, "O, już jesteś!", "Dobrze, że jesteś.", "Miło Cię znowu widzieć.", "Szybko! Fajnie, że jesteś.", "Cieszę się, że Cię widzę.", "Hej! Czeka[łem|łam] chwilkę.", "To Ty! Jak miło.");
+            Tp("powitanie_krotko", 3, 0, "O, już jesteś!", "Dobrze, że jesteś.", "Miło Cię znowu widzieć.", "Tak szybko? Fajnie, że jesteś.", "Cieszę się, że Cię widzę.", "Hej! Czeka[łem|łam] chwilkę.", "To Ty! Jak miło.");
             Tp("powitanie_krotko", 3, 1, "Hura, jesteś! Bawimy się?", "O, Ty! Ale fajnie!", "Jesteś! Mam dobry humor!");
             Tp("powitanie_krotko", 3, 2, "O, jesteś. To dobrze.", "Dobrze Cię widzieć. Lżej mi.", "Jesteś… Od razu mi raźniej.");
 
             // powitanie_nieufne
-            Tp("powitanie_nieufne", 2, 0, "A, Ty.", "Hm. Jesteś.", "No, cześć.", "Aha. Ty.", "Dzień dobry.", "Widzę Cię.");
+            Tp("powitanie_nieufne", 2, 0, "A, Ty.", "Hm. Jesteś.", "No, cześć.", "Aha. Ty.", "Dzień dobry.", "O, jesteś.");
             Tp("powitanie_nieufne", 3, 0, "A, to Ty. Cześć.", "Jesteś. Popatrzę sobie stąd.", "Cześć. Jeszcze Cię nie znam.", "Hm, witaj. Zostanę tutaj.", "Dzień dobry. Na razie tylko patrzę.", "Widzę Cię. Podejdę później.", "No, cześć. Poznajmy się powoli.");
 
             // powitanie_wczesnie
@@ -64,10 +64,10 @@ namespace Owieczka
             Tp("duma", 2, 0, "Ha! Umiem!", "Patrz na mnie!", "To ja!", "Jestem dumn[y|a]!", "Udało się!", "Ale ja!");
             Tp("duma", 3, 0, "Jestem z siebie dumn[y|a].", "Patrz, jak dobrze mi poszło!", "Umiem! Naprawdę umiem!", "Ale mi się udało!", "Chyba jestem całkiem zdoln[y|a].", "Czuję się wielk[i|a] jak góra.", "Dobrze się spisa[łem|łam], prawda?");
             Tp("wstyd", 2, 0, "Ojej. Wstyd.", "Głupio mi.", "Ups.", "Nie patrz…", "Wstyd mi.", "Oj, przepraszam.");
-            Tp("wstyd", 3, 0, "Trochę mi wstyd.", "Głupio mi, naprawdę.", "Nie patrz na mnie teraz.", "Chcę się schować pod ziemię.", "Ups. Nie tak miało być.", "Aż mi uszy płoną.", "Przepraszam, zawstydzi[łem|łam] się.");
+            Tp("wstyd", 3, 0, "Trochę mi wstyd.", "Głupio mi, naprawdę.", "Nie patrz na mnie teraz.", "Chcę się zapaść pod ziemię.", "Ups. Nie tak miało być.", "Aż mi uszy płoną.", "Przepraszam, zawstydzi[łem|łam] się.");
 
             // tesknota_za_toba
-            Tp("tesknota_za_toba", 2, 0, "Gdzie Ty?", "Tęsknię.", "Tęskno mi.", "Ty… kiedyś.", "Myślę o Tobie.", "Ech, Ty…");
+            Tp("tesknota_za_toba", 2, 0, "Gdzie Ty?", "Tęsknię.", "Tęskno mi.", "Ty… wrócisz?", "Myślę o Tobie.", "Ech, Ty…");
             Tp("tesknota_za_toba", 3, 0, "Tęskno mi trochę za Tobą.", "Ciekawe, co teraz robisz.", "Myślę sobie o Tobie.", "Miło będzie Cię znowu zobaczyć.", "Poczekam tu sobie na Ciebie.", "Lubię myśleć o Tobie.", "Tęsknię, ale spokojnie.");
 
             // nauka_kara
@@ -191,7 +191,7 @@ namespace Owieczka
 
             // marzenie_mowi {marzenie}
             Tp("marzenie_mowi", 2, 0, "Marzę…", "Mam marzenie.", "Ech, marzenia…", "Kiedyś…", "Chciał[bym|abym]…", "Marzy mi się…");
-            Tp("marzenie_mowi", 3, 0, "Marzę, żeby {marzenie}.", "Chciał[bym|abym] kiedyś {marzenie}.", "Moje marzenie to {marzenie}.", "Kiedyś chcę {marzenie}.", "Tak bardzo chcę {marzenie}.", "Mam marzenie: {marzenie}.", "Często myślę, żeby {marzenie}.", "Fajnie byłoby {marzenie}.");
+            Tp("marzenie_mowi", 3, 0, "Marzę, żeby {marzenie}.", "Chciał[bym|abym] kiedyś {marzenie}.", "Moje marzenie to {marzenie}.", "Kiedyś chcę {marzenie}.", "Tak bardzo chcę {marzenie}.", "Mam marzenie: {marzenie}.", "Często myślę o tym, żeby {marzenie}.", "Fajnie byłoby {marzenie}.");
 
             // sen_dobry {sen} {Sen}
             Tp("sen_dobry", 3, 0, "Śniło mi się, że {sen}.", "Mia[łem|łam] sen: {sen}.", "{Sen}. To był sen!", "We śnie {sen}. Ładnie było.", "Przyśniło mi się, że {sen}.", "Miły sen: {sen}.", "Wiesz, śniło mi się, że {sen}.", "{Sen}. Tak mi się śniło.");

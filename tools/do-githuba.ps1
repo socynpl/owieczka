@@ -10,7 +10,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $src 'Owieczka.cs'))) { throw "To ni
 if (-not (Test-Path -LiteralPath (Join-Path $dst '.git'))) { throw "Folder docelowy nie jest repozytorium git: $dst" }
 # nigdy nie publikujemy: profilu, kopii, dziennikow, sum, plikow tymczasowych, profili testowych i wewnetrznych instrukcji
 $xf = @('owieczka-*.txt*', '*.bak', '*.original', '*.pending', '*.sha256', '*.tmp', 'INSTRUKCJA-DLA-AI.md', '*.pyc')
-$xd = @('profil-test', 'profil-narzedzi', '__pycache__', 'kopie-zapasowe')
+$xd = @('profil-test', 'profil-narzedzi', '__pycache__', 'kopie-zapasowe', 'archiwum')
 function Mirror($a, $b, [string[]]$extra) {
     robocopy $a $b @extra /XF @xf /XD @xd /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Kopiowanie nie powiodlo sie ($a -> $b), kod robocopy $LASTEXITCODE" }

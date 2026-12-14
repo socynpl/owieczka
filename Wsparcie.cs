@@ -121,6 +121,30 @@ namespace Owieczka
             care.LastLine[group]=i;
             return set[i];
         }
+        // ---- gorszy dzien: kwestie z poziomem mowy, ciezkie dni (zapisywane w ustawieniach), okno pomocy
+        public static readonly List<DateTime> HardDays=new List<DateTime>();
+        public static DateTime CrisisOffered=DateTime.MinValue;
+        readonly Dictionary<string[][],int> careLast=new Dictionary<string[][],int>();
+        string CareLine(Mind m,string[][] sets)
+        {
+            int lvl=Math.Max(2,Math.Min(4,StageToLevel(Stage(m))));
+            var set=sets[Math.Min(sets.Length-1,lvl-2)];
+            int prev; if (!careLast.TryGetValue(sets,out prev)) prev=-1;
+            int i=SupportSession.Different(prev<set.Length?prev:-1,set.Length,rnd);
+            careLast[sets]=i;
+            return set[i];
+        }
+        static void RecordHard(DateTime now)
+        {
+            var d=now.Date;
+            if (!HardDays.Contains(d)) HardDays.Add(d);
+            HardDays.RemoveAll(x=>(d-x).TotalDays>14);
+        }
+        static bool CrisisDue(DateTime now)
+        {
+            return HardDays.Count(x=>(now.Date-x).TotalDays<7)>=3 && (now-CrisisOffered).TotalDays>=7;
+        }
+
         static bool PlaySupport(IPet p,string move)
         {
             if (!p.Play(move)) return false;
@@ -139,6 +163,8 @@ namespace Owieczka
             menu.DropDownItems.Add("Co teraz robię?",null,(s,e)=>BeginSupport(p,"Kontekst",false));
             menu.DropDownItems.Add("Zakończ",null,(s,e)=>ResetSupport());
             menu.DropDownItems.Add("Nie pytaj już dziś",null,(s,e)=>SilenceSupport());
+            menu.DropDownItems.Add(new ToolStripSeparator());
+            menu.DropDownItems.Add("Gdzie szukać pomocy…",null,(s,e)=>PomocOkno.Pokaz());
             menu.DropDownOpening+=(s,e)=>{
                 for (int i=0;i<5;i++) menu.DropDownItems[i].Enabled=(i!=4 || WatchApps) && SupportMode>0 && SoulOn && Talk>0 &&
                     p.Alive && !p.Sleeping && !p.Dragged && (p==care.Actor || (p.Free && !SpeechBubble.Has(p))) &&
@@ -191,16 +217,34 @@ namespace Owieczka
                 return;
             }
             string reply=action;
-            if (action=="Ciężko" || action=="Bez sił") action="Wybór";
+            if (action=="Ciężko" || action=="Bez sił")
+            {
+                RecordHard(now);
+                if (words && CrisisDue(now))
+                {
+                    CrisisOffered=now;
+                    int tk=++care.Generation;
+                    care.Until=now.AddSeconds(45);
+                    if (!PlaySupport(p,"sit_front")) PlaySupport(p,"look");
+                    ShowCare(p,supportCrisis,new[]{"Pokaż numery","Nie teraz"},answer=>{
+                        if (tk!=care.Generation) return;
+                        care.Generation++;
+                        if (answer=="Pokaż numery") PomocOkno.Pokaz();
+                        HandleSupport(answer==null ? null : "Posiedź");
+                    });
+                    return;
+                }
+                action="Wybór";
+            }
             if (action=="Wybór") care.SoftUntil=now.AddMinutes(15);
             if (words && (action=="Pytanie" || action=="Wybór"))
             {
                 bool mood=action=="Pytanie";
-                var buttons=mood ? new[]{"Dobrze","Ciężko","Bez sił","Cisza"} : new[]{"Żart","Posiedź","Cisza"};
+                var buttons=mood ? new[]{"Dobrze","Ciężko","Bez sił","Cisza"} : new[]{"Żart","Posiedź","Mały krok","Cisza"};
                 int token=++care.Generation;
                 care.Until=now.AddSeconds(27);
-                string line=reply=="Bez sił" ? "Możemy odpocząć razem. Co wybierasz?" :
-                    reply=="Ciężko" ? "Dziękuję, że mi mówisz. Co by Ci teraz pomogło?" : SupportText(m,mood?0:1);
+                string line=reply=="Bez sił" ? CareLine(m,supportTired)+" Co wybierasz?" :
+                    reply=="Ciężko" ? CareLine(m,supportGentle)+" Co by Ci teraz pomogło?" : SupportText(m,mood?0:1);
                 if (mood && care.Automatic && WatchApps)
                 {
                     Activity a=context.Stable(now);
@@ -216,6 +260,28 @@ namespace Owieczka
                     if (answer!=null) care.Automatic=false;
                     HandleSupport(answer);
                 });
+                return;
+            }
+            if (action=="Mały krok" && words)
+            {
+                int tk=++care.Generation;
+                care.SoftUntil=now.AddMinutes(15);
+                care.Until=now.AddSeconds(60);
+                if (!PlaySupport(p,"stretch")) PlaySupport(p,"look");
+                ShowCare(p,CareLine(m,supportSteps),new[]{"Zrobione","Nie teraz"},answer=>{
+                    if (tk!=care.Generation) return;
+                    care.Generation++;
+                    HandleSupport(answer==null ? null : answer=="Zrobione" ? "KrokTak" : "KrokNie");
+                });
+                return;
+            }
+            if ((action=="KrokTak" || action=="KrokNie") && words)
+            {
+                bool tak=action=="KrokTak";
+                care.SoftUntil=now.AddMinutes(15);
+                care.Until=now.AddSeconds(7);
+                if (!PlaySupport(p,tak?"wave":"sit_front")) PlaySupport(p,"look");
+                ShowCare(p,CareLine(m,tak?supportStepDone:supportStepLater),null,null);
                 return;
             }
             care.SoftUntil=now.AddMinutes(15);
@@ -240,7 +306,28 @@ namespace Owieczka
             }
             bool happy=action=="Dobrze";
             if (!PlaySupport(p,happy?"wave":"sit_front")) PlaySupport(p,"look");
-            if (words) ShowCare(p,SupportText(m,happy?3:2),null,null);
+            if (words)
+            {
+                string txt=SupportText(m,happy?3:2);
+                // w ciezki dzien czasem przypomina o ludziach (zwierzak nie zastepuje bliskich)
+                if (!happy && HardDays.Contains(now.Date) && StageToLevel(Stage(m))>=3 && rnd.Next(3)==0)
+                    txt=supportPeople[rnd.Next(supportPeople.Length)];
+                ShowCare(p,txt,null,null);
+            }
+        }
+
+        internal static string HardDaysText()
+        {
+            return string.Join(",",HardDays.Select(d=>d.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)));
+        }
+        internal static void ReadHardDays(string v)
+        {
+            HardDays.Clear();
+            foreach (var s in (v??"").Split(','))
+            {
+                DateTime d;
+                if (DateTime.TryParseExact(s.Trim(),"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out d)) HardDays.Add(d.Date);
+            }
         }
 
         void SupportTick(List<IPet> all,int now,Func<IPet,bool> busy)
@@ -271,6 +358,45 @@ namespace Owieczka
             var lead=all.Where(q=>q.Alive && !q.Sleeping && !q.Dragged && q.Free && !busy(q)
                 && Stage(MindOf(q))>=3 && !BadMoment(MindOf(q))).OrderByDescending(q=>MindOf(q).Warmth).FirstOrDefault();
             if (lead!=null && BeginSupport(lead,"Pytanie",true)) { care.Offered(stamp); context.Offered=true; }
+        }
+    }
+
+    // Okno "Gdzie szukac pomocy": spokojne, bez alarmu. Numery z gov.pl / NFZ (sprawdzone 2026-12-14).
+    sealed class PomocOkno : Form
+    {
+        static PomocOkno jedno;
+        public static void Pokaz()
+        {
+            if (jedno==null || jedno.IsDisposed) jedno=new PomocOkno();
+            jedno.Show(); jedno.Activate();
+        }
+        PomocOkno()
+        {
+            Text="Gdzie szukać pomocy"; FormBorderStyle=FormBorderStyle.FixedDialog; MaximizeBox=false; MinimizeBox=false;
+            StartPosition=FormStartPosition.CenterScreen; TopMost=true; ShowInTaskbar=true;
+            AutoSize=true; AutoSizeMode=AutoSizeMode.GrowAndShrink; Padding=new Padding(18); BackColor=System.Drawing.Color.FromArgb(255,250,242);
+            Font=new System.Drawing.Font("Segoe UI",10f);
+            var t=new TableLayoutPanel { AutoSize=true, ColumnCount=1, Dock=DockStyle.Fill };
+            Action<string,bool> tekst=(x,gruby)=>t.Controls.Add(new Label { Text=x, AutoSize=true, MaximumSize=new System.Drawing.Size(460,0),
+                Margin=new Padding(0,gruby?10:2,0,2), Font=gruby?new System.Drawing.Font(Font,System.Drawing.FontStyle.Bold):Font });
+            Action<string,string> link=(x,url)=>{ var l=new LinkLabel { Text=x, AutoSize=true, Margin=new Padding(0,2,0,2) };
+                l.LinkClicked+=(s,e)=>{ try { System.Diagnostics.Process.Start(url); } catch { } }; t.Controls.Add(l); };
+            tekst("Gorsze dni się zdarzają. Rozmowa z kimś naprawdę pomaga, a zwierzaki nie zastąpią ludzi.",false);
+            tekst("800 70 2222",true);
+            tekst("Centrum Wsparcia dla Osób Dorosłych w Kryzysie Psychicznym: całą dobę, bezpłatnie. Jest też czat i e-mail.",false);
+            link("centrumwsparcia.pl","https://centrumwsparcia.pl");
+            tekst("116 123",true);
+            tekst("Kryzysowy Telefon Zaufania dla dorosłych (bezpłatny). Pomoc przez internet:",false);
+            link("116sos.pl","https://116sos.pl");
+            tekst("116 111",true);
+            tekst("Telefon Zaufania dla Dzieci i Młodzieży: całą dobę, bezpłatnie.",false);
+            tekst("112",true);
+            tekst("Gdy zagrożone jest życie lub zdrowie: numer alarmowy.",false);
+            var ok=new Button { Text="Zamknij", AutoSize=true, Margin=new Padding(0,14,0,0), Anchor=AnchorStyles.Right };
+            ok.Click+=(s,e)=>Close();
+            t.Controls.Add(ok);
+            Controls.Add(t);
+            AcceptButton=ok; CancelButton=ok;
         }
     }
 }

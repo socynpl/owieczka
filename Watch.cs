@@ -21,18 +21,18 @@ namespace Owieczka
         {
             new Topic { Key = "smutne", About = "smutnych sprawach", Words = new[] { "wojna", "wojny", "śmierć", "zmarł", "nie żyje", "wypadek", "tragedi", "katastrof", "pogrzeb", "żałob", "ofiar", "zginę", "zginą", "war ", "death", "died", "killed" } },
             new Topic { Key = "maszyny", About = "myślących maszynach", Words = new[] { "sztuczna inteligencja", "sztucznej inteligencji", "chatgpt", "claude", "gemini", " ai ", "llm", "openai", "anthropic", "świadomość maszyn", "chatbot" } },
-            new Topic { Key = "zwierzeta", About = "zwierzętach", Words = new[] { "kot", "koty", "kotek", "pies", "psy", "szczeni", "zwierz", "jeż", "lis ", "lisy", "owca", "owce", "owiec", "weteryn", "schronisk", "cat ", "cats", "dog ", "dogs", "puppy", "kitten", "hedgehog", "sheep" } },
-            new Topic { Key = "jedzenie", About = "jedzeniu", Words = new[] { "przepis", "obiad", "kolacj", "śniadani", "ciasto", "ciasta", "pizza", "zupa", "jabłk", "szarlotk", "kuchni", "gotowani", "pieczeni", "restauracj", "recipe", "cooking", "dinner", "pyszne", "deser" } },
+            new Topic { Key = "zwierzeta", About = "zwierzętach", Words = new[] { "kot ", "koty", "kotek", "kotk", "kota ", "kotów", "pies", "psy", "szczeni", "zwierz", "jeż ", "jeże ", "jeży ", "jeżyk", "jeżow", "lis ", "lisy", "owca", "owce", "owiec", "weteryn", "schronisk", "cat ", "cats", "dog ", "dogs", "puppy", "kitten", "hedgehog", "sheep" } },
+            new Topic { Key = "jedzenie", About = "jedzeniu", Words = new[] { "przepis na", "przepisy kulinar", "obiad", "kolacj", "śniadani", "ciasto", "ciasta", "pizza", "zupa", "jabłk", "szarlotk", "kuchni", "gotowani", "pieczeni", "restauracj", "recipe", "cooking", "dinner", "pyszne", "deser" } },
             new Topic { Key = "gry", About = "grach", Words = new[] { "steam", "gra ", "gry ", "gier", "gameplay", "minecraft", "terraria", "nintendo", "playstation", "xbox", "walkthrough", "speedrun", "rpg" } },
             new Topic { Key = "muzyka", About = "muzyce", Words = new[] { "spotify", "piosenk", "muzyk", "album", "koncert", "kolęd", "lyrics", "tekst piosenki", "playlist", "soundtrack" } },
             new Topic { Key = "filmy", About = "filmach", Words = new[] { "youtube", "netflix", "film", "serial", "odcinek", "zwiastun", "trailer", "hbo", "disney", "kino", "twitch" } },
-            new Topic { Key = "zakupy", About = "zakupach", Words = new[] { "allegro", "amazon", "koszyk", "sklep", "promocj", "cena", "ceny", "zamówieni", "olx", "wyprzedaż", "prezent" } },
+            new Topic { Key = "zakupy", About = "zakupach", Words = new[] { "allegro", "amazon", "koszyk", "sklep", "promocj", "cena ", "ceny", "zamówieni", "olx", "wyprzedaż", "prezent ", "prezenty", "prezentu", "prezentów" } },
             new Topic { Key = "programowanie", About = "programowaniu", Words = new[] { "github", "stack overflow", "stackoverflow", "visual studio", "python", "javascript", "c#", ".cs ", "kod ", "kodu", "programowani", "debug", "commit", "pull request", "api " } },
             new Topic { Key = "poczta", About = "listach", Words = new[] { "gmail", "outlook", "poczta", "skrzynka", "inbox", "odebrane", "wiadomość od" } },
-            new Topic { Key = "wiadomosci", About = "wiadomościach ze świata", Words = new[] { "wiadomości", "onet", "wp.pl", "interia", "tvn24", "news", "polityk", "wybory", "rząd", "sejm", "gazeta" } },
+            new Topic { Key = "wiadomosci", About = "wiadomościach ze świata", Words = new[] { "wiadomości", "onet", "wp.pl", "interia", "tvn24", "news ", "newsy", "polityk", "wybory", "rząd ", "rządu", "rządow", "sejm", "gazeta" } },
             new Topic { Key = "nauka", About = "nauce", Words = new[] { "wikipedia", "nauk", "kosmos", "fizyk", "histori", "matematyk", "badani", "uniwersyt", "wykład", "kurs ", "lekcj", "słownik", "encykloped" } },
-            new Topic { Key = "podroze", About = "podróżach", Words = new[] { "booking", "lot ", "loty", "hotel", "wakacj", "podróż", "wyciecz", "mapy", "maps", "urlop", "nocleg", "bilet" } },
-            new Topic { Key = "sport", About = "sporcie", Words = new[] { "mecz", "liga", "piłka nożna", "siatków", "skoki", "tenis", "wynik", "bramk", "olimpi", "sport", "formuła 1", "f1 " } },
+            new Topic { Key = "podroze", About = "podróżach", Words = new[] { "booking", "lot ", "loty", "lotnisk", "hotel", "wakacj", "podróż", "wyciecz", "mapy", "maps", "urlop", "nocleg", "bilet" } },
+            new Topic { Key = "sport", About = "sporcie", Words = new[] { "mecz", "liga", "piłka nożna", "siatków", "skoki", "tenis", "bramk", "olimpi", "sport", "formuła 1", "f1 " } },
             new Topic { Key = "pogoda", About = "pogodzie", Words = new[] { "pogoda", "prognoza", "temperatur", "opady", "śnieg", "deszcz", "mróz", "weather" } },
             new Topic { Key = "zdrowie", About = "zdrowiu", Words = new[] { "lekarz", "zdrowi", "objaw", "choroba", "choroby", "przeziębi", "ból głowy", "apteka", "szpital", "dieta", "ćwiczeni" } },
             new Topic { Key = "swieta", About = "świętach", Words = new[] { "święta", "świąt", "choink", "wigili", "mikołaj", "boże narodzenie", "christmas", "sylwest", "nowy rok" } },
@@ -70,7 +70,7 @@ namespace Owieczka
             foreach (var t in topics)
             {
                 int n = 0;
-                foreach (var w in t.Words) { int i = 0; while ((i = low.IndexOf(w, i, StringComparison.Ordinal)) >= 0) { n++; i += w.Length; if (n > 6) break; } }
+                foreach (var w in t.Words) { int i = 0; while ((i = low.IndexOf(w, i, StringComparison.Ordinal)) >= 0) { if (w[0] == ' ' || w[0] == '.' || i == 0 || !char.IsLetterOrDigit(low[i - 1])) n++; i += w.Length; if (n > 6) break; } }
                 if (n > bestN) { bestN = n; best = t.Key; }
             }
             return best;
@@ -220,7 +220,7 @@ namespace Owieczka
             if (topic != scrTopic)
             {
                 scrTopic = topic; scrTopicAt = now;
-                if (topic != "") { int c; UserTopics.TryGetValue(topic, out c); UserTopics[topic] = c + 1; }
+                if (topic != "" && topic != "poczta" && topic != "zakupy" && topic != "smutne" && topic != "zdrowie") { int c; UserTopics.TryGetValue(topic, out c); UserTopics[topic] = c + 1; }
             }
             ScreenTalk(all, now, cat);
             return cat;
@@ -236,11 +236,11 @@ namespace Owieczka
             var m = MindOf(p); var t = m.T;
             string intent; Dictionary<string, string> sl;
             int seen; UserTopics.TryGetValue(scrTopic, out seen);
-            if (scrTopic=="smutne" || scrTopic=="zdrowie") return;
+            if (scrTopic=="smutne" || scrTopic=="zdrowie" || scrTopic=="poczta" || scrTopic=="zakupy") return;
             if (scrTopic == "jedzenie" && (t.Greedy > 0.55 || t.Hunger > 0.5)) { intent = "ekran_jedzenie"; sl = null; }
             else if (scrTopic == "zwierzeta") { intent = "ekran_zwierzeta"; sl = null; }
             else if (scrTopic == "maszyny" && Stage(m) >= 4) { intent = "ekran_maszyny"; sl = null; }
-            else if (scrTopic != "" && seen >= 6 && rnd.Next(3) == 0) { intent = "ekran_czesto"; sl = Sl("rzecz", TopicAbout(scrTopic)); }
+            else if (scrTopic == "filmy" || scrTopic == "muzyka") return;
             else if (scrTopic != "") { intent = "ekran_temat"; sl = Sl("rzecz", TopicAbout(scrTopic)); }
             else return;
             if (!Say(p, m, intent, sl, Night, false)) return;

@@ -3,6 +3,6 @@ namespace Owieczka
 {
     static class Wersja
     {
-        public const string Nr = "1.9";
+        public const string Nr = "1.10";
     }
 }
