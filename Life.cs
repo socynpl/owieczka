@@ -338,6 +338,7 @@ namespace Owieczka
             if (PraiseTrick(p, now)) { Cheer(p, 0.1); return; }      // klikniecie tuz po sztuczce = pochwala
             Cheer(p, 0.08);
             EmoteBubble.Show(p, tr.Happy > 0.85 ? "star" : "heart");
+            Dzwieki.Voice(Kind(p));
             Social.Log("glaskanie: " + tr.Name);
             // zazdrosc: towarzyski sasiad tez chce
             foreach (var o in all)
@@ -409,7 +410,7 @@ namespace Owieczka
                 // pelne zmeczenie po ok. 4-12 minutach czuwania, w nocy dwa razy szybciej
                 double rate = (0.3 + (1 - t.Energy) * 0.9) / 400 * TiredMul(p);
                 t.Tired = Math.Min(1, t.Tired + dt * rate);
-                t.Happy += (MoodTarget(t) - t.Happy) * dt / 300;        // humor powoli wraca do poziomu, na jaki pozwalaja potrzeby
+                t.Happy += (MoodTarget(t) + DayBias(t) - t.Happy) * dt / 300;        // humor powoli wraca do poziomu, na jaki pozwalaja potrzeby (i humor dnia)
                 if (t.Tired >= 1 && p.Free && !busy(p) && rnd.Next(100) < 8)
                 {
                     if (GoToSleepNearFriend(p, all, now)) continue;
@@ -532,6 +533,7 @@ namespace Owieczka
                         nudge[e] = now + 1100;
                         a.Bite();
                         e.Eat();
+                        Dzwieki.Play("chrupanie", 600);
                         Note(e, "apple");
                         if (!a.IsDisposed && a.Bites == 1 && TryShare(a, e, all, now)) continue;
                         if (a.IsDisposed)
@@ -577,6 +579,7 @@ namespace Owieczka
                 {
                     a.EatenBy = winner;
                     winner.Eat();
+                    Dzwieki.Play("chrupanie", 600);
                     nudge[winner] = now + 900;
                     EmoteBubble.Show(winner, "star");
                     Social.Log("dopadl jablka: " + Of(winner).Name);
@@ -586,6 +589,7 @@ namespace Owieczka
                             EmoteBubble.Show(o, Of(o).Greedy > 0.6 ? "anger" : "sweat");
                             Cheer(o, -0.05);
                             Bond(o, winner, Of(o).Greedy > 0.6 ? -0.1 : 0);
+                            if (Of(o).Greedy > 0.6) Offend(o, winner, 0.35);        // lakomczuch sie obraza o sprzatniete sprzed nosa jablko
                         }
                 }
             }

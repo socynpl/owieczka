@@ -41,7 +41,7 @@ namespace Owieczka
         {
             if (Lit) return;
             fuse = 0; last = Environment.TickCount;
-            Fireworks.Play("crackle");
+            Fireworks.Play("fuse");
         }
 
         void Step()
@@ -127,12 +127,20 @@ namespace Owieczka
         }
 
         // odpala najodwazniejszy wolny zwierzak (z menu: "Daj zwierzakom rakietke" - wtedy tez mniej odwazny)
+        // laboratorium: rakietke odpala wskazany zwierzak
+        public bool LaunchBy(IPet who)
+        {
+            if (who == null || !who.Alive || !who.Free) return false;
+            return LaunchByPet(new List<IPet> { who }, null, true);
+        }
+
         public bool LaunchByPet(List<IPet> all, Func<IPet, bool> busy, bool asked)
         {
             if (rocketNow != null && !rocketNow.IsDisposed) return false;
             var cands = all.Where(p => p.Alive && p.Free && !p.Sleeping && (busy == null || !busy(p)) && (asked || Of(p).Brave >= 0.35)).ToList();
             if (cands.Count == 0) return false;
             var p0 = cands.OrderByDescending(p => Of(p).Brave + rnd.NextDouble() * 0.3).First();
+            all = World.Pets().ToList();
             var t = Of(p0);
             int side = p0.Facing;
             var wa = Screen.FromPoint(new Point(p0.CX, Math.Max(0, p0.Feet - 1))).WorkingArea;

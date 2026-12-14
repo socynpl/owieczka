@@ -118,6 +118,7 @@ namespace Owieczka
                 if (Math.Abs(x - p.CX) < p.BodyWidth * 0.4 + r && y > p.TopY - r && y < p.Feet)
                 {
                     splat = 0; Redraw();
+                    Dzwieki.Play("sniezka-traf");
                     var h = OnHit; if (h != null) h(this, p);
                     return;
                 }
@@ -126,6 +127,7 @@ namespace Owieczka
             {
                 if (y + r > floor) y = floor - r;
                 splat = 0; Redraw();
+                Dzwieki.Play("sniezka-traf", 200);
                 return;
             }
             Redraw();
@@ -146,6 +148,7 @@ namespace Owieczka
             var b = new Snowball(from, target, ScaleK);
             b.OnHit = SnowHit;
             b.Launch();
+            Dzwieki.Play("sniezka-rzut");
             Note(from, "snieg");
             Excite();
             return true;

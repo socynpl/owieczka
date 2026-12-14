@@ -74,26 +74,135 @@ namespace Owieczka
             Tp("odp_wspomnienie", 2, 0, "Pamiętam!", "Tak, tak!", "Oj, pamiętam.", "No pewnie!", "Mhm!");
             Tp("odp_wspomnienie", 3, 0, "Pamiętam! To było dobre.", "Jak mogł[bym|abym] zapomnieć.", "Pewnie, że pamiętam.", "Oj tak. Lubię to wspomnienie.", "Pamiętam, jakby to było dziś.", "Tak! Powtórzmy to kiedyś.");
             Tp("odp_wspomnienie", 4, 0, "Pamiętam, bo to jedno z moich lepszych wspomnień.", "Jak mogł[bym|abym] zapomnieć, skoro by[łem|łam] tam z Tobą.", "Pewnie, że pamiętam, i chętnie bym to powtórzy[ł|ła].", "Pamiętam, a kiedy o tym mówisz, robi mi się cieplej.", "Tak, i dobrze, że pamiętamy to we dwoje.");
+            SoulDataLive();
             SoulDataA();
             SoulDataB();
             SoulDataC(); SoulDataD(); SoulDataE(); SoulDataF(); SoulDataG(); SoulDataH();
         }
 
+        // kwestie do zywszych zachowan: humor dnia, dasy, rozlaka, zaproszenia do zabawy, miejsca, deszcz
+        static void SoulDataLive()
+        {
+            Tp("dzien_dobry", 2, 0, "Dzień dobry!", "Wyspan[y|a]!", "Ale się wyspa[łem|łam]!", "Ziew… dobrze!", "Dobry dzień!");
+            Tp("dzien_dobry", 3, 0, "Ale się wyspa[łem|łam]! Dzień dobry!", "Wsta[łem|łam] w dobrym humorze.", "Dobrze mi się spało.", "Dzień zaczyna się dobrze.", "Wyspan[y|a] i gotow[y|a] na wszystko!", "Przeciągam się i już mi wesoło.");
+            Tp("dzien_dobry", 4, 0, "Dobrze mi się spało, więc dzień też będzie dobry.", "Wyspa[łem|łam] się jak należy, więc mam siłę na zabawę.", "Kiedy dobrze się śpi, nawet zwykły dzień wygląda ładniej.");
+            Tp("dzien_dobry", 5, 0, "Sen był jak ciepły kocyk. Wstaję z niego lekk[i|a] i gotow[y|a] na dzień.", "Wyspa[łem|łam] się tak, że świat wydaje się świeżo umyty.");
+            Tp("niewyspany", 2, 0, "Ziew…", "Za wcześnie…", "Śpiąc[y|a].", "Mmm… nie.", "Jeszcze chwilkę…");
+            Tp("niewyspany", 3, 0, "Niewyspan[y|a] jestem.", "Ktoś mnie obudził za wcześnie.", "Ziew… nie wyspa[łem|łam] się.", "Wsta[łem|łam] lewą łapą.", "Nie mów do mnie, jeszcze śpię.", "Oczy mi się kleją.");
+            Tp("niewyspany", 4, 0, "Nie wyspa[łem|łam] się, więc dziś nie ruszajcie mnie za bardzo.", "Obudzi[łem|łam] się za wcześnie i teraz wszystko mnie drażni.", "Kiedy jestem niewyspan[y|a], nawet słońce świeci za mocno.");
+            Tp("niewyspany", 5, 0, "Sen uciekł mi w połowie i zabrał ze sobą dobry humor. Może wróci po drzemce.", "Jestem dziś jak pognieciony kocyk: niby ten sam, ale jakiś krzywy.");
+            Tp("dzien_zly", 2, 0, "Ech.", "Zły dzień.", "Buu.", "Nie w humorze.");
+            Tp("dzien_zly", 3, 0, "Coś mi się źle spało.", "Mam dziś kiepski humor.", "Wsta[łem|łam] smutn[y|a] i nie wiem czemu.","Ten sen jeszcze za mną chodzi.", "Dziś nie mój dzień.");
+            Tp("dzien_zly", 4, 0, "Źle mi się spało, więc dziś jestem trochę marudn[y|a].", "Ten zły sen jeszcze siedzi mi w głowie.", "Wsta[łem|łam] markotn[y|a] i nie wiem, jak to odczarować.");
+            Tp("dzien_zly", 5, 0, "Noc zostawiła we mnie szary osad. Trzeba będzie go wytrzepać jak kurz z futra.");
+            Tp("dasy_jeszcze", 2, 0, "Nie!", "Hmpf!", "Jeszcze nie.", "Odejdź.", "Phi!");
+            Tp("dasy_jeszcze", 3, 0, "Jeszcze się gniewam, {kto}.", "Nie tak szybko, {kto}.", "Hmpf. Pomyślę.", "Przeprosiny przyjęte… prawie. Jeszcze nie.", "Daj mi chwilę, {kto}.");
+            Tp("dasy_jeszcze", 4, 0, "Wiem, że przepraszasz, {kto}, ale jeszcze mnie to boli.", "Doceniam, {kto}, ale potrzebuję chwili, żeby przestać się gniewać.");
+            Tp("dasy_jeszcze", 5, 0, "Gniew to nie guzik, {kto}. Musi sam ostygnąć. Przyjdź za chwilę.");
+            Tp("powitanie_przyjaciela", 2, 0, "{Kto}!", "Jesteś, {kto}!", "Hura, {kto}!", "Tęskni[łem|łam]!");
+            Tp("powitanie_przyjaciela", 3, 0, "{Kto}! Tęskni[łem|łam] za Tobą!", "Dawno Cię nie widzia[łem|łam], {kto}!", "Wreszcie jesteś, {kto}!", "Ale się cieszę, {kto}!", "Brakowało mi Ciebie, {kto}.");
+            Tp("powitanie_przyjaciela", 4, 0, "{Kto}, tak dawno Cię nie widzia[łem|łam], że aż mi się smutno robiło.", "Dobrze, że jesteś, {kto}, bo bez Ciebie było jakoś pusto.");
+            Tp("powitanie_przyjaciela", 5, 0, "{Kto}! Rozłąka jest po to, żeby powitanie smakowało jak pierwsze jabłko.");
+            Tp("tesknota_za", 2, 0, "{Kto}?", "Gdzie {kto}?", "Tęsknię…");
+            Tp("tesknota_za", 3, 0, "Dawno nie widzia[łem|łam] {kogo_d}.", "Ciekawe, co porabia {kto}.", "Brakuje mi {kogo_d}.", "Tęsknię za {kim}.");
+            Tp("tesknota_za", 4, 0, "Dawno nie widzia[łem|łam] {kogo_d} i trochę mi smutno.", "Tęsknię za {kim}, bo razem było weselej.");
+            Tp("zabawa_zaproszenie", 2, 0, "Bawimy się?", "Gonimy się?", "Chodź!", "Hop, hop!");
+            Tp("zabawa_zaproszenie", 3, 0, "Pobawisz się ze mną, {kto}?", "{Kto}, chodź się pobawić!", "Gonimy się, {kto}?", "Nudzi mi się. Bawimy się, {kto}?");
+            Tp("zabawa_zaproszenie", 4, 0, "{Kto}, mam pomysł na zabawę. Wchodzisz w to?", "Chodź, {kto}, zabawa we dwoje jest dwa razy lepsza!");
+            Tp("odmowa_zabawy_zmeczenie", 2, 0, "Nie… spać.", "Zmęczon[y|a].", "Potem.", "Ziew… nie.");
+            Tp("odmowa_zabawy_zmeczenie", 3, 0, "Nie teraz, {kto}, padam z nóg.", "Jestem zmęczon[y|a], {kto}. Potem.", "Daj mi odpocząć, {kto}.", "Za bardzo chce mi się spać.");
+            Tp("odmowa_zabawy_zmeczenie", 4, 0, "Chętnie bym się pobawi[ł|ła], {kto}, ale ledwo stoję na łapkach.");
+            Tp("odmowa_zabawy_glod", 2, 0, "Głodn[y|a].", "Najpierw jeść!", "Burczy mi.");
+            Tp("odmowa_zabawy_glod", 3, 0, "Najpierw coś zjem, {kto}.", "Z pustym brzuchem się nie bawię.", "Burczy mi w brzuchu, {kto}. Potem!");
+            Tp("odmowa_zabawy_glod", 4, 0, "Najpierw muszę coś zjeść, {kto}, bo inaczej będę tylko marudzić.");
+            Tp("odmowa_zabawy_zajety", 2, 0, "Zajęt[y|a]!", "Nie teraz!", "Mam sprawę.");
+            Tp("odmowa_zabawy_zajety", 3, 0, "Mam coś do zrobienia, {kto}.", "Teraz nie mogę, {kto}. Później?", "Jestem zajęt[y|a], {kto}.");
+            Tp("odmowa_zabawy_obraza", 2, 0, "Hmpf!", "Nie z Tobą!", "Phi!");
+            Tp("odmowa_zabawy_obraza", 3, 0, "Z Tobą? Teraz? Nie, {kto}.", "Jeszcze się gniewam, {kto}.", "Nie bawię się z Tobą, {kto}.");
+            Tp("odmowa_zabawy_humor", 2, 0, "Nie chcę.", "Nie mam ochoty.", "Może potem.", "Nie dziś.");
+            Tp("odmowa_zabawy_humor", 3, 0, "Nie mam dziś ochoty, {kto}.", "Może później, {kto}.", "Dziś wolę posiedzieć.", "Nie jestem w humorze, {kto}.");
+            Tp("odmowa_zabawy_humor", 4, 0, "Nie gniewaj się, {kto}, ale dziś wolę posiedzieć w spokoju.");
+            Tp("miejsce_dobre", 2, 0, "Tu dobrze.", "Moje miejsce.", "Tutaj!");
+            Tp("miejsce_dobre", 3, 0, "Tu było mi kiedyś dobrze.", "Lubię to miejsce.", "Tutaj zawsze jest przyjemnie.", "To moje dobre miejsce.");
+            Tp("miejsce_dobre", 4, 0, "Wracam tu, bo dobrze mi się to miejsce kojarzy.", "Tu kiedyś wydarzyło się coś miłego, więc lubię tu siedzieć.");
+            Tp("miejsce_dobre", 5, 0, "Miejsca też mają pamięć. To pamięta same dobre rzeczy.");
+            Tp("miejsce_zle", 2, 0, "Nie tu.", "Brr.", "Tu nie.");
+            Tp("miejsce_zle", 3, 0, "Tu było niemiło. Idę stąd.", "Nie lubię tego miejsca.", "Coś mi się tu źle kojarzy.");
+            Tp("miejsce_zle", 4, 0, "Nie lubię tu stać, bo kiedyś spotkało mnie tu coś przykrego.");
+            Tp("deszcz", 2, 0, "Pada!", "Mokro.", "Kap, kap.", "Deszcz!");
+            Tp("deszcz", 3, 0, "O, pada deszcz.", "Mokro się robi.", "Dobrze, że mam parasolkę.", "Kap, kap, kap… pada.", "Schowam się pod parasolkę.");
+            Tp("deszcz", 4, 0, "Pada deszcz, więc posiedzę bliżej innych.", "Lubię słuchać, jak krople stukają w parasolkę.");
+            Tp("deszcz_fajny", 2, 0, "Kałuże!", "Juhu, pada!", "Hop do kałuży!");
+            Tp("deszcz_fajny", 3, 0, "Pada! Będą kałuże!", "Deszcz! Idę skakać!", "Hura, będzie mokro i fajnie!");
+            Tp("deszcz_fajny", 4, 0, "Pada, więc zaraz będą kałuże, a w kałużach najlepiej się skacze!");
+        }
+
         // ------------------------------------------------- etap mowy
         public static int StageForce;              // tylko do testow: --dusza-etap N
+        // Cztery poziomy mowy (dawne etapy 2 i 3 sa polaczone). Wewnetrzne numery etapow zostaja: 1, 3, 4, 5
+        // (od nich zaleza szablony i progi), a czlowiekowi pokazujemy poziom 1-4. Poziom mozna zablokowac (Mind.SpeechLock).
         public int Stage(Mind m)
         {
             var t = m.T;
-            if (t.Baby) return 1;
             if (StageForce > 0) return StageForce;
+            if (m.SpeechLock > 0) return LevelToStage(m.SpeechLock);
+            return NaturalStage(m);
+        }
+        int NaturalStage(Mind m)
+        {
+            var t = m.T;
+            if (t.Baby) return 1;
             DateTime adopted; if (!DateTime.TryParse(t.Adopted, out adopted)) adopted = DateTime.Today;
             double days = (SoulNow - adopted).TotalDays;
-            if (days < 3 && m.Said < 15) return 2;
             if (m.Said < 50) return 3;
             if (days < 30 || m.Auto.Count < 12) return 4;
             return 5;
         }
-        public static readonly string[] StageNames = { "", "dźwięki", "słowa", "proste zdania", "pełne zdania", "opowieść" };
+        public static int StageToLevel(int st) { return st <= 2 ? Math.Max(1, st) : st - 1; }
+        public static int LevelToStage(int lvl) { return lvl <= 1 ? 1 : Math.Min(5, lvl + 1); }
+        public const int Levels = 4;
+        public static readonly string[] LevelNames = { "", "dźwięki", "proste zdania", "pełne zdania", "opowieść" };
+        public static string StageName(int st) { return LevelNames[StageToLevel(st)]; }
+
+        // poziom mowy zwierzakow danego gatunku (dla sterownika): -1 = dusza jeszcze nie wczytana
+        public int SpeechLevelOfKind(string kind, out bool locked)
+        {
+            locked = false;
+            if (!SoulOn || !soulStarted) return -1;
+            foreach (var kv in traits)
+                if (kv.Key.Alive && Kind(kv.Key) == kind) { var m = MindOf(kv.Value); locked = m.SpeechLock > 0; return StageToLevel(Stage(m)); }
+            return -1;
+        }
+        // zablokuj (na obecnym poziomie) albo odblokuj mowe wszystkich zwierzakow danego gatunku
+        public void SetSpeechLock(string kind, bool on)
+        {
+            if (!SoulOn || !soulStarted) return;
+            foreach (var kv in traits.ToList())
+            {
+                if (!kv.Key.Alive || Kind(kv.Key) != kind) continue;
+                var m = MindOf(kv.Value);
+                m.SpeechLock = on ? StageToLevel(NaturalStage(m)) : 0;
+                if (on && m.SpeechLock == 0) m.SpeechLock = 1;
+                Social.Log("dusza: MOWA " + m.T.Name + (on ? " zablokowana na poziomie " + m.SpeechLock : " odblokowana (poziom " + StageToLevel(NaturalStage(m)) + ")"));
+            }
+            SoulSave();
+        }
+
+        // jednorazowo: kazdy z obecnych zwierzakow dostaje inny poziom mowy (najbardziej rozgadany najwyzszy) i blokade
+        bool speechStartDone, soulHadMinds;
+        void SpeechStartLevels(List<IPet> all)
+        {
+            if (speechStartDone) return;
+            speechStartDone = true;
+            if (!soulHadMinds) return;                       // nowa instalacja: mowa rosnie sama, bez blokad
+            var ms = all.Where(p => p.Alive && !Of(p).Baby).Select(p => MindOf(p)).Distinct().OrderByDescending(m => m.Said).ToList();
+            for (int i = 0; i < ms.Count && i < Levels; i++)
+            {
+                ms[i].SpeechLock = Levels - i;
+                Social.Log("dusza: MOWA " + ms[i].T.Name + " startowo zablokowana na poziomie " + ms[i].SpeechLock);
+            }
+            SoulSave();
+        }
 
         // ------------------------------------------------- polska odmiana imion: 0 mianownik, 1 dopelniacz, 2 celownik, 3 biernik, 4 narzednik
         public static string NameCase(string name, int c)
@@ -196,6 +305,11 @@ namespace Owieczka
                 List<string> l;
                 if (mood != 0 && templates.TryGetValue(intent + "|" + s + "|" + mood, out l)) cands.AddRange(l);
                 if (templates.TryGetValue(intent + "|" + s + "|0", out l) && (cands.Count == 0 || rnd.Next(2) == 0)) cands.AddRange(l);
+                if (s == 3)                                         // poziom "proste zdania" = dawne etapy 2 i 3 razem
+                {
+                    if (mood != 0 && templates.TryGetValue(intent + "|2|" + mood, out l)) cands.AddRange(l);
+                    if (templates.TryGetValue(intent + "|2|0", out l)) cands.AddRange(l);
+                }
                 cands.RemoveAll(c => !Fillable(c, slots));          // zasada prawdy: szablon z luka bez pokrycia w danych odpada
             }
             if (cands.Count == 0) return null;
@@ -324,7 +438,7 @@ namespace Owieczka
             var c = Cursor.Position;
             bool near = Math.Abs(c.X - p.CX) < 420 && Math.Abs(c.Y - p.Feet) < 420;
             if (!thought || near) SpeechBubble.Show(p, text, thought, null, null);
-            if (thought) m.LastThought = now; else lastSaid = text;
+            if (thought) m.LastThought = now; else { lastSaid = text; Listeners(p); }      // ci obok odwracaja sie do mowiacego
             // gest do slow (animacje zlozone z czesci; kto ich nie ma, po prostu mowi bez gestu)
             if (!sayNoGesture && p.Free && !p.Sleeping && !SpeechBubble.Asking(p))
             {
@@ -337,7 +451,7 @@ namespace Owieczka
                 if (!p.Play(g) && g != "talk" && g != "think") p.Play(thought ? "think" : "talk");
             }
             if (!thought) { m.Said++; m.LastSaidTick = now; if (!force) MarkGlobalSpeech(now); }
-            Social.Log("dusza: " + (thought ? "MYSLI " : "MOWI ") + m.T.Name + " [" + intent + ", etap " + Stage(m) + "]: " + text);
+            Social.Log("dusza: " + (thought ? "MYSLI " : "MOWI ") + m.T.Name + " [" + intent + ", poziom " + StageToLevel(Stage(m)) + (m.SpeechLock > 0 ? " zablok." : "") + "]: " + text);
             return true;
         }
 
@@ -363,6 +477,7 @@ namespace Owieczka
                 else if (rnd.Next(100) < 40) QueueSay(p, m, "snieg", 0.5, null, null, false);
             }
             else if (ty == "muzyka") { if (rnd.Next(100) < 25) QueueSay(p, m, "muzyka", 0.3, null, null, false); }
+            else if (ty == "deszcz") { if (rnd.Next(100) < 40) QueueSay(p, m, m.T.Playful > 0.6 ? "deszcz_fajny" : "deszcz", 0.45, null, null, false); }
             else if (e == EEnvy && pc.Info.Has('U') && pc.Whom != "") QueueSay(p, m, "zazdrosc", 0.5, "kto", pc.Whom, false);
             else if (e >= 0 && inten > 0.5)
             {

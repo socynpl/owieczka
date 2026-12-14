@@ -220,7 +220,7 @@ namespace Owieczka
             {
                 // bez pomocy czlowieka sam sie nie rozerwie
                 EmoteBubble.Show(p, "dots");
-                if (!p.Play("wait")) p.Play("look");
+                if (!p.Play("sit") && !p.Play("wait")) p.Play("look");     // z nudow przysiada
                 if (t.Bored > 0.85) StartAsk(p, t, "bored", now);
                 return;
             }
@@ -258,7 +258,7 @@ namespace Owieczka
                 return;
             }
             EmoteBubble.Show(p, "dots");
-            if (!p.Play("wait")) p.Play("look");
+            if (!p.Play("sit") && !p.Play("wait")) p.Play("look");
             if (t.Bored > 0.85) StartAsk(p, t, "bored", now);
         }
 
@@ -277,14 +277,15 @@ namespace Owieczka
                 if (Math.Abs(rug.CX - p.CX) > rug.PixW / 3) GoTo(p, rug, now);
                 return;
             }
-            if (SelfCare[NCold] && t.Cold > 0.7)
+            // zgasle ognisko rozpalaja chetniej (juz przy lekkim chlodzie); nowe buduja dopiero, gdy jest naprawde zimno
+            if (SelfCare[NCold] && (t.Cold > 0.7 || (fire != null && !fire.Burning && t.Cold > 0.35)))
             {
                 // radzi sobie sam: rozpala ognisko, ale potrzebuje na nie patykow i kamieni z zapasow
                 bool relight = fire != null;
                 if (relight && fire.Burning) return;                         // pali sie, tylko zwierzak jest gdzie indziej
                 if (relight ? Have("patyk") >= 1 : Have("patyk") >= 3 && Have("kamień") >= 2)
                 {
-                    if (Cd(p, "rozpala", now, 60000))
+                    if (Cd(p, "rozpala", now, 25000))
                     {
                         if (relight) { Take("patyk", 1); fire.Fuel = 100; if (SameFloor(p, fire)) GoTo(p, fire, now); }
                         else { Take("patyk", 3); Take("kamień", 2); PlaceProp("ognisko", p.CX + p.Facing * (p.BodyWidth + 20 * ScaleK)); }
@@ -512,6 +513,7 @@ namespace Owieczka
                     Later(1200, () => { if (thief.Alive) { thief.Eat(); Feed(thief, 0.6); EmoteBubble.Show(thief, "apple"); } });
                     if (Math.Abs(owner.CX - o.CX) < 700 && !owner.Sleeping) Later(1500, () => { if (owner.Alive) { EmoteBubble.Show(owner, "anger"); owner.RunTowards(Math.Sign(thief.CX - owner.CX)); } });
                     Bond(owner, o, -0.15);
+                    if (Math.Abs(owner.CX - o.CX) < 700 && !owner.Sleeping) Offend(owner, o, 0.5);     // widzial, kto zjadl jego zapas
                     Social.Log("kradziez zapasu: " + t.Name + " zjadl jablko zakopane przez " + Of(owner).Name);
                     break;
                 }
@@ -533,7 +535,7 @@ namespace Owieczka
                 who.Doze();
                 Social.Log("kolysanka uspila: " + t.Name);
             }
-            else if (!who.Play("wait")) who.Play("look");
+            else if (!who.Play("sit_front") && !who.Play("wait")) who.Play("look");     // slucha kolysanki na siedzaco
         }
 
         // ------------------------------------------------- 14. upodobania

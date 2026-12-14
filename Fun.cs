@@ -58,6 +58,7 @@ namespace Owieczka
             if (held) return;
             vx = dir * power; vy = -up; sup = null;
             Kicks++;
+            Dzwieki.Play("kopniecie", 150);
         }
 
         public void Bounce(double fx) { vx = vx * fx; vy = Math.Min(vy, -2 * k); sup = null; }
@@ -183,7 +184,7 @@ namespace Owieczka
                     if (l != null)
                     {
                         y = l.Y - R;
-                        if (vy > 2.2 * k) { vy = -vy * 0.55; vx *= 0.9; }      // odbicie
+                        if (vy > 2.2 * k) { if (vy > 4 * k) Dzwieki.Play("pilka", 90); vy = -vy * 0.55; vx *= 0.9; }      // odbicie
                         else { vy = 0; sup = l; }
                     }
                     else if (y > vs.Bottom + 100) { Close(); return; }

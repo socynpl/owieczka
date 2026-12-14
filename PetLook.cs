@@ -26,7 +26,101 @@ namespace Owieczka
         public static void SetHat(string kind, bool on) { if (on) Hats.Add(kind); else Hats.Remove(kind); }
 
         // dorysuj czapke na klatce (obrazek w orientacji z atlasu, przed ewentualnym odbiciem)
-        public static void DrawHat(Bitmap b)
+        // ---- rysunkowe czapki (grafika\czapki.png wkompilowana do programu): wiersz = postac, kolumna 0 = przod, 1 = profil (w lewo)
+        // komorka 200 x 160; szer, wys obrazka w komorce i punkt zaczepienia (srodek obszycia)
+        static readonly string[] hatKinds = { "rudka", "mruczek", "bela", "tuptus" };
+        static readonly int[,] hatInfo =
+        {
+            { 200, 136, 103, 106 }, { 200, 157, 102, 132 },
+            { 179, 160, 88, 138 }, { 200, 153, 84, 123 },
+            { 200, 133, 90, 110 }, { 200, 136, 101, 109 },
+            { 200, 142, 91, 106 }, { 200, 152, 100, 119 },
+        };
+        static Bitmap hatAtlas; static bool hatTried;
+        public static double HatScale = 1.25, HatDrop = 0.13;     // szerokosc czapki wzgledem glowy, obszycie ponizej czubka glowy (czesc wysokosci klatki)
+
+        static int HatRow(string kind)
+        {
+            if (kind == null) return -1;
+            string k = kind.ToLowerInvariant().Replace("ś", "s");
+            for (int i = 0; i < hatKinds.Length; i++) if (k.StartsWith(hatKinds[i])) return i;
+            return -1;
+        }
+
+        public static void DrawHat(Bitmap b) { DrawHat(b, null); }
+        public static void DrawHat(Bitmap b, string kind)
+        {
+            int row = HatRow(kind);
+            if (row >= 0 && !hatTried)
+            {
+                hatTried = true;
+                try { using (var st = typeof(PetLook).Assembly.GetManifestResourceStream("czapki.png")) if (st != null) hatAtlas = new Bitmap(st); }
+                catch (Exception) { hatAtlas = null; }
+            }
+            if (row >= 0 && hatAtlas != null && DrawHatArt(b, row)) return;
+            DrawHatVector(b);
+        }
+
+        // czapka z obrazka: czubek glowy i szerokosc glowy z kanalu alfa klatki, przod albo profil z symetrii sylwetki
+        static bool DrawHatArt(Bitmap b, int row)
+        {
+            int w = b.Width, h = b.Height;
+            if (w < 12 || h < 12) return false;
+            var bd = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            var px = new byte[bd.Stride * h];
+            Marshal.Copy(bd.Scan0, px, 0, px.Length);
+            int stride = bd.Stride;
+            b.UnlockBits(bd);
+            Func<int, int, bool> solid = (x, y) => px[y * stride + x * 4 + 3] > 110;
+            int top = -1;
+            for (int y = 0; y < h && top < 0; y++) { int n = 0; for (int x = 0; x < w; x++) if (solid(x, y)) n++; if (n >= 2) top = y; }
+            if (top < 0 || top > h * 0.6) return true;           // brak glowy u gory (np. kulka) - bez czapki
+            // glowa: najszerszy wiersz w pasie pod czubkiem
+            int y2 = Math.Min(h - 1, top + (int)(h * 0.28));
+            int hl = w, hr = -1;
+            for (int y = top; y <= y2; y++)
+            {
+                int l = -1, r = -1;
+                for (int x = 0; x < w; x++) if (solid(x, y)) { if (l < 0) l = x; r = x; }
+                if (l >= 0 && r - l > hr - hl) { hl = l; hr = r; }
+            }
+            if (hr <= hl) return true;
+            // symetria gornej czesci: przod jest prawie symetryczny wzgledem srodka glowy
+            int mid = (hl + hr) / 2, same = 0, all = 0;
+            for (int y = top; y <= y2; y++)
+                for (int d = 1; d <= (hr - hl) / 2; d++)
+                {
+                    int xa = mid - d, xb = mid + d;
+                    if (xa < 0 || xb >= w) continue;
+                    bool a1 = solid(xa, y), b1 = solid(xb, y);
+                    if (a1 || b1) { all++; if (a1 == b1) same++; }
+                }
+            bool front = all > 0 && same / (double)all > 0.82;
+            int col = front ? 0 : 1, i = row * 2 + col;
+            int iw = hatInfo[i, 0], ih = hatInfo[i, 1], ax = hatInfo[i, 2], ay = hatInfo[i, 3];
+            double headW = hr - hl;
+            double sc = headW * HatScale * (row == 2 ? 0.88 : 1.0) / iw;      // Bela: welna poszerza glowe
+            float by = top + (float)(h * HatDrop);
+            // czapka nie moze wyjsc ponad klatke: najpierw troche mniejsza, potem nizej
+            if (by - ay * sc < 0)
+            {
+                double fit = by / (double)ay;
+                if (fit >= sc * 0.8) sc = fit;
+                else { sc *= 0.8; by = (float)(ay * sc); }
+            }
+            float dw = (float)(iw * sc), dh = (float)(ih * sc);
+            float cx = front ? mid : hl + (float)(headW * 0.45);    // w profilu glowa jest z lewej, czapka nad jej srodkiem
+            using (var g = Graphics.FromImage(b))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.CompositingMode = CompositingMode.SourceOver;
+                g.DrawImage(hatAtlas, new RectangleF(cx - (float)(ax * sc), by - (float)(ay * sc), dw, dh), new RectangleF(col * 200, row * 160, iw, ih), GraphicsUnit.Pixel);
+            }
+            return true;
+        }
+
+        static void DrawHatVector(Bitmap b)
         {
             int w = b.Width, h = b.Height;
             if (w < 12 || h < 12) return;

@@ -76,6 +76,7 @@ namespace Owieczka
             PottyTick(all, now, busy);
             FootballTick(all, now);
             NeedsTick(all, now, busy);
+            LiveTick(all, now, busy);
         }
 
         // ------------------------------------------------- 1 + 7: spotkania (obwachiwanie, pojedynek tupania)
@@ -85,6 +86,8 @@ namespace Owieczka
 
         public string ReactExtra(IPet a, IPet b, int toB, double aff, int r)
         {
+            string live = LiveReact(a, b, toB, aff, r);                 // dasy, powitanie po rozlace, zaproszenie do zabawy
+            if (live != null) return live;
             string love = AffectionReact(a, b, toB, aff, r);           // przytulanie i calusy
             if (love != null) return love;
             long key = Key(a, b);
@@ -199,6 +202,9 @@ namespace Owieczka
             }
             // 18. upal: czesciej odpoczywa
             if (hot && rnd.Next(100) < 20) { EmoteBubble.Show(p, "sweat"); if (!p.Play("lie")) p.Doze(); return; }
+            // 40. deszcz, 38. zle miejsce
+            if (RainThink(p, all, now)) return;
+            if (AvoidBadPlace(p, now)) return;
 
             // 20. psotnik przelacza lampki
             if (Lights.PetsPlay && Lights.Shown && UnderLights(p) && now - prankCd >= 0)
@@ -264,9 +270,19 @@ namespace Owieczka
                         if (Math.Abs(sleeper.CX - p.CX) > sleeper.BodyWidth) p.RunTowards(Math.Sign(sleeper.CX - p.CX));
                         Later(2500, () =>
                         {
-                            if (!p.Alive || !sleeper.Alive) return;
-                            if (Math.Abs(sleeper.CX - p.CX) < sleeper.BodyWidth * 1.5 && p.JumpOnto(sleeper))
-                            { EmoteBubble.Show(p, "star"); Later(900, () => { sleeper.WakeUp(); EmoteBubble.Show(sleeper, "anger"); Bond(p, sleeper, -0.05); }); }
+                            if (!p.Alive || !sleeper.Alive || !sleeper.Sleeping || !p.Free) return;
+                            if (Math.Abs(sleeper.CX - p.CX) < sleeper.BodyWidth * 1.5)
+                            {
+                                // tupniecie tuz przy uchu (wskakiwanie na innych jest wylaczone)
+                                p.FaceTo(Math.Sign(sleeper.CX - p.CX)); if (!p.Play("stomp")) p.Bop();
+                                EmoteBubble.Show(p, "star");
+                                Later(900, () =>
+                                {
+                                    if (!sleeper.Alive || !sleeper.Sleeping) return;
+                                    sleeper.WakeUp(); EmoteBubble.Show(sleeper, "anger"); Bond(p, sleeper, -0.05);
+                                    Later(300, () => Offend(sleeper, p, 0.5));
+                                });
+                            }
                         });
                         Social.Log("nuda: " + t.Name + " psoci spiochowi " + Of(sleeper).Name);
                         return;
@@ -288,6 +304,9 @@ namespace Owieczka
                     return;
                 }
             }
+
+            // 34. nic innego do roboty: postawa zdradza nastroj
+            Posture(p, all, now);
         }
 
         // ------------------------------------------------- 2. pocieszanie
@@ -320,7 +339,7 @@ namespace Owieczka
 
         void StartTower(List<IPet> group, int now)
         {
-            if (towerBase != null || group.Count < 3) return;
+            if (!Ground2.PetsCanStack || towerBase != null || group.Count < 3) return;
             var climbers = group.Where(o => Of(o).Brave > 0.5 && Of(o).Playful > 0.45).OrderByDescending(o => Of(o).Brave + Of(o).Playful).ToList();
             if (climbers.Count == 0) return;
             towerA = climbers[0];
@@ -456,7 +475,7 @@ namespace Owieczka
                 EmoteBubble.Show(p, "heart");
                 Cheer(p, 0.04);
                 if (Grudged(p) && n >= 3) { grudgeUntil.Remove(p); Social.Log("drapanie: " + t.Name + " wybacza"); }
-                if (t.Tired > 0.8 && rnd.Next(100) < 30) Later(1200, () => { if (p.Alive && !p.Sleeping) { p.Doze(); EmoteBubble.Show(p, "zzz"); } });
+                if (t.Tired > 0.8 && rnd.Next(100) < 30) Later(1200, () => { if (p.Alive && !p.Sleeping) { p.Play("lie"); Later(2500, () => { if (p.Alive && !p.Sleeping) { p.Doze(); EmoteBubble.Show(p, "zzz"); } }); } });
                 if (n % 4 == 1) Social.Log("drapanie za uchem: " + t.Name);
             }
         }
@@ -903,7 +922,12 @@ namespace Owieczka
                 if (p.Sleeping) { if (rnd.Next(100) < 50) { p.WakeUp(); EmoteBubble.Show(p, "!"); } continue; }
                 if (!p.Free) continue;
                 if (t.Brave < 0.35) { if (!p.Play("curl")) p.Startle(rnd.Next(2) == 0 ? -1 : 1); EmoteBubble.Show(p, "!"); Cheer(p, -0.02); }
-                else { p.Bop(); if (rnd.Next(100) < 50) EmoteBubble.Show(p, rnd.Next(2) == 0 ? "boom" : "star"); Cheer(p, 0.02); }
+                else
+                {
+                    if (rnd.Next(100) < 35) p.Play("sit_front");      // siada i oglada pokaz
+                    else p.Bop();
+                    if (rnd.Next(100) < 50) EmoteBubble.Show(p, rnd.Next(2) == 0 ? "boom" : "star"); Cheer(p, 0.02);
+                }
             }
         }
 
@@ -1050,6 +1074,488 @@ namespace Owieczka
                 Later(2500, KickOff);
                 break;
             }
+        }
+
+        // =================================================================================================
+        // 33-40: zywsze zachowania - gapie, postawa, humor dnia, dasy i tesknota, przestrzen osobista,
+        //        pamiec miejsc, zaproszenia do zabawy, deszcz
+        // =================================================================================================
+        class Sulk { public IPet At; public int Since, Until, Cd; public double Str; }
+        readonly Dictionary<IPet, Sulk> sulks = new Dictionary<IPet, Sulk>();
+        readonly Dictionary<long, int> lastMet = new Dictionary<long, int>();
+        readonly HashSet<long> missed = new HashSet<long>(), reunionCalled = new HashSet<long>();
+        static int ReunionGap { get { return SoulSpeed > 1 ? 120000 : 20 * 60000; } }
+        int liveTickAt, bondDecayAt = Environment.TickCount + 60000;
+        bool wasRaining;
+
+        // dusza tylko wtedy, gdy juz wczytana (inaczej powstalby nowy umysl zamiast zapamietanego)
+        Mind SoulOf(IPet p) { return SoulOn && soulStarted ? MindOf(p) : null; }
+
+        // zwierzak naprawde nic nie robi: mozna mu dac nowe zajecie
+        bool Idle(IPet p, Func<IPet, bool> busy)
+        {
+            if (!p.Alive || !p.Free || p.Sleeping || p.Dragged || busy != null && busy(p)) return false;
+            if (following.ContainsKey(p) || comforting.ContainsKey(p) || errands.ContainsKey(p) || climbing.ContainsKey(p)) return false;
+            var m = SoulOf(p);
+            return m == null || m.Cur == null;
+        }
+
+        void LiveTick(List<IPet> all, int now, Func<IPet, bool> busy)
+        {
+            RainTick(all, now);
+            if (now - liveTickAt < 1500) return;
+            liveTickAt = now;
+            SulkTick(all, now, busy);
+            SpaceTick(all, now, busy);
+            if (now - bondDecayAt >= 0) { bondDecayAt = now + (SoulSpeed > 1 ? 10000 : 60000); BondDecay(all, now); }
+        }
+
+        // ------------------------------------------------- 33. gapie: kto stoi obok, patrzy w strone zdarzenia
+        bool Gawk(IPet p, int dx, Percept pc, bool looks)
+        {
+            if (dx == 0 || Math.Abs(dx) > 600 || pc.Weight < 0.25 || !Idle(p, null)) return false;      // zwykle spotkanie nie przyciaga uwagi
+            var t = Of(p);
+            if (!looks && rnd.NextDouble() > 0.15 + t.Curious * 0.45 + pc.Weight * 0.3) return false;
+            int now = Environment.TickCount;
+            if (!Cd(p, "gap", now, 12000)) return false;
+            int dir = Math.Sign(dx);
+            if (!looks) p.FaceTo(dir);
+            bool scary = pc.Info.Has('F') || pc.Charge < -0.35;
+            if (scary && t.Brave < 0.35)
+                Later(300 + rnd.Next(400), () => { if (p.Alive && p.Free && !p.Sleeping) { p.Startle(-dir); EmoteBubble.Show(p, "sweat"); } });
+            else if (t.Curious > 0.6 && Math.Abs(dx) > p.BodyWidth * 2 && rnd.Next(100) < 45)
+                Later(500 + rnd.Next(500), () => { if (p.Alive && p.Free && !p.Sleeping) { p.WalkTowards(dir); if (rnd.Next(2) == 0) EmoteBubble.Show(p, "?"); } });
+            else if (!looks || rnd.Next(100) < 35)
+                Later(200 + rnd.Next(400), () => { if (p.Alive && p.Free && !p.Sleeping) { p.FaceTo(dir); p.Play(pc.Charge > 0.3 && rnd.Next(2) == 0 ? "gaze" : "look"); } });
+            Social.Log("gapi sie: " + t.Name + " patrzy na " + pc.Type);
+            return true;
+        }
+
+        // kiedy ktos mowi, ci obok odwracaja sie do niego (przyjaciel i ciekawski chetniej)
+        void Listeners(IPet sp)
+        {
+            foreach (var o in soulAll)
+            {
+                if (o == sp || o.Sleeping || !SameLevel(o, sp) || Math.Abs(o.CX - sp.CX) > 450) continue;
+                int dir = Math.Sign(sp.CX - o.CX);
+                if (dir == 0 || o.Facing == dir || !Idle(o, null)) continue;
+                if (rnd.Next(100) >= 35 + (int)(Affinity(o, sp) * 40) + (int)(Of(o).Curious * 20)) continue;
+                var who = o;
+                Later(300 + rnd.Next(700), () => { if (who.Alive && who.Free && !who.Sleeping) { who.FaceTo(dir); if (rnd.Next(3) == 0) who.Play("listen"); } });
+            }
+        }
+
+        // ------------------------------------------------- 34. postawa zdradza nastroj (gdy nic nie robi)
+        void Posture(IPet p, List<IPet> all, int now)
+        {
+            if (rnd.Next(100) >= 30 || !Idle(p, null) || !Cd(p, "postawa", now, 15000)) return;
+            var t = Of(p); var m = SoulOf(p);
+            int te = m != null ? m.TopEmo : -1;
+            double stress = m != null ? m.Stress : 0.2, day = m != null ? DayMoodNow(m) : 0, vigor = m != null ? m.Vigor : 0.6;
+            string a = null, bubble = null;
+            if (t.Tired > 0.75) a = rnd.Next(2) == 0 ? "lie" : "sit";
+            else if (te == EMiss) { a = "gaze"; bubble = "dots"; }
+            else if (te == ESad || t.Happy < 0.3) { a = rnd.Next(3) == 0 ? "lie" : "sad"; if (rnd.Next(3) == 0) bubble = "dots"; }
+            else if (te == EFear || stress > 0.6) a = "look";
+            else if (te == EAnger) a = "huff";
+            else if (te == EPride) a = "proud";
+            else if (t.Happy > 0.75 && vigor > 0.5 && t.Playful > 0.5 && rnd.Next(2) == 0) { a = "dance"; bubble = "note"; }
+            else if (t.Tired > 0.5 || t.Energy < 0.35 || day < -0.3) a = rnd.Next(3) == 0 ? "lie" : "sit";
+            else if (t.Curious > 0.6) a = rnd.Next(2) == 0 ? "sniff" : "look";
+            else if (rnd.Next(2) == 0) a = rnd.Next(3) == 0 ? "sit" : "look";
+            if (a == null) return;
+            // przyjaciele odpoczywaja obok siebie
+            if ((a == "sit" || a == "lie") && (t.Social > 0.4 || Rain.On))
+            {
+                IPet f = FriendNear(p, all, 0.3, 700);
+                if (f != null) { SitBy(p, f, a, now); return; }
+            }
+            if (!p.Play(a)) return;
+            if (bubble != null) EmoteBubble.Show(p, bubble);
+            Social.Log("postawa: " + t.Name + " -> " + a);
+        }
+
+        // najblizszy sercu przyjaciel na tym samym poziomie, nie za blisko i nie za daleko
+        IPet FriendNear(IPet p, List<IPet> all, double minAff, int maxDist)
+        {
+            IPet f = null; double fa = minAff;
+            foreach (var o in all)
+            {
+                if (o == p || !o.Alive || !SameLevel(o, p)) continue;
+                int d = Math.Abs(o.CX - p.CX);
+                if (d < p.BodyWidth * 1.4 || d > maxDist) continue;
+                double af = Affinity(p, o); if (af > fa) { fa = af; f = o; }
+            }
+            return f;
+        }
+
+        // podchodzi do przyjaciela i siada (albo kladzie sie) obok niego
+        void SitBy(IPet p, IPet f, string a, int now)
+        {
+            int dir = Math.Sign(f.CX - p.CX), until = now + 9000, n = 0;
+            if (dir == 0) return;
+            p.WalkTowards(dir);
+            Social.Log("postawa: " + Of(p).Name + " idzie odpoczac obok " + Of(f).Name);
+            Action step = null;
+            step = () =>
+            {
+                if (!p.Alive || !f.Alive || !p.Free || p.Sleeping || p.Dragged || Environment.TickCount - until >= 0) return;
+                int dx = f.CX - p.CX;
+                if (Math.Abs(dx) <= p.BodyWidth * 1.1 || Math.Sign(dx) != dir)
+                {
+                    p.FaceTo(Math.Sign(dx) == 0 ? dir : Math.Sign(dx));
+                    if (p.Play(a) && rnd.Next(2) == 0) EmoteBubble.Show(p, "heart");
+                    return;
+                }
+                if (p.Facing != dir) return;                      // cos go zawrocilo - rezygnuje
+                if (++n % 2 == 0) p.WalkTowards(dir);
+                Later(500, step);
+            };
+            Later(500, step);
+        }
+
+        // ------------------------------------------------- 35. humor dnia: jak sie spalo, tak sie wstaje
+        double DayMoodNow(Mind m)
+        {
+            if (m.DayAt == DateTime.MinValue) return 0;
+            double h = (SoulNow - m.DayAt).TotalHours;
+            return h < 0 || h >= 8 ? 0 : m.DayMood * (1 - h / 8);
+        }
+        double DayBias(Traits t) { Mind m; return SoulOn && minds.TryGetValue(t, out m) ? DayMoodNow(m) * 0.12 : 0; }
+
+        void Woke(IPet p, Mind m, int now)
+        {
+            if (now - m.AsleepAt < (SoulSpeed > 1 ? 8000 : 20000)) return;          // krotka drzemka sie nie liczy
+            var t = m.T;
+            bool dreamt = m.Consolidated && m.LastDream != "", badDream = dreamt && m.DreamBad, shortSleep = t.Tired > 0.45;
+            double q = (t.Happy - 0.5) * 0.3 + (m.Warmth - 0.5) * 0.2;
+            if (shortSleep) q -= 0.45; else if (t.Tired < 0.15) q += 0.25;
+            if (badDream) q -= 0.35; else if (dreamt) q += 0.15;
+            if (soulAll.Any(o => o != p && o.Alive && SameLevel(o, p) && Math.Abs(o.CX - p.CX) < 250 && Affinity(p, o) > 0.3)) q += 0.25;    // spal obok przyjaciela
+            if (PropWarmNear(p)) q += 0.2;
+            if (t.Cold > 0.6) q -= 0.2;
+            if (t.Hunger > 0.7) q -= 0.15;
+            q = Math.Max(-1, Math.Min(1, q));
+            bool newDay = m.DayAt.Date != SoulNow.Date || (SoulNow - m.DayAt).TotalHours > 6;
+            m.DayMood = newDay ? q : m.DayMood * 0.5 + q * 0.5;
+            m.DayAt = SoulNow;
+            if (q > 0.2) { m.Vigor = Math.Min(1, m.Vigor + 0.1); m.Stress = Math.Max(0, m.Stress - 0.05); }
+            else if (q < -0.2) m.Stress = Math.Min(1, m.Stress + 0.1);
+            Social.Log("dusza: HUMOR DNIA " + t.Name + " = " + m.DayMood.ToString("0.00", IC) + " (sen " + q.ToString("0.00", IC) + (shortSleep ? ", niewyspany" : "") + (badDream ? ", zly sen" : "") + ")");
+            if (Math.Abs(q) < 0.3) return;
+            Later(900, () =>
+            {
+                if (!p.Alive || p.Sleeping || !p.Free) return;
+                if (q > 0) { if (!p.Play("proud")) p.Bop(); EmoteBubble.Show(p, rnd.Next(2) == 0 ? "note" : "star"); }
+                else { if (!p.Play("huff")) p.Play("sad"); EmoteBubble.Show(p, badDream ? "moon" : "anger"); }
+            });
+            if (newDay || rnd.Next(3) == 0)
+                QueueSay(p, m, q > 0 ? "dzien_dobry" : shortSleep ? "niewyspany" : "dzien_zly", 0.45, null, null, rnd.Next(2) == 0);
+            Perceive(q > 0 ? "wyspany" : "niewyspany", t.Name, "", "");
+        }
+
+        // ------------------------------------------------- 36. dasy, godzenie sie, tesknota
+        public void Offend(IPet victim, IPet culprit, double str)
+        {
+            if (victim == null || culprit == null || victim == culprit || !victim.Alive || !culprit.Alive || victim.Sleeping) return;
+            var t = Of(victim); var m = SoulOf(victim);
+            int now = Environment.TickCount;
+            Sulk s;
+            if (sulks.TryGetValue(victim, out s))
+            {
+                if (s.At == culprit) { s.Until += (int)(str * 60000); s.Str = Math.Min(1, s.Str + str * 0.5); }
+                return;
+            }
+            double day = m != null ? DayMoodNow(m) : 0;
+            double chance = str * (1.3 - t.Social * 0.5 - Math.Max(0, Affinity(victim, culprit)) * 0.6) * (t.Happy < 0.4 ? 1.3 : 1) * (day < -0.2 ? 1.3 : 1);
+            if (rnd.NextDouble() > chance) return;
+            int dur = (int)((45000 + str * 200000) * (1.3 - t.Social * 0.6) * (SoulSpeed > 1 ? 0.3 : 1));
+            sulks[victim] = new Sulk { At = culprit, Since = now, Until = now + dur, Str = str, Cd = now + 2500 };
+            int away = Math.Sign(victim.CX - culprit.CX);
+            Later(400, () =>
+            {
+                if (!victim.Alive || victim.Sleeping || !victim.Free) return;
+                victim.FaceTo(away == 0 ? -victim.Facing : away);                // odwraca sie plecami
+                victim.Play("huff");
+                EmoteBubble.Show(victim, "anger");
+            });
+            Bond(victim, culprit, -0.04);
+            Social.Log("dasy: " + t.Name + " obrazil sie na " + Of(culprit).Name + " (na " + dur / 1000 + " s)");
+            // sprawca z sumieniem pojdzie przeprosic
+            var mc = SoulOf(culprit); var tc = Of(culprit);
+            if (mc != null && (tc.Social > 0.45 || HasValue(mc, "przyjaźń") || Affinity(culprit, victim) > 0.3)) AddGoal(mc, "przepros", t.Name, 0.55 + tc.Social * 0.2);
+        }
+
+        bool Sulking(IPet a, IPet b) { Sulk s; return sulks.TryGetValue(a, out s) && s.At == b; }
+
+        // czy obrazony przyjmie przeprosiny: im dluzej juz sie gniewa i im bardziej lubi, tym latwiej
+        bool Forgives(IPet v, IPet c, Sulk s, int now)
+        {
+            double passed = (now - s.Since) / (double)Math.Max(1, s.Until - s.Since);
+            var m = SoulOf(v);
+            double will = passed * 0.8 + Of(v).Social * 0.3 + Math.Max(0, Affinity(v, c)) * 0.4 - s.Str * 0.3 + (m != null ? (m.Warmth - 0.5) * 0.3 : 0);
+            return rnd.NextDouble() < will;
+        }
+
+        void SulkTick(List<IPet> all, int now, Func<IPet, bool> busy)
+        {
+            foreach (var kv in sulks.ToList())
+            {
+                IPet p = kv.Key; var s = kv.Value;
+                if (!p.Alive || !s.At.Alive) { sulks.Remove(p); continue; }
+                if (now - s.Until >= 0)
+                {
+                    // dasy mijaja same: krotkie skinienie w strone winowajcy
+                    sulks.Remove(p);
+                    Bond(p, s.At, 0.03);
+                    if (Idle(p, busy) && SameLevel(p, s.At) && Math.Abs(p.CX - s.At.CX) < 600)
+                    { p.FaceTo(Math.Sign(s.At.CX - p.CX)); if (!p.Play("nod")) p.Play("look"); EmoteBubble.Show(p, "dots"); }
+                    Social.Log("dusza: " + Of(p).Name + " juz sie nie gniewa na " + Of(s.At).Name);
+                    continue;
+                }
+                if (now - s.Cd < 0 || !Idle(p, busy) || !SameLevel(p, s.At)) continue;
+                int dx = s.At.CX - p.CX;
+                if (Math.Abs(dx) > 320) continue;
+                var mc = SoulOf(s.At);
+                if (mc != null && mc.Cur != null && mc.Cur.Kind == "przepros" && mc.Cur.Target == Of(p).Name) continue;    // idzie przeprosic: niech podejdzie
+                s.Cd = now + 7000 + rnd.Next(5000);
+                int away = dx == 0 ? -p.Facing : -Math.Sign(dx);
+                if (Math.Abs(dx) < 200 && rnd.Next(100) < 60) { p.WalkTowards(away); EmoteBubble.Show(p, "anger"); }
+                else { p.FaceTo(away); if (!p.Play("huff")) EmoteBubble.Show(p, "dots"); }
+            }
+        }
+
+        // spotkanie pary: dasy, powitanie po rozlace, zaproszenie do zabawy
+        string LiveReact(IPet a, IPet b, int toB, double aff, int r)
+        {
+            int now = Environment.TickCount;
+            long key = Key(a, b);
+            int lm; bool had = lastMet.TryGetValue(key, out lm);
+            lastMet[key] = now; missed.Remove(key);
+            if (a.Sleeping || b.Sleeping) return null;
+            if (Sulking(a, b) || Sulking(b, a))
+            {
+                IPet v = Sulking(a, b) ? a : b, c = v == a ? b : a;
+                int away = Math.Sign(v.CX - c.CX); v.FaceTo(away == 0 ? -v.Facing : away);
+                if (!v.Play("huff")) v.TurnAround();
+                EmoteBubble.Show(v, "anger"); EmoteBubble.Show(c, "sweat");
+                return "dasy, odwraca sie plecami";
+            }
+            reunionCalled.Remove(key);
+            if (had && aff > 0.4 && now - lm > ReunionGap)
+            {
+                a.FaceTo(toB); b.FaceTo(-toB);
+                if (!a.Play("hug")) a.Cuddle();
+                if (!b.Play("hug")) b.Cuddle();
+                EmoteBubble.Show(a, "heart"); Later(250, () => EmoteBubble.Show(b, "heart"));
+                HeartPuff.Burst((a.CX + b.CX) / 2, Math.Min(a.TopY, b.TopY) + 4, 8, false, ScaleK);
+                Bond(a, b, 0.05); Cheer(a, 0.12); Cheer(b, 0.12);
+                var ma = SoulOf(a);
+                if (ma != null) { QueueSay(a, ma, "powitanie_przyjaciela", 0.6, "kto", Of(b).Name, false); Perceive("rozlaka", Of(a).Name, Of(b).Name, ""); }
+                Excite();
+                return "przytulanie po rozlace";
+            }
+            var ta = Of(a);
+            if (ta.Playful > 0.55 && (ta.Bored > 0.3 || ta.Happy > 0.7) && r < 30) return Invite(a, b, toB);
+            return null;
+        }
+
+        // przyjazn bez kontaktu powoli slabnie (najwyzej do poziomu "przyjaciel"), a dawno niewidziany przyjaciel budzi tesknote
+        void BondDecay(List<IPet> all, int now)
+        {
+            int miss = SoulSpeed > 1 ? 120000 : 30 * 60000;
+            for (int i = 0; i < all.Count; i++)
+                for (int j = i + 1; j < all.Count; j++)
+                {
+                    IPet a = all[i], b = all[j];
+                    long k = Key(a, b);
+                    int lm; if (!lastMet.TryGetValue(k, out lm)) { lastMet[k] = now; continue; }
+                    double aff = Affinity(a, b);
+                    if (SameLevel(a, b) && Math.Abs(a.CX - b.CX) < 350)
+                    {
+                        // dawno niewidziany przyjaciel w zasiegu wzroku: biegnie sie przywitac (powitanie zrobi spotkanie); raz, potem zwykly kontakt
+                        if (now - lm >= ReunionGap && aff > 0.4 && !a.Sleeping && !b.Sleeping && reunionCalled.Add(k))
+                        {
+                            IPet r = Idle(a, null) ? a : Idle(b, null) ? b : null, o = r == a ? b : a;
+                            if (r != null) { r.RunTowards(Math.Sign(o.CX - r.CX)); EmoteBubble.Show(r, "!"); Social.Log("dusza: " + Of(r).Name + " widzi dawno niewidzianego przyjaciela " + Of(o).Name); continue; }
+                        }
+                        lastMet[k] = now; missed.Remove(k); reunionCalled.Remove(k);
+                        continue;
+                    }
+                    if (now - lm < miss || aff <= 0.35) continue;
+                    Bond(a, b, -Math.Min(0.004, aff - 0.35));
+                    if (aff > 0.5 && missed.Add(k))
+                        foreach (var x in new[] { a, b })
+                        {
+                            var m = SoulOf(x); IPet y = x == a ? b : a;
+                            if (m == null || x.Sleeping) continue;
+                            m.Emo[EMiss] = Math.Max(m.Emo[EMiss], 0.35);
+                            QueueSay(x, m, "tesknota_za", 0.4, "kto", Of(y).Name, true);
+                        }
+                }
+        }
+
+        // ------------------------------------------------- 37. przestrzen osobista: samotnik trzyma dystans, wrogowie sie omijaja
+        void SpaceTick(List<IPet> all, int now, Func<IPet, bool> busy)
+        {
+            if (all.Count < 2) return;
+            foreach (var p in all)
+            {
+                if (!Idle(p, busy)) continue;
+                IPet near = null; int nd = int.MaxValue;
+                foreach (var o in all)
+                {
+                    if (o == p || !o.Alive || !SameLevel(o, p)) continue;
+                    int d = Math.Abs(o.CX - p.CX); if (d < nd) { nd = d; near = o; }
+                }
+                if (near == null || nd < 2) continue;
+                var t = Of(p); var m = SoulOf(p);
+                double aff = Affinity(p, near);
+                bool enemy = aff < -0.35 || Sulking(p, near);
+                double r = t.Social < 0.45 ? p.BodyWidth * (0.4 + (0.45 - t.Social) * 4) : 0;
+                if (m != null && m.Stress > 0.6) r += p.BodyWidth * 0.5;                      // zestresowany tez woli miec miejsce
+                if (aff > 0.3) r *= Math.Max(0, 1 - aff * 1.5);                                 // przyjaciel moze podejsc blisko
+                if (Rain.On) r *= 0.5;                                                           // w deszczu razem razniej
+                if (enemy) r = Math.Max(r, 300);
+                if (nd >= r || !Cd(p, "dystans", now, 14000) || rnd.Next(100) >= 55) continue;
+                p.WalkTowards(-Math.Sign(near.CX - p.CX));
+                if (rnd.Next(2) == 0) EmoteBubble.Show(p, enemy ? "anger" : t.Social < 0.3 ? "dots" : "sweat");
+                Social.Log("dystans: " + t.Name + " odsuwa sie od " + Of(near).Name);
+            }
+        }
+
+        // ------------------------------------------------- 38. pamiec miejsc: gdzie bylo dobrze, a gdzie zle
+        static int PlaceIdx(int x) { var vs = SystemInformation.VirtualScreen; return Math.Max(0, Math.Min(Mind.PlaceN - 1, (int)((x - vs.Left) * (double)Mind.PlaceN / Math.Max(1, vs.Width)))); }
+        static int PlaceX(int i) { var vs = SystemInformation.VirtualScreen; return vs.Left + (int)((i + 0.5) * vs.Width / Mind.PlaceN); }
+        static bool PlaceReachable(IPet p, int i)
+        {
+            var here = Screen.FromPoint(new Point(p.CX, Math.Max(0, p.Feet - 1)));
+            return Screen.FromPoint(new Point(PlaceX(i), Math.Max(0, p.Feet - 1))).Equals(here);
+        }
+
+        void PlaceMark(IPet p, Mind m, double v)
+        {
+            if (p.Dragged || !OnFloor(p)) return;
+            int i = PlaceIdx(p.CX);
+            m.Places[i] = Math.Max(-1, Math.Min(1, m.Places[i] + v * 0.3));
+            if (i > 0) m.Places[i - 1] = Math.Max(-1, Math.Min(1, m.Places[i - 1] + v * 0.1));
+            if (i < Mind.PlaceN - 1) m.Places[i + 1] = Math.Max(-1, Math.Min(1, m.Places[i + 1] + v * 0.1));
+        }
+
+        int BestPlace(IPet p, Mind m)
+        {
+            if (!OnFloor(p)) return -1;
+            int here = PlaceIdx(p.CX), best = -1; double bv = 0.4;
+            for (int i = 0; i < Mind.PlaceN; i++)
+                if (Math.Abs(i - here) >= 2 && m.Places[i] > bv && PlaceReachable(p, i)) { bv = m.Places[i]; best = i; }
+            return best;
+        }
+
+        // zle miejsce: rozglada sie niespokojnie i odchodzi tam, gdzie lepiej
+        bool AvoidBadPlace(IPet p, int now)
+        {
+            var m = SoulOf(p);
+            if (m == null || !OnFloor(p) || !Idle(p, null)) return false;
+            int i = PlaceIdx(p.CX);
+            if (m.Places[i] > -0.35 || !Cd(p, "zle-miejsce", now, 45000) || rnd.Next(100) >= 50) return false;
+            double l = i > 1 ? m.Places[i - 2] : -9, r = i < Mind.PlaceN - 2 ? m.Places[i + 2] : -9;
+            int dir = l > r ? -1 : 1;
+            p.Play("look");
+            EmoteBubble.Show(p, "sweat");
+            Later(1500, () => { if (p.Alive && p.Free && !p.Sleeping) p.WalkTowards(dir); });
+            if (rnd.Next(100) < 35) QueueSay(p, m, "miejsce_zle", 0.4, null, null, true);
+            Social.Log("dusza: " + m.T.Name + " nie lubi tego miejsca, odchodzi");
+            return true;
+        }
+
+        // ------------------------------------------------- 39. zaproszenie do zabawy: drugi przyjmuje albo odmawia, po swojemu
+        public string Invite(IPet a, IPet b, int toB)
+        {
+            int now = Environment.TickCount;
+            if (a.Sleeping || b.Sleeping || !a.Free || !b.Free || !Cd(a, "zaproszenie", now, SoulSpeed > 1 ? 15000 : 60000)) return null;
+            Traits ta = Of(a), tb = Of(b);
+            Mind ma = SoulOf(a), mb = SoulOf(b);
+            a.FaceTo(toB); b.FaceTo(-toB);
+            if (!a.Play("wave")) a.Bop();
+            EmoteBubble.Show(a, Ball.All.Count > 0 ? "ball" : "note");
+            if (ma != null && rnd.Next(100) < 40) QueueSay(a, ma, "zabawa_zaproszenie", 0.4, "kto", tb.Name, false);
+            bool sulk = Sulking(b, a);
+            double will = 0.3 + tb.Playful * 0.45 + Affinity(a, b) * 0.35 + (tb.Happy - 0.5) * 0.5 - tb.Tired * 0.6
+                          - (tb.Hunger > 0.6 ? 0.25 : 0) - (tb.Cold > 0.6 ? 0.15 : 0);
+            if (mb != null) will += DayMoodNow(mb) * 0.25 - mb.Stress * 0.2 - (mb.Cur != null ? 0.3 : 0);
+            bool yes = !sulk && rnd.NextDouble() < will;
+            string why = sulk ? "obraza" : tb.Tired > 0.65 ? "zmeczenie" : tb.Hunger > 0.6 ? "glod" : mb != null && mb.Cur != null ? "zajety" : "humor";
+            Later(1200, () =>
+            {
+                if (!a.Alive || !b.Alive || a.Sleeping || b.Sleeping) return;
+                if (yes)
+                {
+                    if (!b.Play("nod")) b.Bop();
+                    EmoteBubble.Show(b, "star");
+                    Fun(a, 0.25); Fun(b, 0.25); Bond(a, b, 0.05); Cheer(a, 0.06); Cheer(b, 0.06); Excite();
+                    Social.Log("wspolna zabawa: " + ta.Name + " i " + tb.Name);
+                    Later(900, () => PlayTogether(a, b));
+                }
+                else
+                {
+                    int away = Math.Sign(b.CX - a.CX);
+                    if (why == "obraza" || why == "humor") { b.FaceTo(away == 0 ? -b.Facing : away); if (!b.Play("huff")) b.TurnAround(); }
+                    else b.Play("headshake");
+                    EmoteBubble.Show(b, why == "zmeczenie" ? "zzz" : why == "glod" ? "hungry" : why == "zajety" ? "goal" : why == "obraza" ? "anger" : "dots");
+                    if (mb != null) QueueSay(b, mb, "odmowa_zabawy_" + why, 0.5, "kto", ta.Name, false);
+                    Later(900, () => { if (a.Alive && a.Free && !a.Sleeping) { if (!a.Play("sad")) a.TurnAround(); EmoteBubble.Show(a, "sweat"); } });
+                    Cheer(a, -0.05);
+                    Social.Log("odmowa zabawy: " + tb.Name + " nie chce sie bawic z " + ta.Name + " (" + why + ")");
+                }
+            });
+            return yes ? "zaproszenie do zabawy, zgoda" : "zaproszenie do zabawy, odmowa (" + why + ")";
+        }
+
+        void PlayTogether(IPet a, IPet b)
+        {
+            if (!a.Alive || !b.Alive || !a.Free || !b.Free || a.Sleeping || b.Sleeping) return;
+            int k = rnd.Next(3);
+            if (k == 0 && Social.Instance != null && Social.Instance.StartChase(b, a)) return;            // berek: zaproszony goni
+            if (k == 1)                                                                                    // taniec we dwoje
+            {
+                a.Bop(); b.Bop(); EmoteBubble.Show(a, "note");
+                Later(1500, () => { if (a.Alive && b.Alive && !a.Sleeping && !b.Sleeping) { a.Bop(); b.Bop(); EmoteBubble.Show(b, "note"); } });
+                return;
+            }
+            int dir = Math.Sign(b.CX - a.CX); if (dir == 0) dir = 1;                                         // zabawa w zabke
+            int dist = a.BodyWidth + b.BodyWidth;
+            a.HopOver(dir, dist); EmoteBubble.Show(a, "star");
+            Later(1500, () => { if (b.Alive && b.Free && !b.Sleeping) { b.HopOver(-dir, dist); EmoteBubble.Show(b, "star"); } });
+        }
+
+        // ------------------------------------------------- 40. deszcz (stan z Pogoda.cs: Rain.On)
+        void RainTick(List<IPet> all, int now)
+        {
+            bool on = Rain.On;
+            if (on == wasRaining) return;
+            wasRaining = on;
+            foreach (var p in all)
+            {
+                if (p.Sleeping) continue;
+                var q = p; var t = Of(p);
+                if (on) Later(300 + rnd.Next(1500), () => { if (q.Alive && q.Free && !q.Sleeping) { q.Play("look"); EmoteBubble.Show(q, t.Playful > 0.6 ? "note" : t.Brave < 0.35 ? "sweat" : "?"); } });
+                else Later(800 + rnd.Next(2500), () => { if (q.Alive && q.Free && !q.Sleeping) { if (!q.Play("shake")) q.Bop(); Social.Log("otrzasa sie po deszczu: " + Of(q).Name); } });
+            }
+        }
+
+        // w deszczu: strachliwy albo towarzyski przysiada blisko przyjaciela, ciekawski patrzy w niebo
+        bool RainThink(IPet p, List<IPet> all, int now)
+        {
+            if (!Rain.On || !Idle(p, null) || !Cd(p, "deszcz", now, 30000) || rnd.Next(100) >= 40) return false;
+            var t = Of(p);
+            if (t.Brave < 0.45 || t.Social > 0.6)
+            {
+                IPet f = FriendNear(p, all, 0.15, 900);
+                if (f != null) SitBy(p, f, "sit", now); else p.Play("sit_front");
+                return true;
+            }
+            if (t.Curious > 0.5) { p.Play("gaze"); EmoteBubble.Show(p, "?"); return true; }
+            return false;
         }
     }
 

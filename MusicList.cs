@@ -177,8 +177,20 @@ namespace Owieczka
             var files = XmasMusic.Files.ToArray();
             lv.BeginUpdate();
             lv.Items.Clear();
+            lv.Groups.Clear();
+            bool grouped = Array.Exists(files, f => XmasMusic.CategoryOf(f) != "");     // podfoldery = grupy na liscie (Kolędy, Piosenki świąteczne)
             for (int i = 0; i < files.Length; i++)
-                lv.Items.Add(new ListViewItem(new[] { (i + 1).ToString(), XmasMusic.TitleOf(files[i]), "" }));
+            {
+                var it = new ListViewItem(new[] { (i + 1).ToString(), XmasMusic.TitleOf(files[i]), "" });
+                if (grouped)
+                {
+                    string cat = XmasMusic.CategoryOf(files[i]);
+                    if (cat == "") cat = "Pozostałe";
+                    var g = lv.Groups[cat] ?? lv.Groups.Add(cat, cat);
+                    it.Group = g;
+                }
+                lv.Items.Add(it);
+            }
             lv.EndUpdate();
             FitColumns();
             shownCount = files.Length; shownTrack = -2;

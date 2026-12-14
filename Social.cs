@@ -56,6 +56,7 @@ namespace Owieczka
     // ------------------------------------------------------- dymki z emocjami
     class EmoteBubble : AlphaForm
     {
+        public static IEnumerable<string> Kinds { get { return icons.Keys; } }
         static readonly Dictionary<string, string[]> icons = new Dictionary<string, string[]>
         {
             { "heart", new[] { ".RR.RR.", "RRRRRRR", "RRRRRRR", ".RRRRR.", "..RRR..", "...R..." } },
@@ -94,10 +95,67 @@ namespace Owieczka
         static readonly Dictionary<string, Bitmap> cache = new Dictionary<string, Bitmap>();
         public static int K = 3;
 
+        // ---- rysunkowe ikony 48x48 (grafika\ikony-emocji.png wkompilowana do programu, atlas 8 x 4 w tej kolejnosci)
+        static readonly string[] artOrder =
+        {
+            "heart", "!", "?", "note", "anger", "zzz", "sweat", "star",
+            "spiral", "apple", "snow", "gift", "cake", "boom", "moon", "kiss",
+            "hug", "blush", "stink", "pee", "poop", "coin", "stick", "stone",
+            "bone", "seed", "gem", "hungry", "ball", "dots", "goal"
+        };
+        static Bitmap artAtlas; static bool artTried;
+        static readonly Dictionary<string, Bitmap> artCache = new Dictionary<string, Bitmap>();
+        public static Bitmap Art(string kind)
+        {
+            if (!artTried)
+            {
+                artTried = true;
+                try { using (var st = typeof(EmoteBubble).Assembly.GetManifestResourceStream("ikony-emocji.png")) if (st != null) artAtlas = new Bitmap(st); }
+                catch (Exception) { artAtlas = null; }
+            }
+            if (artAtlas == null || kind == null) return null;
+            Bitmap b;
+            if (artCache.TryGetValue(kind, out b)) return b;
+            int i = Array.IndexOf(artOrder, kind);
+            if (i < 0) return null;
+            b = artAtlas.Clone(new Rectangle((i % 8) * 48, (i / 8) * 48, 48, 48), PixelFormat.Format32bppArgb);
+            artCache[kind] = b;
+            return b;
+        }
+
+        // dymek z rysunkowa ikona: gladki, zaokraglony, z ogonkiem
+        static Bitmap MakeArt(Bitmap art)
+        {
+            int ic = 9 * K, pad = 2 * K, bw = ic + pad * 2, bh = ic + pad * 2, tail = 3 * K;
+            var b = new Bitmap(bw + 2, bh + tail + 2, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(b))
+            using (var path = new System.Drawing.Drawing2D.GraphicsPath())
+            using (var pen = new Pen(Color.FromArgb(40, 36, 50), Math.Max(1.5f, K * 0.6f)))
+            {
+                g.Clear(Color.Transparent);
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                float r = 3.2f * K, x0 = 1, y0 = 1, x1 = bw - 1, y1 = bh - 1, cx = bw / 2f;
+                path.AddArc(x0, y0, r * 2, r * 2, 180, 90);
+                path.AddArc(x1 - r * 2, y0, r * 2, r * 2, 270, 90);
+                path.AddArc(x1 - r * 2, y1 - r * 2, r * 2, r * 2, 0, 90);
+                path.AddLine(cx + 1.4f * K, y1, cx, y1 + tail);
+                path.AddLine(cx, y1 + tail, cx - 1.4f * K, y1);
+                path.AddArc(x0, y1 - r * 2, r * 2, r * 2, 90, 90);
+                path.CloseFigure();
+                g.FillPath(Brushes.White, path);
+                g.DrawPath(pen, path);
+                g.DrawImage(art, new Rectangle(pad + 1, pad + 1, ic, ic));
+            }
+            return b;
+        }
+
         static Bitmap Make(string kind)
         {
             Bitmap b;
             if (cache.TryGetValue(kind, out b)) return b;
+            var art = Art(kind);
+            if (art != null) { b = MakeArt(art); cache[kind] = b; return b; }
             var rows = icons[kind];
             int iw = 0;
             foreach (var r in rows) iw = Math.Max(iw, r.Length);
@@ -173,12 +231,22 @@ namespace Owieczka
         public static void Hide(IPet p) { EmoteBubble old; if (p != null && active.TryGetValue(p, out old) && !old.IsDisposed) old.Close(); }
         public static Size IconSize(string kind)
         {
+            if (Art(kind) != null) return new Size(8, 8);
             string[] rows; if (!icons.TryGetValue(kind ?? "", out rows)) rows = icons["?"];
             int w = 0; foreach (var r in rows) w = Math.Max(w, r.Length);
             return new Size(w, rows.Length);
         }
         public static void PaintIcon(Graphics g, string kind, int x0, int y0, int k)
         {
+            var art = Art(kind);
+            if (art != null)
+            {
+                var im = g.InterpolationMode;
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.DrawImage(art, new Rectangle(x0, y0, 8 * k, 8 * k));
+                g.InterpolationMode = im;
+                return;
+            }
             string[] rows; if (!icons.TryGetValue(kind ?? "", out rows)) rows = icons["?"];
             for (int y = 0; y < rows.Length; y++)
                 for (int x = 0; x < rows[y].Length; x++)
@@ -236,6 +304,7 @@ namespace Owieczka
         public static void Log(string what)
         {
             Owieczka.Life.SoulLog(what);
+            Lab.Log(what);
             if (LogPath == null) return;
             try { System.IO.File.AppendAllText(LogPath, DateTime.Now.ToString("HH:mm:ss.f") + "  " + what + "\r\n"); }
             catch (Exception) { }
@@ -279,6 +348,7 @@ namespace Owieczka
         {
             int now = Environment.TickCount;
             var all = pets();
+            all.RemoveAll(Lab.Holds);           // zwierzaki wstrzymane w laboratorium nie biora udzialu w zyciu
 
             FallMeter(all, now);
             DropWatch(all);
@@ -421,9 +491,11 @@ namespace Owieczka
                 if (r < cuddle) { a.FaceTo(toB); b.FaceTo(-toB); a.Cuddle(); b.Cuddle(); EmoteBubble.Show(a, "heart"); EmoteBubble.Show(b, "heart"); Life.Bond(a, b, 0.15); Life.Cheer(a, 0.08); Life.Cheer(b, 0.08); return "przytulanie"; }
                 if (r < hop) { a.HopOver(toB, jumpDist + Math.Abs(dx)); EmoteBubble.Show(a, "note"); Life.Bond(a, b, 0.03); return "przeskok"; }
                 if (r < ride && a.JumpOnto(b)) { EmoteBubble.Show(a, "star"); EmoteBubble.Show(b, tb.Brave > 0.5 ? "note" : "sweat"); Life.Bond(a, b, tb.Brave > 0.5 ? 0.06 : -0.04); return "wskakuje na plecy"; }
+                if (r < ride) { string inv = Life.Invite(a, b, toB); if (inv != null) return inv; }      // bez wskakiwania: zaproszenie do zabawy
                 a.TurnAround(); b.TurnAround();
                 EmoteBubble.Show(a, ta.Happy < 0.4 ? "anger" : "sweat");
                 Life.Bond(a, b, -0.06);
+                if (ta.Happy < 0.4) Life.Offend(a, b, 0.2); else if (tb.Happy < 0.4) Life.Offend(b, a, 0.2);
                 return "zderzenie, zawracaja";
             }
             if (aFacesB || bFacesA)
@@ -437,8 +509,9 @@ namespace Owieczka
                 int scare = turn + (int)(5 + (1 - tf.Brave) * 30);
                 if (r < hop) { back.HopOver(dir, jumpDist + Math.Abs(dx)); EmoteBubble.Show(back, "note"); return "przeskok przez plecy"; }
                 if (r < ride && back.JumpOnto(front)) { EmoteBubble.Show(back, "star"); EmoteBubble.Show(front, "?"); Life.Bond(a, b, 0.04); return "wskakuje na plecy"; }
+                if (r < ride) { string inv = Life.Invite(back, front, dir); if (inv != null) return inv; }  // bez wskakiwania: zaproszenie do zabawy
                 if (r < turn) { back.TurnAround(); EmoteBubble.Show(back, "?"); return "zawraca"; }
-                if (r < scare) { front.Startle(dir); EmoteBubble.Show(front, "!"); Life.Bond(a, b, -0.03); Life.Cheer(front, -0.05); return "wystraszony ucieka"; }
+                if (r < scare) { front.Startle(dir); EmoteBubble.Show(front, "!"); Life.Bond(a, b, -0.03); Life.Cheer(front, -0.05); Life.Offend(front, back, 0.3); return "wystraszony ucieka"; }
                 back.FaceTo(dir); front.FaceTo(-dir); back.Greet(); front.Greet();
                 EmoteBubble.Show(back, "heart"); EmoteBubble.Show(front, "heart");
                 Life.Bond(a, b, 0.1);
@@ -452,6 +525,17 @@ namespace Owieczka
                 return "odwracaja sie i witaja";
             }
             return null;
+        }
+
+        // berek na zyczenie (np. po przyjetym zaproszeniu do zabawy)
+        public bool StartChase(IPet a, IPet b)
+        {
+            if (chaser != null || a == b || !a.Free || !b.Free || a.Sleeping || b.Sleeping || !SameLevel(a, b)) return false;
+            int now = Environment.TickCount;
+            chaser = a; runner = b; chaseUntil = now + 12000; chaseSwaps = 0; chaseNudge = 0; chaseGrace = now + 800;
+            EmoteBubble.Show(a, "!"); EmoteBubble.Show(b, "!");
+            Log("berek: " + a + " goni " + b);
+            return true;
         }
 
         void ChaseTick(int now)

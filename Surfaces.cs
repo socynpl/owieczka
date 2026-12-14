@@ -330,6 +330,7 @@ namespace Owieczka
             return Screen.FromPoint(new Point(cx, feet - 1)).WorkingArea.Bottom;
         }
 
+        public static readonly bool PetsCanStack = false;
         public static Support FloorSupport(int y) { return new Support { Kind = Support.Floor, Y = y, Stamp = Environment.TickCount, Label = "pasek zadań" }; }
 
         // Wszystkie widoczne odcinki krawedzi, na ktore zwierzak moglby wejsc (do ledow).
@@ -451,7 +452,8 @@ namespace Owieczka
                 bestY = l.Y;
             }
 
-            foreach (var p in World.Pets())
+            // zwierzaki nie staja na sobie nawzajem (ani nie spia na koledze): przelatuja obok i laduja nizej
+            if (PetsCanStack) foreach (var p in World.Pets())
             {
                 if (p == self || !p.Grounded || p.SupportMount == self) continue;
                 int top = p.TopY, hw = PlatformHalf(p);

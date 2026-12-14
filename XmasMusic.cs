@@ -31,8 +31,12 @@ namespace Owieczka
         {
             try
             {
+                // takze podfoldery (Kolędy, Piosenki świąteczne...); folder "nieuzywane" pomijany
+                string skip = Path.DirectorySeparatorChar + "nieuzywane" + Path.DirectorySeparatorChar;
                 files = Directory.Exists(Folder)
-                    ? Directory.GetFiles(Folder).Where(f => f.EndsWith(".mid", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".midi", StringComparison.OrdinalIgnoreCase))
+                    ? Directory.GetFiles(Folder, "*", SearchOption.AllDirectories)
+                        .Where(f => f.EndsWith(".mid", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".midi", StringComparison.OrdinalIgnoreCase))
+                        .Where(f => f.Substring(Folder.Length).IndexOf(skip, StringComparison.OrdinalIgnoreCase) < 0)
                         .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList()
                     : new List<string>();
             }
@@ -49,6 +53,14 @@ namespace Owieczka
             string n = Path.GetFileNameWithoutExtension(path);
             if (n.Length > 3 && char.IsDigit(n[0]) && char.IsDigit(n[1]) && (n[2] == ' ' || n[2] == '-' || n[2] == '_')) n = n.Substring(3);
             return n.Replace('_', ' ').Trim();
+        }
+
+        // rodzaj utworu = nazwa podfolderu w "muzyka" ("Kolędy", "Piosenki świąteczne"); "" gdy plik lezy wprost w "muzyka"
+        public static string CategoryOf(string path)
+        {
+            string d = Path.GetDirectoryName(path) ?? "";
+            if (string.Equals(d.TrimEnd(Path.DirectorySeparatorChar), Folder.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)) return "";
+            return d.Length > Folder.Length ? d.Substring(Folder.Length).Trim(Path.DirectorySeparatorChar) : "";
         }
 
         // dlugosc utworu bez grania (do listy utworow); -1 gdy plik zly

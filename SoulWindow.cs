@@ -129,7 +129,7 @@ namespace Owieczka
                 case 2:
                 {
                     double[] tr = { t.Energy, t.Social, t.Brave, t.Playful, t.Curious, t.Greedy };
-                    L("Mowa: etap " + Stage(m) + " z 5 (" + StageNames[Stage(m)] + "), głos: " + VoiceNames[Math.Max(0, m.Voice)] + (num ? " " + (m.Variant == 0 ? "A" : "B") + ", wypowiedzi: " + m.Said : ""));
+                    L("Mowa: poziom " + StageToLevel(Stage(m)) + " z " + Levels + " (" + StageName(Stage(m)) + (m.SpeechLock > 0 ? ", zablokowany w sterowniku zwierzaków" : "") + "), głos: " + VoiceNames[Math.Max(0, m.Voice)] + (num ? " " + (m.Variant == 0 ? "A" : "B") + ", wypowiedzi: " + m.Said : ""));
                     L("");
                     L("Co myślę o sobie            a jak jest naprawdę");
                     for (int i = 0; i < 6; i++) L((traitNames[i] + "               ").Substring(0, 14) + Bar10(m.Self[i]) + "   " + Bar10(tr[i]) + (num ? "   " + m.Self[i].ToString("0.00", IC) + " / " + tr[i].ToString("0.00", IC) : ""));

@@ -101,6 +101,12 @@ namespace Owieczka
         public DateTime LastSeen = DateTime.MinValue, LastLetter = DateTime.MinValue;
         public string LastDream = ""; public bool DreamBad;
 
+        // humor dnia (jak sie spalo) i mapa miejsc: gdzie bylo dobrze, a gdzie zle (pasy szerokosci ekranu, tylko podloga)
+        public double DayMood; public DateTime DayAt = DateTime.MinValue;
+        public int SpeechLock;             // zablokowany poziom mowy 1-4 (0 = rosnie sam); zdjac mozna w sterowniku zwierzakow
+        public const int PlaceN = 32;
+        public readonly double[] Places = new double[PlaceN];
+
         public double Valence { get { double v = 0; for (int i = 0; i < NE; i++) v += Emo[i] * EmoVal[i]; return Math.Max(-1, Math.Min(1, v)); } }
         public int TopEmo { get { int b = -1; double bv = 0.25; for (int i = 0; i < NE; i++) if (Emo[i] > bv) { bv = Emo[i]; b = i; } return b; } }
         public bool Bold { get { return T.Brave * 0.6 + T.Playful * 0.4 >= 0.5; } }
@@ -192,6 +198,7 @@ namespace Owieczka
             // --- gospodarstwo
             PT("marznie: ", "zimno", .4, -.5, "", "marz[łem|łam]", "{kto} marz<ł|ła>", "snow");
             PT("grzeje sie przy ognisku: ", "ognisko", .3, .5, "", "grza[łem|łam] się przy ognisku", "{kto} grza<ł|ła> się przy ognisku", "boom");
+            PT("skacze po kaluzy: ", "kaluza", .3, .5, "", "skaka[łem|łam] po kałużach", "{kto} skaka<ł|ła> po kałużach", "note");
             PT("odpala rakietke: ", "rakietka", .5, .6, "L", "odpali[łem|łam] fajerwerk", "{kto} odpali<ł|ła> fajerwerk", "boom");
             PT("grzeje sie na kocyku: ", "kocyk_grzanie", .3, .4, "", "grza[łem|łam] się na kocyku", "{kto} grza<ł|ła> się na kocyku", "heart");
             PT("spi pod kocykiem: ", "kocyk", .3, .5, "", "spa[łem|łam] pod kocykiem", "{kto} spa<ł|ła> pod kocykiem", "zzz");
@@ -221,6 +228,12 @@ namespace Owieczka
             PT("zdobyl szczyt: ", "szczyt", .6, .6, "A", "zdoby[łem|łam] szczyt", "{kto} zdoby<ł|ła> szczyt", "goal");
             PT("spacer po kablu lampek: ", "kabel", .3, .4, "", "chodzi[łem|łam] po kablu lampek", "{kto} chodzi<ł|ła> po kablu lampek", "star");
             PT("psotnik przelaczyl lampki: ", "psota", .3, .4, "", "przełączy[łem|łam] lampki dla psoty", "{kto} przełączy<ł|ła> lampki dla psoty", "star");
+            // --- zywsze zachowania: dasy, zabawa, deszcz
+            PT("dasy: ", "dasy", .45, -.4, "", "obrazi[łem|łam] się na {kogo}", "{kto} obrazi<ł|ła> się na {kogo}", "anger");
+            PT("wspolna zabawa: ", "zabawa", .35, .5, "", "bawi[łem|łam] się z {z_kim}", "{kto} bawi<ł|ła> się z {z_kim}", "note");
+            PT("odmowa zabawy: ", "odmowa_zabawy", .3, -.3, "", "nie mia[łem|łam] ochoty bawić się z {z_kim}", "{kto} nie chcia<ł|ła> się bawić z {z_kim}", "dots");
+            PT("zaczyna padac deszcz", "deszcz", .5, .1, "N", null, "zaczął padać deszcz", "sweat");
+            PT("przestaje padac", "deszcz_ustal", .3, .2, "N", null, "deszcz przestał padać", "note");
             // --- zdarzenia zglaszane przez sama dusze (bez wpisu w dzienniku)
             PT(null, "spotkanie", .15, .3, "", "spotka[łem|łam] się z {z_kim}", "{kto} spotka<ł|ła> się z {z_kim}", "heart");
             PT(null, "przytulenie", .4, .6, "", "przytula[łem|łam] się z {z_kim}", "{kto} przytula<ł|ła> się z {z_kim}", "hug");
@@ -241,6 +254,9 @@ namespace Owieczka
             PT(null, "przyjazn", .8, .7, "", "zaprzyjaźni[łem|łam] się z {z_kim}", "{kto} zaprzyjaźni<ł|ła> się z {z_kim}", "heart");
             PT(null, "pierwszy_dzien", .9, .5, "", "zobaczy[łem|łam] ten ekran pierwszy raz", null, "star");
             PT(null, "pamiatka", .6, .5, "", "zatrzyma[łem|łam] sobie pamiątkę", null, "gem");
+            PT(null, "wyspany", .3, .5, "", "obudzi[łem|łam] się wyspan[y|a] i w dobrym humorze", "{kto} obudzi<ł|ła> się w dobrym humorze", "star");
+            PT(null, "niewyspany", .3, -.4, "", "wsta[łem|łam] niewyspan[y|a] i nie w humorze", "{kto} wsta<ł|ła> lewą łapą", "anger");
+            PT(null, "rozlaka", .5, .6, "", "spotka[łem|łam] {kogo} po długiej rozłące", "{kto} spotka<ł|ła> {kogo} po długiej rozłące", "hug");
             SoulDataInit();
         }
 
@@ -357,10 +373,11 @@ namespace Owieczka
                 {
                     int dx = subject.CX - p.CX;
                     if (Math.Abs(subject.Feet - p.Feet) > 60 || Math.Abs(dx) > 800) continue;
-                    bool looks = dx == 0 || Math.Sign(dx) == p.Facing;
-                    if (!looks && !pc.Loud) continue;
-                    if (!looks) p.FaceTo(Math.Sign(dx));                        // slyszy, ze cos sie stalo - odwraca sie
-                    role = looks ? 0.5 : 0.3;
+                    bool looks = dx == 0 || Math.Sign(dx) == p.Facing, turned = false;
+                    if (!looks && !pc.Loud) { if (!Gawk(p, dx, pc, false)) continue; turned = true; }      // katem oka: czasem sie odwraca
+                    else if (!looks) p.FaceTo(Math.Sign(dx));                   // slyszy, ze cos sie stalo - odwraca sie
+                    else Gawk(p, dx, pc, true);
+                    role = looks ? 0.5 : turned ? 0.4 : 0.3;
                 }
                 double seen; m.Seen.TryGetValue(pc.Type, out seen);
                 double nov = 1 / (1 + seen * 0.6);
@@ -378,6 +395,9 @@ namespace Owieczka
             soulTickAt = now;
             if (!soulStarted) { soulStarted = true; soulStartAt = now; SoulLoad(); }
             foreach (var p in all) MindOf(p);
+            // jednorazowe rozdanie poziomow mowy obecnym zwierzakom uzytkownika (14.12.2026) - wylaczone przed publikacja,
+            // zeby nie blokowalo poziomow u osob aktualizujacych program
+            // if (!speechStartDone && now - soulStartAt > 5000 && all.Count > 0) SpeechStartLevels(all);
             SoulDepartures(all);
 
             // pogoda jako zdarzenia swiata
@@ -437,6 +457,8 @@ namespace Owieczka
             if (HasValue(m, "wolność") && ty == "potrzasanie") g -= 0.2;
             if (ty == "fajerwerki" && !m.Fears.Contains("huk")) g = 0.6;
             if (ty == "kapiel" && m.Fears.Contains("kąpiel")) g = -0.4;
+            if (ty == "odmowa_zabawy" && self) g *= 0.2;              // odmawiajacy nie przezywa tego mocno
+            if (ty == "deszcz") g =t.Playful > 0.6 ? 0.45 : t.Brave < 0.3 || HasValue(m, "spokój") ? -0.3 : 0.05;     // psotnik sie cieszy, strachliwy niepokoi
 
             // strach: zdarzenie grozne albo trafia w lek zwierzaka
             bool fear = pc.Info.Has('F') && g < 0 || pc.Loud && m.Fears.Contains("huk")
@@ -474,6 +496,7 @@ namespace Owieczka
                 if (ty == "glaskanie" || ty == "drapanie" || ty == "prosba_ok" || ty == "przytulenie" || ty == "kocyk") { m.Warmth = Math.Min(1, m.Warmth + 0.04); m.Stress = Math.Max(0, m.Stress - 0.03); }
             }
             if (self && (pc.Info.Me != null)) { m.LastDeed = ty; m.LastDeedAt = now; }
+            if (e >= 0 && (self || target || world) && inten > 0.3) PlaceMark(p, m, Mind.EmoVal[e] * inten);     // to miejsce bedzie sie dobrze albo zle kojarzyc
 
             Remember(p, m, pc, self || target ? "ja" : "widz", e, inten, sal);
             BeliefPercept(p, m, pc, self, target, e, inten);

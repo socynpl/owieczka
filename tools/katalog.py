@@ -20,7 +20,7 @@ def uri(im, lossless=True, q=85, maxw=None):
 
 PL = {'idle': 'stoi', 'walk': 'chodzi', 'run': 'biegnie', 'turn': 'obraca się', 'wave': 'macha', 'jump': 'podskakuje',
       'look': 'rozgląda się', 'wait': 'czeka', 'review': 'ogląda z bliska', 'fall': 'spada', 'land': 'ląduje', 'drag': 'niesiony',
-      'stomp': 'tupie', 'leap': 'skacze', 'sniff': 'węszy', 'sleep': 'śpi', 'eat': 'je', 'curl': 'zwija się', 'greet': 'wita się',
+      'stomp': 'tupie', 'leap': 'skacze', 'sniff': 'węszy', 'sleep': 'śpi', 'eat': 'je', 'curl': 'zwija się', 'lie': 'leży', 'sit_front': 'siedzi przodem', 'sit': 'siedzi bokiem', 'greet': 'wita się',
       'dizzy': 'kręci mu się w głowie', 'hug': 'przytula', 'kiss': 'całuje', 'pee': 'siusiu', 'poop': 'kupka', 'throw': 'rzuca',
       'hit': 'oberwał', 'shy': 'wstydzi się', 'shake': 'otrzepuje się', 'stink': 'czuje smrodek', 'bury': 'zakopuje', 'kick': 'kopie',
       'dance': 'tańczy', 'ask': 'pyta', 'talk': 'mówi', 'think': 'myśli', 'nod': 'kiwa głową (tak)', 'headshake': 'kręci głową (nie)',
@@ -112,8 +112,13 @@ parts.append('<div class="grid wide">%s</div><h3>Kable</h3><div class="grid wide
 end()
 
 section('ikonki', 'Ikonki nad głową i drobiazgi',
-        'Ikonki pokazują emocje i myśli zwierzaków w dymku nad głową. Są pikselowe (6–8 punktów), w powiększeniu 6×. Drobiazgi to małe okienka, które pojawiają się w czasie zabaw.')
+        'Ikonki pokazują emocje i myśli zwierzaków w dymku nad głową. Rysowane w dymku z pliku grafika/ikony-emocji.png. Drobiazgi to małe okienka, które pojawiają się w czasie zabaw.')
 parts.append('<div class="grid icons">%s</div><h3>Drobiazgi</h3><div class="grid">%s</div>' % (code_cells('ikonki', 80), code_cells('drobiazgi', 160)))
+end()
+
+section('pogoda', 'Pogoda: śnieg i deszcz',
+        'Wygląd płatków śniegu do wyboru w menu Ozdoby → Śnieg → Wygląd płatków (rysowane w kodzie, Snow.cs). Do tego grafiki deszczu z parasolkami (grafika/pogoda.png, Pogoda.cs).')
+parts.append('<div class="grid wide">%s</div>' % code_cells('pogoda', 360))
 end()
 
 # ------------------------------------------------------------------ pliki graficzne
@@ -140,29 +145,28 @@ parts.append('</div>'); end()
 # ------------------------------------------------------------------ propozycje
 PROP = [
  ('Animacje, których program już używa, a zwierzakom ich brakuje', [
-  ('wysoki', 'Leżenie (lie)', 'Wszystkie zwierzaki z arkuszami', 'Program prosi o nie, gdy jest gorąco i przy długim czekaniu (Behaviors.cs). Teraz zwierzak zamiast tego zasypia albo stoi.', 'Profil, 4–6 klatek: kładzie się, oddycha, mruga.'),
-  ('wysoki', 'Siedzenie (sit)', 'Wszystkie zwierzaki z arkuszami', 'Program prosi o nią po zawrotach głowy i przy odpoczynku, a żaden zwierzak z arkuszem nie ma takiej pozy.', 'Przód i profil, 4 klatki.'),
-  ('średni', 'Gesty Duszy dla realistycznego Tuptusia', 'Tuptuś realistyczny', 'Brakuje: mówi, kiwa głową, smutek, duma, szepcze, słucha. Rysunkowy Tuptuś ma już wszystkie.', 'Jak zestaw z 6 animacjami od ChatGPT: osobne klatki 192×208.'),
+  ('średni', 'Gesty Duszy i pozy dla realistycznego Tuptusia', 'Tuptuś realistyczny', 'Brakuje: mówi, kiwa głową, smutek, duma, szepcze, słucha, leży, siedzi bokiem i siedzi przodem. Bela, Mruczek, Rudka i rysunkowy Tuptuś mają już wszystkie.', 'Jak zestaw z 6 animacjami od ChatGPT: osobne klatki 192×208.'),
  ]),
  ('Ruchy, które dziś są zastępowane innymi', [
   ('wysoki', 'Schodzenie z wysokości', 'Wszyscy', 'Gdy zwierzak sam schodzi z okna, powoli opada, przebierając nogami jak w chodzie. Lepiej wyglądałoby zsuwanie się albo wspinanie w dół.', 'Tył albo profil, 4 klatki w pętli.'),
   ('wysoki', 'Ból po zrzuceniu', 'Wszyscy', 'Po upadku z dużej wysokości zwierzak tylko ma zawroty głowy i ikonkę spirali. Brakuje lądowania na pupie, rozcierania guza i łez.', '6 klatek z przodu.'),
-  ('średni', 'Kąpiel w balii', 'Wszyscy', 'Balia z wodą i kaczuszką stoi na pulpicie, ale nie widać zwierzaka w środku.', 'Zwierzak siedzący w wodzie (bez dolnej części), 4 klatki, piana.'),
-  ('średni', 'Grzanie się przy ognisku', 'Wszyscy', 'Zwierzaki przy ognisku pamiętają, że się grzały, ale stoją zwyczajnie.', 'Profil, łapki wyciągnięte do ognia, 4 klatki.'),
-  ('średni', 'Ubieranie choinki i budowa domku', 'Wszyscy', 'Zwierzaki wieszają ozdoby i budują domek, ale robią to zwykłymi gestami.', 'Wspinanie się na palce z bombką; niesienie deski; stukanie młotkiem.'),
+  ('średni', 'Kąpiel w balii', 'Wszyscy', 'Balia z wodą i kaczuszką stoi na pulpicie, ale zwierzaka nie widać w środku: tylko otrząsa się obok.', 'Zwierzak siedzący w wodzie (bez dolnej części), 4 klatki, piana.'),
+  ('średni', 'Ubieranie choinki i budowa domku', 'Wszyscy', 'Zwierzaki wieszają ozdoby i budują domek, ale robią to gestem zakopywania.', 'Wspinanie się na palce z bombką; niesienie deski; stukanie młotkiem.'),
+  ('niski', 'Grzanie się przy ognisku', 'Wszyscy', 'Przy ognisku zwierzaki już siadają, ale nie wyciągają łapek do ognia.', 'Profil, łapki wyciągnięte do ognia, 4 klatki.'),
   ('niski', 'Podlewanie rośliny', 'Wszyscy', 'Roślina rośnie i można ją podlać, ale bez widocznej konewki.', 'Konewka jako część plus 4 klatki podlewania.'),
+ ]),
+ ('Gotowe grafiki, których program jeszcze nie używa', [
+  ('wysoki', 'Arkusz przedmiotów 4×4', 'Przedmioty', 'grafika/przedmioty-4x4.png ma rysunkowe miski (z karmą, pustą i z wodą), kuwetę, budę, balię z pianą, choinkę w doniczce, prezenty, sanki, flagę, medale, bębenek, dzwonki, ramkę i bałwana. Miska i balia nadal są rysowane w kodzie.', 'Nic nie trzeba rysować: wyciąć pola 256×256 i podpiąć w Props.cs.'),
+  ('niski', 'Ikonki skarbów w oknie skrzyni', 'Ikonki przedmiotów', 'Atlas ikony-emocji.png ma już rysunkowe monetę, patyk, kamień, kość, kiełek i kryształ (w dymkach), ale okno skrzyni rysuje proste kształty. Brakuje tylko ikonki wełny.', '1 ikona 48×48 (wełna); reszta to podpięcie atlasu.'),
  ]),
  ('Przedmioty w stylu rysunkowym', [
   ('wysoki', 'Kocyk', 'Przedmiot', 'Dziś to płaski pasek w kratkę, mało czytelny. Przydałby się kocyk z fałdami, także w wersji, na której śpi zwierzak.', 'Około 46×30 punktów w programie; rysunek 4× większy.'),
   ('wysoki', 'Ognisko', 'Przedmiot', 'Płomienie i żar są rysowane prostymi plamami. Rysunkowe płomienie (6–8 klatek) pasowałyby do zwierzaków.', 'Polana, kamienie i osobny pasek płomieni.'),
   ('średni', 'Domek', 'Przedmiot', 'Wnętrze jest szarym prostokątem. Brakuje drzwi, wnętrza z posłaniem i światła w okienku nocą.', '9 etapów budowy jak teraz, plus wnętrze.'),
-  ('średni', 'Komplet pozostałych przedmiotów', 'Przedmioty', 'Miska, balia z kaczuszką, skrzynia, roślina (4 etapy i jabłka), bączek, kret handlarz, list i jabłko są rysowane w kodzie, innym stylem niż zwierzaki.', 'Jeden zestaw w stylu Rudki i Mruczka, PNG z przezroczystym tłem.'),
-  ('niski', 'Skarby', 'Ikonki przedmiotów', 'Patyk, kamień, moneta, kość, nasiono, wełna i kryształ. Teraz to proste kształty.', '7 ikon 64×64.'),
+  ('średni', 'Pozostałe przedmioty', 'Przedmioty', 'Skrzynia, roślina (4 etapy i jabłka), bączek, kret handlarz, list i jabłko są rysowane w kodzie, innym stylem niż zwierzaki. Miski i balię ma już arkusz przedmiotów 4×4.', 'Jeden zestaw w stylu Rudki i Mruczka, PNG z przezroczystym tłem.'),
  ]),
- ('Ikonki i dodatki', [
-  ('średni', 'Ikonki emocji w stylu rysunkowym', 'Dymki nad głową', 'Pikselowe ikonki (serce, złość, pot, zzz, gwiazdka, spirala, nuta, pytajnik i inne, razem 31) wyglądają inaczej niż rysunkowe zwierzaki.', '31 ikon 48×48, grube obrysy jak u postaci.'),
-  ('średni', 'Czapki i szaliki dla każdej postaci', 'Dodatki', 'Czapka Mikołaja jest dorysowywana automatycznie na sylwetce i nie zawsze dobrze siedzi. Szaliki ma tylko Tuptuś (przemalowywany).', 'Czapka z przodu i z profilu dla każdej postaci; szalik osobno.'),
-    ('niski', 'Deszcz i parasolki', 'Pogoda', 'Program ma deszcz, ale zwierzaki na niego nie reagują wyglądem.', 'Parasolka jako część, krople, kałuże.'),
+ ('Dodatki', [
+  ('niski', 'Szaliki dla każdej postaci', 'Dodatki', 'Czapki są już rysunkowe dla wszystkich czworga (grafika/czapki.png). Szalik ma tylko Tuptuś, przemalowywany na wybrany kolor.', 'Szalik z przodu i z profilu dla każdej postaci.'),
  ]),
 ]
 section('propozycje', 'Propozycje brakujących grafik',

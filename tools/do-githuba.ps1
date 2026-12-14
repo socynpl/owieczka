@@ -15,7 +15,7 @@ foreach ($pat in '*.cs', '*.png') {
     Get-ChildItem -LiteralPath $dst -File -Filter $pat | Where-Object { -not (Test-Path -LiteralPath (Join-Path $src $_.Name)) } | Remove-Item -Force
 }
 # cale foldery (lustrzana kopia w obrebie danego podfolderu)
-foreach ($d in 'brzmienia', 'grafika', 'grafika-wzory', 'muzyka', 'tools') {
+foreach ($d in 'brzmienia', 'dzwieki', 'grafika', 'grafika-wzory', 'muzyka', 'tools') {
     if (Test-Path -LiteralPath (Join-Path $src $d)) { robocopy (Join-Path $src $d) (Join-Path $dst $d) /MIR /NFL /NDL /NJH /NJS /NP | Out-Null }
     elseif (Test-Path -LiteralPath (Join-Path $dst $d)) { Remove-Item -LiteralPath (Join-Path $dst $d) -Recurse -Force }     # folder usuniety z projektu
 }

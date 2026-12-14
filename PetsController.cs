@@ -23,7 +23,7 @@ namespace Owieczka
         bool dragging; Point dragOff;
         int kind;
 
-        const int BW = 330, BH = 566;
+        const int BW = 330, BH = 600;
 
         public PetsController(SheepApp app)
         {
@@ -129,6 +129,29 @@ namespace Owieczka
             btns.Add(new Btn { Id = "tag", R = R(117, 460, 96, 30), Do = () => app.CursorTag() });
             btns.Add(new Btn { Id = "snowfight", R = R(220, 460, 96, 30), Do = () => { app.SnowFight(); Changed(); } });
             btns.Add(new Btn { Id = "lights", R = R(220, 384, 96, 30), Do = () => { Lights.ShowController(!Lights.ControllerShown, app.SaveAll); Changed(); } });
+            // mowa: blokada poziomu mowy (dla zwierzakow wybranego gatunku albo wszystkich)
+            btns.Add(new Btn { Id = "speech", R = R(84, 564, 132, 26), Do = () =>
+            {
+                var life = Social.Instance != null ? Social.Instance.Life : null; bool locked;
+                if (life == null || life.SpeechLevelOfKind(Kind, out locked) < 0) return;
+                life.SetSpeechLock(Kind, !locked); Invalidate();
+            } });
+            btns.Add(new Btn { Id = "speechall", R = R(226, 564, 90, 26), Do = () =>
+            {
+                var life = Social.Instance != null ? Social.Instance.Life : null;
+                if (life == null) return;
+                bool any = AnySpeechLocked();
+                foreach (var kk in app.Kinds()) { bool l; if (life.SpeechLevelOfKind(kk, out l) >= 0) life.SetSpeechLock(kk, !any); }
+                Invalidate();
+            } });
+        }
+
+        bool AnySpeechLocked()
+        {
+            var life = Social.Instance != null ? Social.Instance.Life : null;
+            if (life == null) return false;
+            foreach (var k in app.Kinds()) { bool l; if (life.SpeechLevelOfKind(k, out l) >= 0 && l) return true; }
+            return false;
         }
 
         bool AllPermanent() { foreach (var k in app.Kinds()) if (!PetLook.IsPermanent(k)) return false; return true; }
@@ -334,6 +357,17 @@ namespace Owieczka
                 Button(g, "tag", false, Color.Empty); Label(g, "Berek", Find("tag").R, fBtn, white, StringAlignment.Center);
                 Button(g, "snowfight", app.SnowFightOn, Color.FromArgb(255, 60, 110, 190)); Label(g, "Śnieżki!", Find("snowfight").R, fBtn, white, StringAlignment.Center);
                 Button(g, "lights", Lights.ControllerShown, Color.FromArgb(255, 200, 50, 140)); Label(g, "Lampki…", Find("lights").R, fBtn, white, StringAlignment.Center);
+
+                // mowa: poziom 1-4 i blokada
+                Label(g, "Mowa", new RectangleF(14 * u, 564 * u, 70 * u, 26 * u), fBtn, dim, StringAlignment.Near);
+                var life = Social.Instance != null ? Social.Instance.Life : null;
+                bool sLocked = false;
+                int lvl = life != null ? life.SpeechLevelOfKind(k, out sLocked) : -1;
+                Button(g, "speech", sLocked, Color.FromArgb(255, 150, 90, 200), lvl >= 0);
+                Label(g, lvl < 0 ? "brak na ekranie" : "Poziom " + lvl + (sLocked ? ": zablokowany" : ": rośnie"), Find("speech").R, fBtn, lvl >= 0 ? white : off, StringAlignment.Center);
+                bool anyLock = AnySpeechLocked();
+                Button(g, "speechall", anyLock, Color.FromArgb(255, 150, 90, 200));
+                Label(g, anyLock ? "Odblokuj" : "Zablokuj", Find("speechall").R, fSmall, white, StringAlignment.Center);
             }
         }
 

@@ -33,7 +33,9 @@ namespace Owieczka
         class Flake
         {
             public double X, Y, Vy, Phase, Sway;
-            public int Size;                 // indeks sprite'a
+            public int Size;                 // rozmiar 0..5
+            public int Set;                  // zestaw sprite'ow (styl; w stylu mieszanym rozny dla platkow)
+            public double Rot, RotV;         // obrot (krok w zestawie) i jego predkosc
             public bool Settled;
             public IntPtr Owner;             // okno, na ktorym lezy (Zero = pasek zadan)
             public int OwnerTop, Life;       // Life: ile klatek jeszcze polezy
@@ -52,7 +54,23 @@ namespace Owieczka
         readonly List<Rectangle> dirtyOld = new List<Rectangle>(), dirtyNew = new List<Rectangle>();
         readonly Random rnd = new Random();
         readonly Timer timer;
-        int[][] sprites; int[] spriteSize;
+        // zestawy sprite'ow: [zestaw][rozmiar * obroty + obrot], szerokosc kwadratu [zestaw][rozmiar], liczba obrotow [zestaw]
+        int[][][] sets; int[][] setSize; int[] setRots;
+        public static readonly string[] StyleNames = { "Miękkie kropki", "Gwiazdki", "Kryształki", "Puszyste płatki", "Pikselowe", "Mieszane" };
+        public static int Style;
+        public static void SetStyle(int st)
+        {
+            Style = Math.Max(0, Math.Min(StyleNames.Length - 1, st));
+            if (inst != null && !inst.IsDisposed) inst.Restyle();
+        }
+        void Restyle()
+        {
+            MakeSprites();
+            int ns = sets.Length;
+            foreach (var f in flakes) f.Set = rnd.Next(ns);
+            foreach (var f in settled) f.Set = rnd.Next(ns);
+        }
+        int SpN(Flake f) { return setSize[f.Set][f.Size]; }
         long lastT;
         double wind, windTarget;
         int frame;
@@ -111,30 +129,204 @@ namespace Owieczka
             base.OnFormClosed(e);
         }
 
-        // miekkie biale kropki w kilku rozmiarach (premultiplied ARGB)
+        // ---- wyglady platkow (premultiplied ARGB, odcienie szarosci lekko w niebieskim)
         void MakeSprites()
         {
-            double[] radii = { 1.1, 1.5, 2.0, 2.6, 3.3, 4.2 };
-            sprites = new int[radii.Length][]; spriteSize = new int[radii.Length];
+            var list = new List<int>();
+            if (Style == 5) list.AddRange(new[] { 1, 2, 3 });       // mieszane: gwiazdki, krysztalki i puszyste
+            else list.Add(Style);
+            sets = new int[list.Count][][]; setSize = new int[list.Count][]; setRots = new int[list.Count];
+            for (int i = 0; i < list.Count; i++) BuildSet(i, list[i]);
+        }
+
+        static readonly double[] radii = { 1.1, 1.5, 2.0, 2.6, 3.3, 4.2 };
+
+        void BuildSet(int si, int style)
+        {
+            int rots = style == 1 || style == 2 ? 6 : style == 3 ? 4 : 1;
+            sets[si] = new int[radii.Length * rots][]; setSize[si] = new int[radii.Length]; setRots[si] = rots;
+            var vr = new Random(1234 + style);
             for (int i = 0; i < radii.Length; i++)
             {
-                double r = radii[i];
-                int n = (int)Math.Ceiling(r * 2 + 2);
-                var a = new int[n * n];
-                double c = (n - 1) / 2.0;
-                for (int y = 0; y < n; y++)
-                    for (int x = 0; x < n; x++)
+                if (style == 0)
+                {
+                    double r = radii[i];
+                    int n = (int)Math.Ceiling(r * 2 + 2);
+                    var a = new int[n * n];
+                    double c = (n - 1) / 2.0;
+                    for (int y = 0; y < n; y++)
+                        for (int x = 0; x < n; x++)
+                        {
+                            double d = Math.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
+                            double v = Math.Max(0, Math.Min(1, r - d + 0.5));
+                            v = v * v * (3 - 2 * v) * 0.92;
+                            int al = (int)(v * 255);
+                            if (al <= 0) continue;
+                            int col = (int)(al * 0.97);
+                            a[y * n + x] = (al << 24) | (col << 16) | (col << 8) | al;
+                        }
+                    sets[si][i] = a; setSize[si][i] = n;
+                    continue;
+                }
+                double R = style == 4 ? 0 : radii[i] * (style == 2 ? 3.0 : style == 1 ? 1.9 : 2.3);
+                int N = style == 4 ? PixelSize(i) : (int)Math.Ceiling(R * 2 + 4);
+                setSize[si][i] = N;
+                for (int k = 0; k < rots; k++)
+                {
+                    using (var b = new Bitmap(N, N, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
                     {
-                        double d = Math.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
-                        double v = Math.Max(0, Math.Min(1, r - d + 0.5));
-                        v = v * v * (3 - 2 * v) * 0.92;
-                        int al = (int)(v * 255);
-                        if (al <= 0) continue;
-                        int col = (int)(al * 0.97);              // lekko niebieskawa biel
-                        a[y * n + x] = (al << 24) | (col << 16) | (col << 8) | al;
+                        using (var g = Graphics.FromImage(b))
+                        {
+                            g.Clear(Color.Transparent);
+                            float c = N / 2f;
+                            if (style == 1) DrawStar(g, c, (float)R, k * 10f, false);
+                            else if (style == 2) DrawStar(g, c, (float)R, k * 10f, true);
+                            else if (style == 3) DrawFluff(g, c, (float)R, vr);
+                            else DrawPixel(g, i);
+                        }
+                        sets[si][i * rots + k] = ToSprite(b);
                     }
-                sprites[i] = a; spriteSize[i] = n;
+                }
             }
+        }
+
+        // podglad stylu (katalog, laboratorium): wszystkie rozmiary na ciemnym tle, powiekszone z razy
+        public static Bitmap StylePreview(int style, int z)
+        {
+
+            var list = style == 5 ? new[] { 1, 2, 3 } : new[] { style };
+            int cell = 30, cols = radii.Length;
+            var outB = new Bitmap(cols * cell * z, list.Length * cell * z, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(outB))
+            {
+                g.Clear(Color.FromArgb(255, 24, 30, 48));
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                var vr = new Random(1234 + style);
+                for (int row = 0; row < list.Length; row++)
+                    for (int i = 0; i < cols; i++)
+                    {
+                        int st = list[row];
+                        double R = st == 4 ? 0 : radii[i] * (st == 2 ? 3.0 : st == 1 ? 1.9 : st == 3 ? 2.3 : 1);
+                        int N = st == 4 ? PixelSize(i) : st == 0 ? (int)Math.Ceiling(radii[i] * 2 + 2) : (int)Math.Ceiling(R * 2 + 4);
+                        using (var b = new Bitmap(N, N, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                        {
+                            using (var gb = Graphics.FromImage(b))
+                            {
+                                gb.Clear(Color.Transparent); float c = N / 2f;
+                                if (st == 0) { gb.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; float r = (float)radii[i]; using (var br = new SolidBrush(Color.FromArgb(235, 248, 248, 255))) gb.FillEllipse(br, c - r, c - r, r * 2, r * 2); }
+                                else if (st == 1) DrawStar(gb, c, (float)R, i * 10f, false);
+                                else if (st == 2) DrawStar(gb, c, (float)R, i * 10f, true);
+                                else if (st == 3) DrawFluff(gb, c, (float)R, vr);
+                                else DrawPixel(gb, i);
+                            }
+                            int x = (i * cell + (cell - N) / 2) * z, y = (row * cell + (cell - N) / 2) * z;
+                            g.DrawImage(b, new Rectangle(x, y, N * z, N * z));
+                        }
+                    }
+            }
+            return outB;
+        }
+
+        static int PixelSize(int i) { return i < 2 ? 3 : i < 4 ? 5 : 7 + (i - 4) * 7; }
+
+        // biel z delikatnym szarym obrysem (widac je tez na jasnym tle)
+        static int[] ToSprite(Bitmap b)
+        {
+            var r = new int[b.Width * b.Height];
+            for (int y = 0; y < b.Height; y++)
+                for (int x = 0; x < b.Width; x++)
+                {
+                    var c = b.GetPixel(x, y);
+                    if (c.A == 0) continue;
+                    int a = c.A, v = c.B * a / 255, rg = (int)(c.R * 0.97) * a / 255;
+                    r[y * b.Width + x] = (a << 24) | (rg << 16) | (rg << 8) | v;
+                }
+            return r;
+        }
+
+        // szescioramienna gwiazdka; krysztalek ma wiecej odgalezien i szesciokat w srodku
+        static void DrawStar(Graphics g, float c, float R, float angle, bool crystal)
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float w = crystal ? Math.Max(0.7f, R / 11f) : Math.Max(1.1f, R / 4f);
+            using (var halo = new Pen(Color.FromArgb(crystal ? 45 : 90, 120, 140, 170), w + 1.2f))
+            using (var pen = new Pen(Color.FromArgb(255, 250, 252, 255), w))
+            {
+                halo.StartCap = halo.EndCap = pen.StartCap = pen.EndCap = System.Drawing.Drawing2D.LineCap.Round;
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    var p = pass == 0 ? halo : pen;
+                    for (int arm = 0; arm < 6; arm++)
+                    {
+                        double a = (angle + arm * 60) * Math.PI / 180, ca = Math.Cos(a), sa = Math.Sin(a);
+                        g.DrawLine(p, c, c, c + (float)(ca * R), c + (float)(sa * R));
+                        double[] at = crystal ? new[] { 0.3, 0.5, 0.68, 0.84 } : new double[0];
+                        if (!crystal && pass == 1)
+                        {
+                            float d = Math.Max(1.2f, w * 0.9f), ex = c + (float)(ca * R), ey = c + (float)(sa * R);
+                            using (var br = new SolidBrush(Color.FromArgb(255, 250, 252, 255))) g.FillEllipse(br, ex - d, ey - d, d * 2, d * 2);
+                        }
+                        foreach (var t in at)
+                        {
+                            float bx = c + (float)(ca * R * t), by = c + (float)(sa * R * t);
+                            double bl = R * ((1.0 - t) * 0.42 + 0.06);
+                            for (int sgn = -1; sgn <= 1; sgn += 2)
+                            {
+                                double b2 = a + sgn * Math.PI / 3;
+                                g.DrawLine(p, bx, by, bx + (float)(Math.Cos(b2) * bl), by + (float)(Math.Sin(b2) * bl));
+                            }
+                        }
+                    }
+                    if (crystal)
+                    {
+                        var hex = new PointF[6];
+                        for (int i = 0; i < 6; i++) { double a = (angle + 30 + i * 60) * Math.PI / 180; hex[i] = new PointF(c + (float)(Math.Cos(a) * R * 0.2), c + (float)(Math.Sin(a) * R * 0.2)); }
+                        g.DrawPolygon(p, hex);
+                    }
+                }
+            }
+        }
+
+        // puszysty platek: kilka nachodzacych na siebie miekkich klebkow
+        static void DrawFluff(Graphics g, float c, float R, Random vr)
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            int n = 5 + vr.Next(4);
+            for (int i = 0; i < n; i++)
+            {
+                double a = vr.NextDouble() * Math.PI * 2, d = (i == 0 ? 0 : 0.35 + vr.NextDouble() * 0.4) * R;
+                float r = (float)(R * (i == 0 ? 0.5 : 0.25 + vr.NextDouble() * 0.2));
+                float x = c + (float)(Math.Cos(a) * d), y = c + (float)(Math.Sin(a) * d);
+                using (var path = new System.Drawing.Drawing2D.GraphicsPath())
+                {
+                    path.AddEllipse(x - r, y - r, r * 2, r * 2);
+                    using (var br = new System.Drawing.Drawing2D.PathGradientBrush(path))
+                    {
+                        br.CenterColor = Color.FromArgb(250, 255, 255, 255);
+                        br.SurroundColors = new[] { Color.FromArgb(40, 215, 228, 248) };
+                        br.FocusScales = new PointF(0.45f, 0.45f);
+                        g.FillPath(br, path);
+                    }
+                }
+            }
+        }
+
+        // pikselowe platki: plusik, krzyzyk, a wieksze jako wzor 7x7 (powiekszany)
+        static void DrawPixel(Graphics g, int i)
+        {
+            string[] pat;
+            if (i == 0) pat = new[] { ".#.", "#o#", ".#." };
+            else if (i == 1) pat = new[] { "#.#", ".o.", "#.#" };
+            else if (i == 2) pat = new[] { "..#..", ".#.#.", "#.o.#", ".#.#.", "..#.." };
+            else if (i == 3) pat = new[] { "#.#.#", ".###.", "##o##", ".###.", "#.#.#" };
+            else pat = new[] { "#..#..#", ".#.#.#.", "..###..", "###o###", "..###..", ".#.#.#.", "#..#..#" };
+            int k = i >= 5 ? 2 : 1;
+            using (var w = new SolidBrush(Color.FromArgb(255, 250, 252, 255)))
+            using (var o = new SolidBrush(Color.FromArgb(255, 170, 200, 235)))
+                for (int y = 0; y < pat.Length; y++)
+                    for (int x = 0; x < pat[y].Length; x++)
+                        if (pat[y][x] != '.') g.FillRectangle(pat[y][x] == 'o' ? o : w, x * k, y * k, k, k);
         }
 
         Flake NewFlake(bool anywhere)
@@ -143,7 +335,8 @@ namespace Owieczka
             return new Flake
             {
                 X = rnd.Next(-40, W + 40), Y = anywhere ? rnd.Next(H) : -rnd.Next(10, 80),
-                Vy = 0.6 + s * 0.28 + rnd.NextDouble() * 0.5, Phase = rnd.NextDouble() * 6.28, Sway = 0.3 + rnd.NextDouble() * 0.8, Size = s
+                Vy = 0.6 + s * 0.28 + rnd.NextDouble() * 0.5, Phase = rnd.NextDouble() * 6.28, Sway = 0.3 + rnd.NextDouble() * 0.8, Size = s,
+                Set = rnd.Next(sets.Length), Rot = rnd.Next(6), RotV = (rnd.NextDouble() - 0.5) * 0.12
             };
         }
 
@@ -208,6 +401,7 @@ namespace Owieczka
                 var f = flakes[i];
                 double oldY = f.Y;
                 f.Phase += 0.05 * dt;
+                f.Rot += f.RotV * dt;
                 f.X += (Math.Sin(f.Phase) * f.Sway + wind * (0.5 + f.Size * 0.15)) * dt;
                 f.Y += f.Vy * dt * (Level >= 4 ? 1.5 : 1);
                 if (f.Vy < 0.6 + f.Size * 0.28) f.Vy += 0.02 * dt;
@@ -219,7 +413,7 @@ namespace Owieczka
                     if (oldY < sg.Y && f.Y >= sg.Y && sg.Y < landY && fx >= sg.L && fx < sg.R) { landY = sg.Y; owner = sg.H; }
                 if (landY != int.MaxValue && rnd.Next(100) < 85)
                 {
-                    f.Y = landY - spriteSize[f.Size] / 2.0 + 1;
+                    f.Y = landY - SpN(f) / 2.0 + 1;
                     f.Settled = true; f.Owner = owner; f.OwnerTop = landY;
                     f.Life = 250 + rnd.Next(450);
                     settled.Add(f);
@@ -260,11 +454,12 @@ namespace Owieczka
 
         void Blit(Flake f, int alpha)
         {
-            int n = spriteSize[f.Size];
+            int n = SpN(f), rots = setRots[f.Set];
             int x0 = (int)f.X - n / 2, y0 = (int)f.Y - n / 2;
             int ax = Math.Max(0, x0), ay = Math.Max(0, y0), bx = Math.Min(W, x0 + n), by = Math.Min(H, y0 + n);
             if (ax >= bx || ay >= by) return;
-            var sp = sprites[f.Size];
+            int ri = rots <= 1 ? 0 : (((int)Math.Floor(f.Rot)) % rots + rots) % rots;
+            var sp = sets[f.Set][f.Size * rots + ri];
             for (int y = ay; y < by; y++)
             {
                 int row = y * W, srow = (y - y0) * n - x0;

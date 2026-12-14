@@ -360,6 +360,7 @@ namespace Owieczka
 
         protected override void Step()
         {
+            if (Fuel > 0) Dzwieki.Hold("ognisko");
             if (Fuel > 0) { Fuel -= 100.0 / (8 * 60 * 1000 / 60.0); if (Fuel <= 0) { Fuel = 0; Social.Log("ognisko zgaslo"); } }
             double power = Fuel <= 0 ? 0 : 0.6 + 0.4 * Math.Min(1, Fuel / 45);
             double wind = Math.Sin(frame * 0.07) * 0.6 + Math.Sin(frame * 0.023) * 0.5;
@@ -490,7 +491,7 @@ namespace Owieczka
         protected override int Interval { get { return 110; } }
         protected override void Step() { if (splash > 0) splash--; }
         protected override void Used() { Water = Full; Social.Log("balia napelniona przez czlowieka"); }
-        public void Splash() { splash = 22; }
+        public void Splash() { splash = 22; Dzwieki.Play("plusk"); }
 
         protected override void Render(Graphics g)
         {
@@ -925,14 +926,15 @@ namespace Owieczka
                 if (bowl.Food <= 0) return;
                 bowl.Food--; if (bowl.Food == 0) bowl.EmptyAt = now;
                 bowl.Redraw();
-                p.Eat(); Feed(p, 0.6); Cheer(p, 0.05);
+                p.Eat(); Feed(p, 0.6); Cheer(p, 0.05); Dzwieki.Play("chrupanie", 600);
                 EmoteBubble.Show(p, "heart");
                 Social.Log("je z miski: " + t.Name + " (zostalo porcji: " + bowl.Food + ")");
             }
             else if (fire != null)
             {
                 if (SelfCare[NCold] && fire.Fuel < 50 && Take("patyk", 1)) { fire.Fuel = 100; Social.Log("doklada drewna do ogniska: " + t.Name); }
-                if (!p.Play("wait")) p.Play("look");
+                // przy ognisku siada i sie grzeje
+                if (!p.Play(Environment.TickCount % 2 == 0 ? "sit_front" : "sit") && !p.Play("wait")) p.Play("look");
                 EmoteBubble.Show(p, "heart");
                 Social.Log("grzeje sie przy ognisku: " + t.Name);
             }

@@ -231,6 +231,13 @@ namespace Owieczka
                 for (int i = 0; i < 12; i++) { Set(o, "fuse", PetRocket.FuseMs * i / 12.0); Call(o, "Render"); fr.Add(FirstBitmap(o)); }
                 Close(o); Add("drobiazgi", "rakietka – lont", "zwierzak podpalił lont", fr, 120);
             });
+            Try("platki", () => { for (int s = 0; s < SnowOverlay.StyleNames.Length; s++) Add("pogoda", "płatki: " + SnowOverlay.StyleNames[s], "6 rozmiarów, powiększone ×3", SnowOverlay.StylePreview(s, 3)); });
+            Try("pogoda", () =>
+            {
+                string[] nm = { "parasolka otwarta (stara)", "parasolka złożona", "kropla", "rozprysk", "kałuża mała", "kałuża duża", "parasolka – tył i rączka (pod zwierzakiem)", "parasolka – przód (nad zwierzakiem)" };
+                int[] w = { 160, 64, 26, 60, 120, 180, 240, 240 };
+                for (int i = 0; i < nm.Length; i++) Add("pogoda", nm[i], "deszcz z parasolkami", new Bitmap(Rain.Part(i, w[i])));
+            });
             Try("laser", () => Add("drobiazgi", "kropka lasera", "", grab(Make(typeof(LaserDot)), null)));
 
             File.WriteAllText(Path.Combine(dir, "lista.txt"), list.ToString(), Encoding.UTF8);

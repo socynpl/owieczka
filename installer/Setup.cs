@@ -18,7 +18,7 @@ namespace OwieczkaSetup
     static class Program
     {
         public const string AppName = "Owieczka";
-        public const string Version = "1.3";
+        public const string Version = "1.4";
         public const string UninstKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Owieczka";
         public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 

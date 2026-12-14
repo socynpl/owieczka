@@ -1,28 +1,31 @@
+Pliki leżą w podfolderach „Kolędy” i „Piosenki świąteczne”; folder „nieuzywane” program pomija.
+Bez zapisanego źródła: Kolędy/Good King Wenceslas.mid, Piosenki świąteczne/Mariah Carey - All I Want for Christmas Is You.mid (pełna aranżacja; wpis XIVMIDI niżej dotyczy wersji fortepianowej w „nieuzywane”).
+
 Źródła świątecznych plików MIDI
 
 BitMidi
-Wham! - Last Christmas — https://bitmidi.com/wham-last_christmas-mid
-Bobby Helms - Jingle Bell Rock — https://bitmidi.com/b-helms-jingle-bell-rock-k-mid
-Dean Martin - Let It Snow! Let It Snow! Let It Snow! — https://bitmidi.com/d-martin-let-it-snow-mid
-José Feliciano - Feliz Navidad — https://bitmidi.com/feliz-navidad-mid
-Brenda Lee - Rockin' Around the Christmas Tree — https://bitmidi.com/rockin-around-the-christmas-tree-mid
-Chris Rea - Driving Home for Christmas — https://bitmidi.com/drivin-home-for-christmas-1-mid
-White Christmas — https://bitmidi.com/berlin-white-christmas-mid
-Winter Wonderland — https://bitmidi.com/winter-wonderland-mid
-Have Yourself a Merry Little Christmas — https://bitmidi.com/blane-have-yourself-a-merry-little-christmas-mid
+Piosenki świąteczne/Wham! - Last Christmas — https://bitmidi.com/wham-last_christmas-mid
+Piosenki świąteczne/Bobby Helms - Jingle Bell Rock — https://bitmidi.com/b-helms-jingle-bell-rock-k-mid
+Piosenki świąteczne/Dean Martin - Let It Snow! Let It Snow! Let It Snow! — https://bitmidi.com/d-martin-let-it-snow-mid
+Piosenki świąteczne/José Feliciano - Feliz Navidad — https://bitmidi.com/feliz-navidad-mid
+Piosenki świąteczne/Brenda Lee - Rockin' Around the Christmas Tree — https://bitmidi.com/rockin-around-the-christmas-tree-mid
+Piosenki świąteczne/Chris Rea - Driving Home for Christmas — https://bitmidi.com/drivin-home-for-christmas-1-mid
+Piosenki świąteczne/Bing Crosby - White Christmas — https://bitmidi.com/berlin-white-christmas-mid
+Piosenki świąteczne/Winter Wonderland — https://bitmidi.com/winter-wonderland-mid
+Piosenki świąteczne/Judy Garland - Have Yourself a Merry Little Christmas — https://bitmidi.com/blane-have-yourself-a-merry-little-christmas-mid
 
 XIVMIDI
 Mariah Carey - All I Want for Christmas Is You (piano) — https://www.xivmidi.com/files/68b3919a-6f30-414d-9383-d6238f2a5629
 
 MIDI Player Online
-Jingle Bells — https://midiplayeronline.com/songs/jingle-bells/
-Cicha noc (Silent Night) — https://midiplayeronline.com/songs/silent-night/
-Deck the Halls — https://midiplayeronline.com/songs/deck-the-halls/
-We Wish You a Merry Christmas — https://midiplayeronline.com/songs/we-wish-you-a-merry-christmas/
-O Christmas Tree (O Tannenbaum) — https://midiplayeronline.com/songs/o-christmas-tree/
-Carol of the Bells — https://midiplayeronline.com/songs/carol-of-the-bells/
-Joy to the World — https://midiplayeronline.com/songs/joy-to-the-world/
-Dance of the Sugar Plum Fairy — https://midiplayeronline.com/songs/dance-of-the-sugar-plum-fairy/
+Piosenki świąteczne/Jingle Bells — https://midiplayeronline.com/songs/jingle-bells/
+Kolędy/Cicha noc (Stille Nacht) — https://midiplayeronline.com/songs/silent-night/
+Piosenki świąteczne/Deck the Halls — https://midiplayeronline.com/songs/deck-the-halls/
+Piosenki świąteczne/We Wish You a Merry Christmas — https://midiplayeronline.com/songs/we-wish-you-a-merry-christmas/
+Piosenki świąteczne/O Christmas Tree (O Tannenbaum) — https://midiplayeronline.com/songs/o-christmas-tree/
+Kolędy/Carol of the Bells (Szczedryk) — https://midiplayeronline.com/songs/carol-of-the-bells/
+Kolędy/Joy to the World — https://midiplayeronline.com/songs/joy-to-the-world/
+Piosenki świąteczne/Piotr Czajkowski - Taniec Wieszczki Cukrowej (Dziadek do orzechów) — https://midiplayeronline.com/songs/dance-of-the-sugar-plum-fairy/
 
 Wikimedia Commons — projekt „Kolędy polskie” Stowarzyszenia Wikimedia Polska
 Aranżacje przygotował Marcin Kuczewski. Za reżyserię i realizację nagrań, miks oraz mastering odpowiadał Bartłomiej Kozielski (Studio Accantus).
@@ -31,152 +34,152 @@ Licencja wskazana w sekcji licencyjnej stron plików — CC BY-SA 3.0 Unported.
 https://creativecommons.org/licenses/by-sa/3.0/
 Opis projektu na stronach plików wskazuje także CC BY 3.0 PL.
 https://creativecommons.org/licenses/by/3.0/pl/
-Dzisiaj w Betlejem — https://commons.wikimedia.org/wiki/File:Dzisiaj_w_Betlejem.mid
-Gdy się Chrystus rodzi — https://commons.wikimedia.org/wiki/File:Gdy_si%C4%99_Chrystus_rodzi.mid
-Jezus malusieńki — https://commons.wikimedia.org/wiki/File:Jezus_malusie%C5%84ki.mid
-Lulajże, Jezuniu — https://commons.wikimedia.org/wiki/File:Lulaj%C5%BCe%2C_Jezuniu.mid
-Przybieżeli do Betlejem — https://commons.wikimedia.org/wiki/File:Przybie%C5%BCeli_do_Betlejem.mid
-Pójdźmy wszyscy do stajenki — https://commons.wikimedia.org/wiki/File:P%C3%B3jd%C5%BAmy_wszyscy_do_stajenki.mid
-Wśród nocnej ciszy — https://commons.wikimedia.org/wiki/File:W%C5%9Br%C3%B3d_nocnej_ciszy.mid
+Kolędy/Dzisiaj w Betlejem — https://commons.wikimedia.org/wiki/File:Dzisiaj_w_Betlejem.mid
+Kolędy/Gdy się Chrystus rodzi — https://commons.wikimedia.org/wiki/File:Gdy_si%C4%99_Chrystus_rodzi.mid
+Kolędy/Jezus malusieńki — https://commons.wikimedia.org/wiki/File:Jezus_malusie%C5%84ki.mid
+Kolędy/Lulajże, Jezuniu — https://commons.wikimedia.org/wiki/File:Lulaj%C5%BCe%2C_Jezuniu.mid
+Kolędy/Przybieżeli do Betlejem — https://commons.wikimedia.org/wiki/File:Przybie%C5%BCeli_do_Betlejem.mid
+Kolędy/Pójdźmy wszyscy do stajenki — https://commons.wikimedia.org/wiki/File:P%C3%B3jd%C5%BAmy_wszyscy_do_stajenki.mid
+Kolędy/Wśród nocnej ciszy — https://commons.wikimedia.org/wiki/File:W%C5%9Br%C3%B3d_nocnej_ciszy.mid
 
 
 Źródła — świąteczne MIDI, część 2
 
 Prairie Frontier
 
-Away in a Manger
+Kolędy/Away in a Manger
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/awayinamanger.mid
 
-A Holly Jolly Christmas
+Piosenki świąteczne/Burl Ives - A Holly Jolly Christmas
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/hollyjolly.mid
 
-Ding Dong! Merrily on High
+Kolędy/Ding Dong! Merrily on High
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/dingdong.mid
 
-Do You Hear What I Hear
+Piosenki świąteczne/Bing Crosby - Do You Hear What I Hear
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/doyouhear.mid
 
-Frosty the Snowman
+Piosenki świąteczne/Gene Autry - Frosty the Snowman
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/frosty2.mid
 
-God Rest Ye Merry, Gentlemen
+Kolędy/God Rest Ye Merry, Gentlemen
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/godrestyegentlemen.mid
 
-Hark! The Herald Angels Sing
+Kolędy/Hark! The Herald Angels Sing
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/harkmsr.mid
 
-It's Beginning to Look a Lot Like Christmas
+Piosenki świąteczne/Perry Como - It's Beginning to Look a Lot Like Christmas
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/itsbegin.mid
 
-Merry Christmas Darling
+Piosenki świąteczne/Carpenters - Merry Christmas Darling
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/merryxmsdarling_carpenters.mid
 
-O Come, All Ye Faithful
+Kolędy/O Come, All Ye Faithful (Adeste Fideles)
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/ocomeallyefaithful.mid
 
-O Come, O Come, Emmanuel
+Kolędy/O Come, O Come, Emmanuel
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/emmanuel.mid
 
-O Holy Night
+Kolędy/O Holy Night (Cantique de Noël)
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/oholynight.mid
 
-Rudolph the Red-Nosed Reindeer
+Piosenki świąteczne/Gene Autry - Rudolph the Red-Nosed Reindeer
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/rudolph.mid
 
-Santa Claus Is Coming to Town
+Piosenki świąteczne/Santa Claus Is Coming to Town
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/santaclausiscoming_pop.mid
 
-Silver Bells
+Piosenki świąteczne/Bing Crosby - Silver Bells
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/silverbl.mid
 
-Skating (A Charlie Brown Christmas)
+Piosenki świąteczne/Vince Guaraldi Trio - Skating (A Charlie Brown Christmas)
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/skating.mid
 
-The Christmas Song (Chestnuts Roasting)
+Piosenki świąteczne/Nat King Cole - The Christmas Song (Chestnuts Roasting)
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/chestnuts2.mid
 
-The First Noel
+Kolędy/The First Noel
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/1stnoel.mid
 
-The Holly and the Ivy
+Kolędy/The Holly and the Ivy
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/holly.mid
 
-The Little Drummer Boy
+Piosenki świąteczne/Harry Simeone Chorale - The Little Drummer Boy
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/drummer.mid
 
-The Twelve Days of Christmas
+Piosenki świąteczne/The Twelve Days of Christmas
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/twelvdys.mid
 
-We Need a Little Christmas
+Piosenki świąteczne/Angela Lansbury - We Need a Little Christmas (Mame)
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/needxmas.mid
 
-It's the Most Wonderful Time of the Year
+Piosenki świąteczne/Andy Williams - It's the Most Wonderful Time of the Year
 https://www.prairiefrontier.com/pfcards1/midipages/holiday.html
 https://www.prairiefrontier.com/pfcards1/music/holiday/mostwndfulx.mid
 
 BitMidi
 
-Band Aid - Do They Know It's Christmas
+Piosenki świąteczne/Band Aid - Do They Know It's Christmas
 https://bitmidi.com/band-aid-do-they-know-its-chris-k-mid
 https://bitmidi.com/uploads/15524.mid
 
-Bryan Adams - Christmas Time
+Piosenki świąteczne/Bryan Adams - Christmas Time
 https://bitmidi.com/adams-christmas-time-mid
 https://bitmidi.com/uploads/3840.mid
 
-John Lennon - Happy Xmas (War Is Over)
+Piosenki świąteczne/John Lennon - Happy Xmas (War Is Over)
 https://bitmidi.com/lennon-happy-xmas-k-mid
 https://bitmidi.com/uploads/68220.mid
 
-Justin Bieber - Mistletoe
+Piosenki świąteczne/Justin Bieber - Mistletoe
 https://bitmidi.com/justin_bieber-mistletoe-mid
 https://bitmidi.com/uploads/64106.mid
 
-Slade - Merry Xmas Everybody
+Piosenki świąteczne/Slade - Merry Xmas Everybody
 https://bitmidi.com/merry-xmas-everybody-mid
 https://bitmidi.com/uploads/73513.mid
 
-The Eagles - Please Come Home for Christmas
+Piosenki świąteczne/The Eagles - Please Come Home for Christmas
 https://bitmidi.com/the-eagles-please-come-home-for-christmas-mid
 https://bitmidi.com/uploads/101114.mid
 
 Wikimedia Commons
 
-Gdy śliczna Panna
+Kolędy/Gdy śliczna Panna
 https://commons.wikimedia.org/wiki/File:Gdy_%C5%9Bliczna_Panna.mid
 https://upload.wikimedia.org/wikipedia/commons/a/ab/Gdy_%C5%9Bliczna_Panna.mid
 
-Mizerna, cicha
+Kolędy/Mizerna, cicha
 https://commons.wikimedia.org/wiki/File:Mizerna%2C_cicha.mid
 https://upload.wikimedia.org/wikipedia/commons/3/38/Mizerna%2C_cicha.mid
 
-Oj, maluśki, maluśki
+Kolędy/Oj, maluśki, maluśki
 https://commons.wikimedia.org/wiki/File:Oj%2C_malu%C5%9Bki%2C_malu%C5%9Bki.mid
 https://upload.wikimedia.org/wikipedia/commons/c/c2/Oj%2C_malu%C5%9Bki%2C_malu%C5%9Bki.mid
 
-W żłobie leży
+Kolędy/W żłobie leży
 https://commons.wikimedia.org/wiki/File:W_%C5%BC%C5%82obie_le%C5%BCy.mid
 https://upload.wikimedia.org/wikipedia/commons/d/df/W_%C5%BC%C5%82obie_le%C5%BCy.mid
 

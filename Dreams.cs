@@ -34,6 +34,7 @@ namespace Owieczka
         {
             note.Read = true;
             LetterForm.ShowLetter(from, note);
+            Dzwieki.Play("papier");
             Close();
         }
     }

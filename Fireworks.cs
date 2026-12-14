@@ -1,5 +1,6 @@
 // Fajerwerki: rakiety z iskrzacym ogonem, wybuchy kilku rodzajow, blysk wokol wybuchu i dzwieki
-// (gwizd startu, huk wybuchu, trzaski) syntezowane w kodzie do plikow WAV w folderze tymczasowym.
+// (gwizd startu, huk wybuchu, trzaski, lont): nagrania CC0 z folderu dzwieki\fajerwerki obok programu,
+// a gdy ich brak - syntezowane w kodzie do plikow WAV w folderze tymczasowym.
 // Jedna przezroczysta nakladka na ekran glowny (klikanie przechodzi), zamyka sie po ostatniej iskrze.
 
 using System;
@@ -53,39 +54,114 @@ namespace Owieczka
         internal static void RaiseBurst(int x, int y) { var b = Burst; if (b != null) try { b(x, y); } catch (Exception) { } }
 
         // ------------------------------------------------------------ dzwiek
-        [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
-        static extern int mciSendString(string cmd, StringBuilder ret, int retLen, IntPtr cb);
-
         static string fWhoosh, fBoom, fCrackle;
-        static int aliasN;
-        static readonly List<KeyValuePair<string, int>> playing = new List<KeyValuePair<string, int>>();   // alias, kiedy zamknac
-        static Timer closer;
 
+        // nagrania CC0 z folderu dzwieki\fajerwerki obok programu (licencje: dzwieki\LICENCJE.md);
+        // kilka wariantow kazdego rodzaju, losowanych. Brak plikow = dzwieki syntezowane jak dawniej.
+        static Dictionary<string, List<KeyValuePair<string, int>>> real;    // rodzaj -> (plik, dlugosc ms)
+        static readonly Dictionary<string, string> lastPick = new Dictionary<string, string>();
+        static readonly Random pickRnd = new Random();
+
+        static void LoadReal()
+        {
+            if (real != null) return;
+            real = new Dictionary<string, List<KeyValuePair<string, int>>>();
+            int total = 0;
+            try
+            {
+                string dir = Path.Combine(Path.Combine(Application.StartupPath, "dzwieki"), "fajerwerki");
+                if (Directory.Exists(dir))
+                {
+                    string[,] map = { { "whoosh", "start-" }, { "boom-s", "huk-maly-" }, { "boom-m", "huk-sredni-" }, { "boom-l", "huk-duzy-" },
+                                      { "crackle", "trzask-" }, { "fuse", "lont-" } };
+                    for (int i = 0; i < map.GetLength(0); i++)
+                    {
+                        var list = new List<KeyValuePair<string, int>>();
+                        foreach (var f in Directory.GetFiles(dir, map[i, 1] + "*.wav"))
+                        {
+                            int ms = WavMs(f);
+                            if (ms > 0) list.Add(new KeyValuePair<string, int>(f, ms));
+                        }
+                        if (list.Count > 0) { real[map[i, 0]] = list; total += list.Count; }
+                    }
+                }
+            }
+            catch (Exception) { }
+            if (Social.LogPath != null)
+                try { File.AppendAllText(Social.LogPath, DateTime.Now.ToString("HH:mm:ss.f") + "  fajerwerki: nagrania " + total + "\r\n"); }
+                catch (Exception) { }
+        }
+
+        // dlugosc pliku WAV w ms z naglowka (0 = nie WAV albo uszkodzony)
+        internal static int WavMs(string path)
+        {
+            try
+            {
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read))
+                using (var br = new BinaryReader(fs))
+                {
+                    if (Encoding.ASCII.GetString(br.ReadBytes(4)) != "RIFF") return 0;
+                    br.ReadInt32();
+                    if (Encoding.ASCII.GetString(br.ReadBytes(4)) != "WAVE") return 0;
+                    int byteRate = 0;
+                    while (fs.Position + 8 <= fs.Length)
+                    {
+                        string id = Encoding.ASCII.GetString(br.ReadBytes(4));
+                        int size = br.ReadInt32();
+                        if (size < 0) return 0;
+                        if (id == "fmt ") { if (size < 16) return 0; br.ReadInt32(); byteRate = br.ReadInt32(); fs.Position += size - 8 + (size & 1); }
+                        else if (id == "data") return byteRate > 0 ? (int)(size * 1000L / byteRate) : 0;
+                        else fs.Position += size + (size & 1);
+                    }
+                }
+            }
+            catch (Exception) { }
+            return 0;
+        }
+
+        // losowy wariant nagrania, w miare mozliwosci inny niz poprzednio
+        static KeyValuePair<string, int> PickReal(string kind)
+        {
+            List<KeyValuePair<string, int>> list;
+            if (!real.TryGetValue(kind, out list) && kind.StartsWith("boom"))
+            {
+                // brak huku tej wielkosci: dowolny inny huk
+                list = new List<KeyValuePair<string, int>>();
+                foreach (var k in new[] { "boom-m", "boom-l", "boom-s" })
+                {
+                    List<KeyValuePair<string, int>> l2;
+                    if (real.TryGetValue(k, out l2)) list.AddRange(l2);
+                }
+            }
+            if (list == null || list.Count == 0) return new KeyValuePair<string, int>(null, 0);
+            string last;
+            lastPick.TryGetValue(kind, out last);
+            var p = list[pickRnd.Next(list.Count)];
+            if (list.Count > 1 && p.Key == last) p = list[(list.IndexOf(p) + 1 + pickRnd.Next(list.Count - 1)) % list.Count];
+            lastPick[kind] = p.Key;
+            return p;
+        }
+
+        // kind: "whoosh" (start), "boom" / "boom-s" / "boom-m" / "boom-l" (wybuch), "crackle" (trzaski), "fuse" (lont)
         public static void Play(string kind)
         {
             if (!SoundOn) return;
             try
             {
-                EnsureSounds();
-                string f = kind == "boom" ? fBoom : kind == "crackle" ? fCrackle : fWhoosh;
-                int ms = kind == "boom" ? 1500 : kind == "crackle" ? 1300 : 900;
-                if (playing.Count > 14) return;                // za duzo naraz
-                string a = "fw" + (++aliasN);
-                if (mciSendString("open \"" + f + "\" type waveaudio alias " + a, null, 0, IntPtr.Zero) != 0) return;
-                mciSendString("play " + a, null, 0, IntPtr.Zero);
-                playing.Add(new KeyValuePair<string, int>(a, Environment.TickCount + ms));
-                if (closer == null)
+                if (Dzwieki.Busy) return;                      // za duzo naraz
+                LoadReal();
+                if (kind == "boom") kind = new[] { "boom-s", "boom-m", "boom-l" }[pickRnd.Next(3)];
+                var rec = PickReal(kind);
+                string f; int ms;
+                if (rec.Key != null) { f = rec.Key; ms = rec.Value + 150; }
+                else
                 {
-                    closer = new Timer { Interval = 300 };
-                    closer.Tick += (s, e) =>
-                    {
-                        int now = Environment.TickCount;
-                        for (int i = playing.Count - 1; i >= 0; i--)
-                            if (now - playing[i].Value >= 0) { mciSendString("close " + playing[i].Key, null, 0, IntPtr.Zero); playing.RemoveAt(i); }
-                        if (playing.Count == 0) closer.Stop();
-                    };
+                    EnsureSounds();
+                    bool boom = kind.StartsWith("boom"), cr = kind == "crackle" || kind == "fuse";
+                    f = boom ? fBoom : cr ? fCrackle : fWhoosh;
+                    ms = boom ? 1500 : cr ? 1300 : 900;
                 }
-                closer.Start();
+                Dzwieki.PlayFile(f, ms);
             }
             catch (Exception) { }
         }
@@ -157,6 +233,198 @@ namespace Owieczka
                 bw.Write(Encoding.ASCII.GetBytes("data")); bw.Write(data);
                 foreach (var v in s) bw.Write((short)Math.Max(-32767, Math.Min(32767, v * g * 32767)));
             }
+        }
+    }
+
+    // Wspolny odtwarzacz krotkich dzwiekow (MCI, kilka naraz) oraz dzwieki zwierzakow i przedmiotow:
+    // nagrania CC0 z podfolderow dzwieki\ obok programu (licencje: dzwieki\LICENCJE.md).
+    // Play("owca") gra losowo jeden z plikow owca.wav / owca-1.wav, owca-2.wav... z dowolnego podfolderu (poza fajerwerki).
+    // Hold("ognisko") podtrzymuje petle: gra w kolko, dopoki ktos wola Hold co najmniej co pol sekundy.
+    // Brak plikow = cisza.
+    static class Dzwieki
+    {
+        public static bool On = true;                     // ustawienie "Dzwieki zwierzakow i przedmiotow"
+        [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
+        static extern int mciSendString(string cmd, StringBuilder ret, int retLen, IntPtr cb);
+
+        const int MaxPlaying = 16;
+        static int aliasN;
+        static readonly List<KeyValuePair<string, int>> playing = new List<KeyValuePair<string, int>>();   // alias, kiedy zamknac
+        static Timer closer;
+        public static bool Busy { get { return playing.Count >= MaxPlaying; } }
+
+        static void Log(string what)
+        {
+            if (Social.LogPath == null) return;
+            try { File.AppendAllText(Social.LogPath, DateTime.Now.ToString("HH:mm:ss.f") + "  dzwieki: " + what + "\r\n"); }
+            catch (Exception) { }
+        }
+
+        // gra plik WAV i zamyka go po ms
+        internal static void PlayFile(string f, int ms)
+        {
+            if (Busy) return;
+            string a = "dz" + (++aliasN);
+            int err = mciSendString("open \"" + f + "\" type waveaudio alias " + a, null, 0, IntPtr.Zero);
+            if (err != 0) { Log("blad MCI " + err + " przy " + Path.GetFileName(f)); return; }
+            mciSendString("play " + a, null, 0, IntPtr.Zero);
+            playing.Add(new KeyValuePair<string, int>(a, Environment.TickCount + ms));
+            if (closer == null)
+            {
+                closer = new Timer { Interval = 300 };
+                closer.Tick += (s, e) =>
+                {
+                    int now = Environment.TickCount;
+                    for (int i = playing.Count - 1; i >= 0; i--)
+                        if (now - playing[i].Value >= 0) { mciSendString("close " + playing[i].Key, null, 0, IntPtr.Zero); playing.RemoveAt(i); }
+                    if (playing.Count == 0) closer.Stop();
+                };
+            }
+            closer.Start();
+        }
+
+        // ---------------------------------------------------------------- nagrania
+        static Dictionary<string, List<KeyValuePair<string, int>>> sounds;   // nazwa -> (plik, dlugosc ms)
+        static readonly Dictionary<string, string> lastPick = new Dictionary<string, string>();
+        static readonly Dictionary<string, int> lastAt = new Dictionary<string, int>();
+        static readonly HashSet<string> missing = new HashSet<string>(), played = new HashSet<string>();   // do logu: raz na rodzaj
+        static readonly Random rnd = new Random();
+
+        static void Load()
+        {
+            if (sounds != null) return;
+            sounds = new Dictionary<string, List<KeyValuePair<string, int>>>(StringComparer.OrdinalIgnoreCase);
+            int total = 0;
+            try
+            {
+                string root = Path.Combine(Application.StartupPath, "dzwieki");
+                if (Directory.Exists(root))
+                    foreach (var dir in Directory.GetDirectories(root))
+                    {
+                        if (string.Equals(Path.GetFileName(dir), "fajerwerki", StringComparison.OrdinalIgnoreCase)) continue;
+                        foreach (var f in Directory.GetFiles(dir, "*.wav"))
+                        {
+                            // owca.wav / owca-3.wav -> "owca"; sniezka-rzut-1.wav -> "sniezka-rzut"
+                            string n = Path.GetFileNameWithoutExtension(f);
+                            int dash = n.LastIndexOf('-');
+                            if (dash > 0)
+                            {
+                                bool digits = dash < n.Length - 1;
+                                for (int i = dash + 1; i < n.Length; i++) if (!char.IsDigit(n[i])) digits = false;
+                                if (digits) n = n.Substring(0, dash);
+                            }
+                            int ms = Fireworks.WavMs(f);
+                            if (ms <= 0) continue;
+                            List<KeyValuePair<string, int>> l;
+                            if (!sounds.TryGetValue(n, out l)) sounds[n] = l = new List<KeyValuePair<string, int>>();
+                            l.Add(new KeyValuePair<string, int>(f, ms));
+                            total++;
+                        }
+                    }
+            }
+            catch (Exception) { }
+            Log("nagrania " + total + " (" + sounds.Count + " rodzajow)");
+        }
+
+        static KeyValuePair<string, int> Pick(string name)
+        {
+            List<KeyValuePair<string, int>> list;
+            if (!sounds.TryGetValue(name, out list) || list.Count == 0) return new KeyValuePair<string, int>(null, 0);
+            string last;
+            lastPick.TryGetValue(name, out last);
+            var p = list[rnd.Next(list.Count)];
+            if (list.Count > 1 && p.Key == last) p = list[(list.IndexOf(p) + 1 + rnd.Next(list.Count - 1)) % list.Count];
+            lastPick[name] = p.Key;
+            return p;
+        }
+
+        // krotki dzwiek; minGapMs: nie czesciej niz co tyle ms (np. odbicia pilki)
+        public static void Play(string name) { Play(name, 120); }
+        public static void Play(string name, int minGapMs)
+        {
+            if (!On || name == null) return;
+            try
+            {
+                int now = Environment.TickCount, at;
+                if (lastAt.TryGetValue(name, out at) && now - at < minGapMs) return;
+                Load();
+                var p = Pick(name);
+                lastAt[name] = now;
+                if (p.Key == null) { if (missing.Add(name)) Log("brak nagrania: " + name); return; }
+                if (played.Add(name)) Log("gra: " + name);
+                PlayFile(p.Key, p.Value + 150);
+            }
+            catch (Exception) { }
+        }
+
+        // glos zwierzaka wedlug gatunku (Life.Kind: "Bela", "Mruczek", "Rudka", "Tuptuś")
+        public static string VoiceOf(string kind)
+        {
+            if (kind == null) return null;
+            if (kind.StartsWith("Bela")) return "owca";
+            if (kind.StartsWith("Mruczek")) return "kot";
+            if (kind.StartsWith("Rudka")) return "lis";
+            if (kind.StartsWith("Tuptu")) return "jez";
+            return null;
+        }
+        public static void Voice(string kind) { Play(VoiceOf(kind), 1500); }
+
+        // ---------------------------------------------------------------- petle
+        class LoopState { public string Alias; public int HeldAt; }
+        static readonly Dictionary<string, LoopState> loops = new Dictionary<string, LoopState>();
+        static Timer loopTimer;
+
+        public static void Hold(string name)
+        {
+            if (!On) return;
+            try
+            {
+                LoopState st;
+                if (loops.TryGetValue(name, out st)) { st.HeldAt = Environment.TickCount; return; }
+                Load();
+                var p = Pick(name);
+                if (p.Key == null) { loops[name] = new LoopState { Alias = null, HeldAt = Environment.TickCount }; EnsureLoopTimer(); return; }
+                string a = "dzp" + (++aliasN);
+                int err = mciSendString("open \"" + p.Key + "\" type waveaudio alias " + a, null, 0, IntPtr.Zero);
+                if (err != 0) { Log("blad MCI " + err + " przy " + Path.GetFileName(p.Key)); a = null; }
+                else { mciSendString("play " + a + " from 0", null, 0, IntPtr.Zero); if (played.Add(name)) Log("petla: " + name); }
+                loops[name] = new LoopState { Alias = a, HeldAt = Environment.TickCount };
+                EnsureLoopTimer();
+            }
+            catch (Exception) { }
+        }
+
+        static void EnsureLoopTimer()
+        {
+            if (loopTimer == null)
+            {
+                loopTimer = new Timer { Interval = 50 };
+                loopTimer.Tick += (s, e) => LoopTick();
+            }
+            loopTimer.Start();
+        }
+
+        static readonly StringBuilder modeBuf = new StringBuilder(32);
+        static void LoopTick()
+        {
+            int now = Environment.TickCount;
+            var gone = new List<string>();
+            foreach (var kv in loops)
+            {
+                var st = kv.Value;
+                if (!On || now - st.HeldAt > 600) { gone.Add(kv.Key); continue; }
+                if (st.Alias == null) continue;
+                modeBuf.Length = 0;
+                if (mciSendString("status " + st.Alias + " mode", modeBuf, 32, IntPtr.Zero) == 0 && modeBuf.ToString() == "stopped")
+                    mciSendString("play " + st.Alias + " from 0", null, 0, IntPtr.Zero);
+            }
+            foreach (var k in gone)
+            {
+                var a = loops[k].Alias;
+                if (a != null) mciSendString("close " + a, null, 0, IntPtr.Zero);
+                loops.Remove(k);
+            }
+            if (loops.Count == 0) loopTimer.Stop();
         }
     }
 
@@ -320,10 +588,11 @@ namespace Owieczka
 
         void Explode(Rocket r)
         {
-            Fireworks.Play("boom");
             flashes.Add(new Flash { X = (int)r.X, Y = (int)r.Y });
             Fireworks.RaiseBurst((int)r.X + ox, (int)r.Y + oy);
             int count = 60 + rnd.Next(81);
+            // wielkosc huku wedlug wielkosci wybuchu; rakietki zwierzakow sa mniejsze
+            Fireworks.Play(r.Tube ? (count < 100 ? "boom-s" : "boom-m") : count < 80 ? "boom-s" : count < 115 ? "boom-m" : "boom-l");
             double speed = 3.2 + rnd.NextDouble() * 2.2;
             switch (r.Style)
             {

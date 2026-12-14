@@ -100,6 +100,9 @@ namespace Owieczka
         int sizePercent = 100;
         readonly Social social;
 
+        // --ukryty: uruchomienie testowe/narzedziowe - bez ikonki w zasobniku i bez dzwieku (patrz tools/ukryty.ps1)
+        public static bool Hidden;
+
         public SheepApp(string[] args)
         {
             float dpi;
@@ -116,7 +119,7 @@ namespace Owieczka
                 Icon = AppIcon.Make(),
                 Text = "Owieczka i przyjaciele (dwuklik = sterownik zwierzaków)",
                 ContextMenuStrip = menu,
-                Visible = true
+                Visible = !Hidden
             };
             tray.DoubleClick += (s, e) => ShowPetsController(true);
             World.Pets = LivePets;
@@ -158,6 +161,8 @@ namespace Owieczka
             }
             Lights.Init(k);
             if (Lights.MusicOnStart) XmasMusic.Set(true);
+            int ist = Array.IndexOf(args, "--platki");      // test: styl platkow 0..5
+            if (ist >= 0 && ist + 1 < args.Length) { int st; if (int.TryParse(args[ist + 1], out st)) SnowOverlay.Style = st; }
             int isn = Array.IndexOf(args, "--snieg");
             if (isn >= 0 && isn + 1 < args.Length) { int sl; if (int.TryParse(args[isn + 1], out sl)) SnowOverlay.Level = sl; }
             if (SnowOverlay.Level > 0) SnowOverlay.Set(SnowOverlay.Level);
@@ -179,9 +184,12 @@ namespace Owieczka
             if (Array.IndexOf(args, "--animacje") >= 0)
             {
                 // test nowych klatek: co 2,5 s kazdy zwierzak gra kolejna nowa animacje
-                var names = new[] { "ask", "talk", "think", "nod", "headshake", "sad", "proud", "huff", "whisper", "listen", "gaze", "write", "hug", "kiss", "pee", "poop", "throw", "hit", "shy", "shake", "stink", "bury", "kick", "dance" };
+                var names = new[] { "ask", "talk", "think", "nod", "headshake", "sad", "proud", "huff", "whisper", "listen", "gaze", "write", "hug", "kiss", "pee", "poop", "throw", "hit", "shy", "shake", "stink", "bury", "kick", "dance", "lie", "sit_front", "sit" };
+                int iAn = Array.IndexOf(args, "--animacje");
+                if (iAn + 1 < args.Length && !args[iAn + 1].StartsWith("--")) names = args[iAn + 1].Split(',');     // np. --animacje lie,sit
+                int every = names.Length <= 4 ? 7000 : 2500;
                 int ai = 0;
-                var at = new Timer { Interval = 2500 };
+                var at = new Timer { Interval = every };
                 at.Tick += (s, e) =>
                 {
                     if (ai >= names.Length) { at.Stop(); Social.Log("test animacji: koniec"); return; }
@@ -325,7 +333,7 @@ namespace Owieczka
                 tt.Start();
             }
             int ik = Array.IndexOf(args, "--katalog");           // test: grafiki rysowane w kodzie do plikow
-            if (ik >= 0 && ik + 1 < args.Length) Katalog.Dump(args[ik + 1]);
+            if (ik >= 0 && ik + 1 < args.Length) { Katalog.Dump(args[ik + 1]); Environment.Exit(0); }   // narzedzie: po zapisie konczy, nie zostaje druga Owieczka
             if (Array.IndexOf(args, "--ball") >= 0) social.Life.ThrowBall();
             if (Array.IndexOf(args, "--pilki") >= 0)          // test: 7 rzutow co 0,7 s (najstarsza znika przy siodmej)
             {
@@ -333,6 +341,71 @@ namespace Owieczka
                 var bt = new Timer { Interval = 700 };
                 bt.Tick += (s, e) => { social.Life.ThrowBall(); if (--left <= 0) bt.Stop(); };
                 bt.Start();
+            }
+            if (Array.IndexOf(args, "--lab") >= 0) ShowLab();
+            int iZr = Array.IndexOf(args, "--zrzut-okien");     // test: po 4 s zapisuje obrazy okien sterownika i laboratorium do folderu i konczy
+            if (iZr >= 0 && iZr + 1 < args.Length)
+            {
+                string zdir = args[iZr + 1]; Directory.CreateDirectory(zdir);
+                ShowPetsController(true); ShowLab();
+                var zt = new Timer { Interval = 4000 };
+                zt.Tick += (s, e) =>
+                {
+                    zt.Stop();
+                    foreach (Form f in Application.OpenForms.Cast<Form>().ToList())
+                    {
+                        if (!(f is PetsController) && !(f is LabWindow)) continue;
+                        try { using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(0, 0, f.Width, f.Height)); b.Save(Path.Combine(zdir, f.GetType().Name + ".png")); } }
+                        catch (Exception ex) { Social.Log("zrzut: " + ex.Message); }
+                    }
+                    Environment.Exit(0);
+                };
+                zt.Start();
+            }
+            if (Array.IndexOf(args, "--deszcz-parasol") >= 0) Rain.Start(45);      // test: deszcz z parasolkami na 45 s
+            int iZak = Array.IndexOf(args, "--lab-zakladka");      // test: ktora zakladka laboratorium na starcie (0..)
+            if (iZak >= 0 && iZak + 1 < args.Length && lab != null) { int zi; if (int.TryParse(args[iZak + 1], out zi) && zi < lab.Tabs.TabPages.Count) lab.Tabs.SelectedIndex = zi; }
+            int iPas = Array.IndexOf(args, "--lab-pasek");       // np. --lab-pasek "Bela:curl;Tuptuś:*" -> paski animacji w folderze laboratorium
+            if (iPas >= 0 && iPas + 1 < args.Length)
+            {
+                foreach (var spec in args[iPas + 1].Split(';'))
+                {
+                    var kv = spec.Split(':'); if (kv.Length != 2) continue;
+                    var xp = flock.OfType<XmlPet>().FirstOrDefault(f => f.Def.DisplayName.Equals(kv[0].Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (xp == null) { Social.Log("lab-pasek: nie ma zwierzaka " + kv[0]); continue; }
+                    foreach (var a in xp.Def.AnimList.Where(a => kv[1].Trim() == "*" || a.Name == kv[1].Trim()))
+                        Social.Log("lab-pasek: " + LabPreview.SaveStrip(xp.Def, a, 2));
+                }
+            }
+            if (Array.IndexOf(args, "--lab-test") >= 0)        // test: pierwszy zwierzak wstrzymany i siedzi w petli, co 3 s wpis w dzienniku
+            {
+                var lt = new Timer { Interval = 3000 }; int n = 0;
+                lt.Tick += (s, e) =>
+                {
+                    var p = flock.OfType<XmlPet>().FirstOrDefault(f => !f.IsChild);
+                    if (p == null) return;
+                    if (n == 0) { Social.Log("lab-test: menu programu " + MenuForLab().Items.Count + " pozycji, menu zwierzaka " + BuildPetMenu(p).Items.Count); Lab.Hold(p, true); Lab.Loop(p, "sit"); Social.Log("lab-test: " + p.Def.DisplayName + " gra sit: " + p.Play("sit")); }
+                    else Social.Log("lab-test: " + p.Def.DisplayName + " animacja=" + p.AnimName + " stoi na=" + p.SupportName);
+                    if (++n > 6) { Lab.Hold(p, false); Social.Log("lab-test: puszczony"); lt.Stop(); }
+                };
+                lt.Start();
+            }
+            if (Array.IndexOf(args, "--na-plecy") >= 0)        // test: co 8 s zwierzak spada prosto na innego
+            {
+                int n = 0;
+                var pt = new Timer { Interval = 8000 };
+                pt.Tick += (s, e) =>
+                {
+                    var list = flock.OfType<XmlPet>().Where(f => !f.IsChild).ToList();
+                    if (list.Count < 2) return;
+                    var a = list[n % list.Count]; var b = list[(n + 1) % list.Count]; n++;
+                    Social.Log("test plecy: " + a.Def.DisplayName + " spada na " + b.Def.DisplayName);
+                    a.TestDropOn(b);
+                    var chk = new Timer { Interval = 5000 };
+                    chk.Tick += (s2, e2) => { chk.Stop(); chk.Dispose(); Social.Log("test plecy: " + a.Def.DisplayName + " stoi na: " + a.SupportName); };
+                    chk.Start();
+                };
+                pt.Start();
             }
             if (Array.IndexOf(args, "--droptest") >= 0)
             {
@@ -472,6 +545,16 @@ namespace Owieczka
             RefreshLooks();
         }
 
+        // laboratorium: okno do testowania zwierzakow i rzeczy bez restartu programu
+        LabWindow lab;
+        public void ShowLab()
+        {
+            if (lab == null || lab.IsDisposed) { lab = new LabWindow(this, LivePets); lab.Show(); }
+            else { lab.WindowState = FormWindowState.Normal; lab.BringToFront(); }
+        }
+        // swiezo zbudowane menu programu (do drzewa polecen w laboratorium)
+        public ContextMenuStrip MenuForLab() { var m = new ContextMenuStrip(); FillTrayMenu(m); return m; }
+
         public void ShowPetsController(bool show)
         {
             PetLook.ControllerShown = show;
@@ -505,6 +588,7 @@ namespace Owieczka
             menu.Font = Theme.XP ? new Font("Tahoma", 8.25f) : SystemFonts.MenuFont;
 
             // --- the two controllers, on top
+            menu.Items.Add(new ToolStripMenuItem("Laboratorium (testy)…", null, (s, e) => ShowLab()));
             menu.Items.Add(new ToolStripMenuItem("Sterownik zwierzaków", null, (s, e) => ShowPetsController(!PetLook.ControllerShown)) { Checked = PetLook.ControllerShown, Font = new Font(menu.Font, FontStyle.Bold) });
             menu.Items.Add(new ToolStripMenuItem("Sterownik lampek", null, (s, e) => { Lights.ShowController(!Lights.ControllerShown, save); save(); }) { Checked = Lights.ControllerShown });
             menu.Items.Add(new ToolStripSeparator());
@@ -552,6 +636,7 @@ namespace Owieczka
             fun.DropDownItems.Add(new ToolStripMenuItem("Bitwa na śnieżki (45 s)", null, (s, e) => SnowFight()) { Enabled = !SnowFightOn });
             fun.DropDownItems.Add("Pokaz fajerwerków", null, (s, e) => FireworksShow());
             fun.DropDownItems.Add("Daj zwierzakom rakietkę", null, (s, e) => social.Life.LaunchByPet(LivePets(), null, true));
+            fun.DropDownItems.Add(new ToolStripMenuItem("Deszcz z parasolkami", null, (s, e) => Rain.Toggle()) { Checked = Rain.On });
             fun.DropDownItems.Add("Deszcz jabłek (konkurs)", null, (s, e) => AppleRain());
             fun.DropDownItems.Add(new ToolStripMenuItem("Piłkarzyki", null, (s, e) => ToggleFootball()) { Checked = FootballOn });
             fun.DropDownItems.Add("Berek z kursorem (30 s)", null, (s, e) => CursorTag());
@@ -614,6 +699,14 @@ namespace Owieczka
                 int ii = i;
                 snow.DropDownItems.Add(new ToolStripMenuItem(SnowOverlay.LevelNames[i], null, (s, e) => { SnowOverlay.Set(ii); SaveAll(); }) { Checked = SnowOverlay.Level == i });
             }
+            snow.DropDownItems.Add(new ToolStripSeparator());
+            var look = new ToolStripMenuItem("Wygląd płatków");
+            for (int i = 0; i < SnowOverlay.StyleNames.Length; i++)
+            {
+                int ii = i;
+                look.DropDownItems.Add(new ToolStripMenuItem(SnowOverlay.StyleNames[i], null, (s, e) => { SnowOverlay.SetStyle(ii); SaveAll(); }) { Checked = SnowOverlay.Style == i });
+            }
+            snow.DropDownItems.Add(look);
             deco.DropDownItems.Add(snow);
             deco.DropDownItems.Add(new ToolStripMenuItem("Neonowe podświetlenie półek", null, (s, e) => { Neon.Set(!Neon.Enabled); save(); }) { Checked = Neon.Enabled });
             deco.DropDownItems.Add(new ToolStripMenuItem("Ledy na możliwych półkach", null, (s, e) => { Leds.Set(!Leds.Enabled); save(); }) { Checked = Leds.Enabled });
@@ -674,6 +767,7 @@ namespace Owieczka
             opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki robią potrzeby (siku, kupa)", null, (s, e) => { Life.PottyOn = !Life.PottyOn; save(); }) { Checked = Life.PottyOn });
             opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki mogą bawić się lampkami", null, (s, e) => { Lights.PetsPlay = !Lights.PetsPlay; save(); }) { Checked = Lights.PetsPlay });
             opt.DropDownItems.Add(new ToolStripMenuItem("Dźwięk fajerwerków", null, (s, e) => { Fireworks.SoundOn = !Fireworks.SoundOn; save(); }) { Checked = Fireworks.SoundOn });
+            opt.DropDownItems.Add(new ToolStripMenuItem("Dźwięki zwierzaków i przedmiotów", null, (s, e) => { Dzwieki.On = !Dzwieki.On; save(); }) { Checked = Dzwieki.On });
             opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki same odpalają rakietki", null, (s, e) => { Life.PetsLaunch = !Life.PetsLaunch; save(); }) { Checked = Life.PetsLaunch });
             var winLook = new ToolStripMenuItem("Wygląd okien");
             for (int i = 0; i < Theme.Names.Length; i++)
@@ -833,6 +927,7 @@ namespace Owieczka
 
     static class Program
     {
+        [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern int waveOutSetVolume(IntPtr dev, uint vol);
         [STAThread]
         static void Main(string[] args)
         {
@@ -870,7 +965,28 @@ namespace Owieczka
             Native.SetProcessDPIAware();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            if (Array.IndexOf(args, "--ukryty") >= 0 || Array.IndexOf(args, "--katalog") >= 0 || Array.IndexOf(args, "--czapki-arkusz") >= 0)
+            {
+                SheepApp.Hidden = true;
+                try { waveOutSetVolume(IntPtr.Zero, 0); } catch (Exception) { }     // glosnosc tego programu w mikserze = 0
+            }
+            // tylko jedna Owieczka naraz. Wyjatki: kopie testowe pod inna nazwa (Owieczka-new.exe itp.)
+            // i narzedzia, ktore tylko zapisuja obrazki (--katalog, --czapki-arkusz, --lab-pasek).
+            System.Threading.Mutex single = null;
+            bool tool = Array.IndexOf(args, "--katalog") >= 0 || Array.IndexOf(args, "--czapki-arkusz") >= 0 || Array.IndexOf(args, "--lab-pasek") >= 0;
+            string exe = Path.GetFileNameWithoutExtension(Application.ExecutablePath);
+            if (!tool && string.Equals(exe, "Owieczka", StringComparison.OrdinalIgnoreCase))
+            {
+                bool fresh;
+                single = new System.Threading.Mutex(true, @"Local\Owieczka-jedna-kopia", out fresh);
+                if (!fresh)
+                {
+                    MessageBox.Show("Owieczka już działa. Jej ikonka jest w zasobniku obok zegara.", "Owieczka", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+            }
             Application.Run(new SheepApp(args));
+            GC.KeepAlive(single);
         }
     }
 }

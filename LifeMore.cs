@@ -55,6 +55,7 @@ namespace Owieczka
                     else if (f[0] == "prop" && f.Length >= 4) pendingProps.Add(f);
                     else if (f[0] == "stock" && f.Length >= 3) { int sn; if (int.TryParse(f[2], out sn)) Stock[f[1]] = sn; }
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "hukfw") Fireworks.SoundOn = f[2] == "1";
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "dzwieki") Dzwieki.On = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "rakietki") Life.PetsLaunch = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "brzmienia") XmasMusic.Sound = f[2] == "0" ? 3 : 0;          // stary zapis
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "brzmienie") { int sm; if (int.TryParse(f[2], out sm) && sm >= 0 && sm <= 3) XmasMusic.Sound = sm; }
@@ -63,6 +64,7 @@ namespace Owieczka
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "kabel") Lights.CableWalk = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "swieta") holidayDone = f[2];
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "snieg") { int sl; if (int.TryParse(f[2], out sl)) SnowOverlay.Level = sl; }
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "platki") { int st; if (int.TryParse(f[2], out st) && st >= 0 && st < SnowOverlay.StyleNames.Length) SnowOverlay.Style = st; }
                     else if (f[0] == "set" && f.Length >= 5 && f[1] == "sterzw")
                     {
                         PetLook.ControllerShown = f[2] == "1";
@@ -166,6 +168,7 @@ namespace Owieczka
                 foreach (var h in PetLook.Hats) lines.Add("set\tczapka\t" + h);
                 foreach (var h in PetLook.Temporary) lines.Add("set\tchwilowy\t" + h);
                 lines.Add("set\tsnieg\t" + SnowOverlay.Level);
+                lines.Add("set\tplatki\t" + SnowOverlay.Style);
                 lines.Add("set\trano\t" + morningDone);
                 lines.Add("set\tsniezki\t" + (SnowballsAuto ? "1" : "0"));
                 lines.Add("set\tpotrzeby\t" + (PottyOn ? "1" : "0"));
@@ -179,6 +182,7 @@ namespace Owieczka
                 lines.AddRange(PropLines());
                 lines.AddRange(StockLines());
                 lines.Add("set\thukfw\t" + (Fireworks.SoundOn ? "1" : "0"));
+                lines.Add("set\tdzwieki\t" + (Dzwieki.On ? "1" : "0"));
                 lines.Add("set\trakietki\t" + (Life.PetsLaunch ? "1" : "0"));
                 lines.Add("set\tstyl\t" + Theme.Style);
                 lines.Add("set\tbrzmienie\t" + XmasMusic.Sound);

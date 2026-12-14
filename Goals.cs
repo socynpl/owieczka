@@ -226,6 +226,12 @@ namespace Owieczka
                 foreach (var r in m.Rituals) { string kind = r.Substring(4); if (Prop.All.Any(o => !o.IsDisposed && o.Kind == kind)) cands.Add(new Goal { Kind = "rytual", Target = kind, Weight = 0.8, Created = SoulNow }); }
             if (!string.IsNullOrEmpty(t.Trick) && !soulAway && IdleSeconds() < 60 && m.Warmth > 0.5 && t.Playful > 0.35 && rnd.Next(12) == 0) cands.Add(new Goal { Kind = "pokaz", Weight = 0.4 + t.Playful * 0.2, Created = SoulNow });
             if (m.Keepsake != "" && rnd.Next(40) == 0) cands.Add(new Goal { Kind = "pamiatka", Weight = 0.3, Created = SoulNow });
+            // dobre miejsce: smutny, zestresowany albo po prostu z sentymentu wraca tam, gdzie bylo mu dobrze
+            if (t.Happy < 0.5 || m.Stress > 0.5 || rnd.Next(15) == 0)
+            {
+                int bi = BestPlace(p, m);
+                if (bi >= 0) cands.Add(new Goal { Kind = "miejsce", Target = bi.ToString(), Weight = 0.3 + m.Places[bi] * 0.35, Created = SoulNow });
+            }
             if (cands.Count == 0) return;
 
             // wartosc = waga x pilnosc x szansa x zgodnosc z wartosciami - koszt; potem losowanie sposrod trzech najlepszych
@@ -265,6 +271,7 @@ namespace Owieczka
                 case "szukaj": return "idę poszukać " + NameCase(g.Target.Split('|')[0], 1);
                 case "rytual": return g.Target == "choinka" ? "obchodzę choinkę przed snem" : g.Target == "ognisko" ? "siadam przy ognisku przed snem" : g.Target == "domek" ? "zaglądam do domku przed snem" : "sprawdzam swoje miejsce przed snem";
                 case "pamiatka": return "idę sprawdzić swoją pamiątkę";
+                case "miejsce": return "idę tam, gdzie było mi kiedyś dobrze";
                 case "sposob": return WayText(g.Target.Split('|')[0]);
                 default: return "mam coś do zrobienia";
             }
@@ -296,6 +303,7 @@ namespace Owieczka
                     return wa.Left + (int)((fs >= 0 ? fs : 0.5) * wa.Width);
                 }
                 case "sposob": return WayTarget(p, g.Target.Split('|')[0], all);
+                case "miejsce": { int i; return int.TryParse(g.Target, out i) && OnFloor(p) && PlaceReachable(p, i) ? PlaceX(i) : int.MinValue; }
             }
             return int.MinValue;
         }
@@ -328,7 +336,32 @@ namespace Owieczka
                 case "przepros":
                 {
                     var o = PetByName(g.Target); if (o == null) break;
-                    p.FaceTo(Math.Sign(o.CX - p.CX)); o.FaceTo(Math.Sign(p.CX - o.CX)); p.Cuddle();
+                    p.FaceTo(Math.Sign(o.CX - p.CX));
+                    Sulk sk;
+                    if (sulks.TryGetValue(o, out sk) && sk.At == p && !Forgives(o, p, sk, now))
+                    {
+                        // jeszcze sie gniewa: odwraca sie plecami; przeprosiny i tak skracaja dasy, sprobuje pozniej
+                        if (!p.Play("shy")) p.Play("sad");
+                        Say(p, m, "przeprosiny", Sl("kto", g.Target), false, true);
+                        sk.Until -= (sk.Until - now) / 2;
+                        var victim = o; var mv = MindOf(o);
+                        Later(1800, () =>
+                        {
+                            if (!victim.Alive || victim.Sleeping || !victim.Free) return;
+                            int away = Math.Sign(victim.CX - p.CX); victim.FaceTo(away == 0 ? -victim.Facing : away);
+                            if (!victim.Play("headshake")) victim.Play("huff");
+                            EmoteBubble.Show(victim, "anger");
+                            Say(victim, mv, "dasy_jeszcze", Sl("kto", name), false, true);
+                        });
+                        Later(3500, () => { if (p.Alive && p.Free && !p.Sleeping) { p.Play("sad"); EmoteBubble.Show(p, "sweat"); } });
+                        if (g.Tries < 2) m.Goals.Add(new Goal { Kind = "przepros", Target = g.Target, Weight = g.Weight, Created = g.Created, Tries = g.Tries + 1 });
+                        m.GoalAt = now + 45000;
+                        Social.Log("dusza: " + name + " przeprasza, ale " + g.Target + " jeszcze sie gniewa");
+                        break;
+                    }
+                    bool wasSulk = sulks.Remove(o);
+                    o.FaceTo(Math.Sign(p.CX - o.CX)); p.Cuddle();
+                    if (wasSulk) { if (!o.Play("hug")) o.Cuddle(); HeartPuff.Burst((p.CX + o.CX) / 2, Math.Min(p.TopY, o.TopY) + 4, 6, false, ScaleK); Social.Log("dusza: koniec dasow, " + g.Target + " wybacza " + name); }
                     Bond(p, o, 0.2); Cheer(p, 0.1); Cheer(o, 0.08);
                     EmoteBubble.Show(o, "heart");
                     Say(p, m, "przeprosiny", Sl("kto", g.Target), false, true);
@@ -341,6 +374,11 @@ namespace Owieczka
                 case "szukaj": p.TurnAround(); EmoteBubble.Show(p, "?"); QueueSay(p, m, "odejscie_pyta", 0.7, "kto", g.Target.Split('|')[0], true); break;
                 case "rytual": p.TurnAround(); Later(1500, () => { if (p.Alive && p.Free) { p.Doze(); if (p.Sleeping) EmoteBubble.Show(p, "zzz"); } }); break;
                 case "pamiatka": p.Play("sniff"); QueueSay(p, m, "pamiatka", 0.5, "rzecz", m.Keepsake, true); break;
+                case "miejsce":
+                    if (!p.Play(m.T.Tired > 0.5 || rnd.Next(3) == 0 ? "lie" : "sit")) p.Play("look");
+                    EmoteBubble.Show(p, "heart"); Cheer(p, 0.05); m.Stress = Math.Max(0, m.Stress - 0.1);
+                    QueueSay(p, m, "miejsce_dobre", 0.4, null, null, true);
+                    break;
                 case "sposob":
                 {
                     string way = g.Target.Split('|')[0];

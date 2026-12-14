@@ -354,7 +354,7 @@ namespace Owieczka
                     g.DrawImage(Sheet, new Rectangle(0, 0, w, h), src.X, src.Y, src.Width, src.Height, GraphicsUnit.Pixel, ia);
                 }
             }
-            if (hat) PetLook.DrawHat(b);
+            if (hat) PetLook.DrawHat(b, DisplayName);
             if (flip) b.RotateFlip(RotateFlipType.RotateNoneFlipX);
             frameCache[k] = b;
             return b;
@@ -902,15 +902,18 @@ namespace Owieczka
             if (step >= steps)
             {
                 if (cur.Action.Trim().ToLowerInvariant() == "flip") flipped = !flipped;
-                if (cur.Gravity != null && sup != null && !isChild)
+                string labNext = Lab.NextFor(this, cur.Name);      // wstrzymany w laboratorium: stoi albo powtarza animacje
+                var labA = labNext != null ? Def.ByName(labNext) : null;
+                if (cur.Gravity != null && sup != null && !isChild && labA == null)
                 {
                     if (sup.Kind == Support.Pet && rnd.Next(100) < 40) { PhysJump(Facing * 3 * scale, -6 * scale, null); return; }
                     double hgt = Ground2.Height01(CX, y + H);
                     if (sup.Kind != Support.Floor && hgt > 0.45 && rnd.Next(100) < (int)(hgt * 45)) { PhysJump(Facing * 3.5 * scale, -6 * scale, null); return; }
                     if (rnd.Next(100) < (hgt > 0.6 ? 8 : 30) && TryLedgeJump()) return;
                 }
-                if (cur.Seq.Count == 0) { EndOfChain(); Render(); Schedule(d1, d2, 1); return; }
-                if (!GoNext(cur.Seq, GroundCtx()) && !GoNext(cur.Seq, CTX_ANY)) { EndOfChain(); Render(); Schedule(d1, d2, 1); return; }
+                if (labA != null && sup != null) StartAnim(labA.Id, true);
+                else if (cur.Seq.Count == 0) { EndOfChain(); Render(); Schedule(d1, d2, 1); return; }
+                else if (!GoNext(cur.Seq, GroundCtx()) && !GoNext(cur.Seq, CTX_ANY)) { EndOfChain(); Render(); Schedule(d1, d2, 1); return; }
             }
 
             bool setNext = false;
@@ -1144,6 +1147,7 @@ namespace Owieczka
 
         public bool JumpOnto(IPet other)
         {
+            if (!Ground2.PetsCanStack) return false;         // wskakiwanie na innych zwierzakow wylaczone
             int feet = y + H, top = other.TopY;
             if (sup == null || top >= feet - 4 || feet - top > 300 * scale) return false;
             double g = G, hgt = feet - top, extra = 10 * scale;
@@ -1225,6 +1229,13 @@ namespace Owieczka
 
         // test: przenosi na gore ekranu i puszcza - spada tak jak po upuszczeniu myszka
         public void TestDrop() { TestDrop(false); }
+        // test: zrzut dokladnie nad innym zwierzakiem (sprawdza, czy nie stanie mu na plecach)
+        public void TestDropOn(IPet other) { x = other.CX - W / 2; TestDrop(false); }
+        public void TestDropAt(int cx) { x = cx - W / 2; TestDrop(false); }
+        public string AnimName { get { return anim == null ? "" : anim.Name; } }
+        public int FrameIndex { get { return frameIdx >= 0 ? frameIdx : (anim != null && anim.Frames.Count > 0 ? anim.Frames[0] : 0); } }
+        public bool Flipped { get { return flipped; } }
+        public string SupportName { get { return sup == null ? "(w powietrzu)" : sup.Label; } }
         public void TestDrop(bool own)
         {
             phys = false; sup = null; dropped = !own; skyFall = false;

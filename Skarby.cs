@@ -85,7 +85,7 @@ namespace Owieczka
         protected override bool Animated { get { return Flash > 0; } }
         protected override bool Smooth { get { return true; } }
         protected override void Step() { if (Flash > 0 && --Flash == 0) Redraw(); }
-        protected override void Used() { ChestWindow.Toggle(); }
+        protected override void Used() { ChestWindow.Toggle(); Dzwieki.Play("skrzynia"); }
         protected override void Render(Graphics g)
         {
             bool open = Flash > 0;
@@ -288,8 +288,8 @@ namespace Owieczka
         protected override void Used()
         {
             if (Mature) return;
-            if (wateredAt != 0 && NowMin - wateredAt < 60) { drops = 6; return; }
-            wateredAt = NowMin; boost += 180; drops = 10;
+            if (wateredAt != 0 && NowMin - wateredAt < 60) { drops = 6; Dzwieki.Play("podlewanie"); return; }
+            wateredAt = NowMin; boost += 180; drops = 10; Dzwieki.Play("podlewanie");
             Social.Log("czlowiek podlal rosline (rosnie o 3 godziny szybciej)");
         }
 
@@ -358,7 +358,7 @@ namespace Owieczka
         protected override int Interval { get { return 60; } }
         protected override void Step() { if (Spin > 0 && --Spin == 0) Redraw(); }
         protected override void Used() { Twirl(); }
-        public void Twirl() { if (!InAir) Spin = 650; }
+        public void Twirl() { if (!InAir) { Spin = 650; Dzwieki.Play("baczek", 1500); } }
         protected override bool Throwable { get { return true; } }
         protected override void Landed(double impact)
         {
@@ -475,7 +475,7 @@ namespace Owieczka
         }
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
         public void Start() { Show(); PaintBird(); timer.Start(); }
-        public void Scare() { if (state == 1) state = 2; }
+        public void Scare() { if (state == 1) { state = 2; Dzwieki.Play("skrzydla"); } }
 
         void Step()
         {
@@ -483,10 +483,10 @@ namespace Owieczka
             if (state == 0)
             {
                 double dx = target - x, dy = floor - y, d = Math.Sqrt(dx * dx + dy * dy), sp = 3.2 * k;
-                if (d < sp) { x = target; y = floor; state = 1; peck = 0; }
+                if (d < sp) { x = target; y = floor; state = 1; peck = 0; Dzwieki.Play("ptak"); }
                 else { x += dx / d * sp; y += dy / d * sp; }
             }
-            else if (state == 1) { if (++peck > 280) { Reward = true; state = 2; } }
+            else if (state == 1) { if (++peck > 280) { Reward = true; state = 2; Dzwieki.Play("skrzydla"); } }
             else
             {
                 x += dir * 3.4 * k; y -= 1.7 * k;
@@ -580,12 +580,17 @@ namespace Owieczka
         public readonly Dictionary<string, int> Stock = new Dictionary<string, int>();
         readonly Dictionary<IPet, string> carry = new Dictionary<IPet, string>();
         readonly Dictionary<IPet, int> nextDig = new Dictionary<IPet, int>();
+        IPet searcher, lastSearcher; string searchFor; int searchTries; string forcedFind;      // zwierzak, ktory szuka brakujacego materialu
         string wanted; int wantedUntil, forceDigAt, hutAt, plantAt, birdAt, moleAt, woolAt, quilAt;
         bool worldStarted;
         public bool TestEvents;           // test: ptak i handlarz od razu
 
         public int Have(string kind) { int n; Stock.TryGetValue(kind, out n); return n; }
-        public void Give(string kind, int n) { Stock[kind] = Have(kind) + n; }
+        public void Give(string kind, int n)
+        {
+            Stock[kind] = Have(kind) + n;
+            if (kind == wanted) { wanted = null; searcher = lastSearcher = null; }        // znalezione - szukanie skonczone
+        }
         public bool Take(string kind, int n) { if (Have(kind) < n) return false; Stock[kind] = Have(kind) - n; return true; }
         void Want(string kind, int now) { if (wanted != kind || now - wantedUntil > 0) Social.Log("potrzebny material: " + kind); wanted = kind; wantedUntil = now + 60000; }
 
@@ -607,15 +612,18 @@ namespace Owieczka
             if (!p.Free || !OnFloor(p)) return false;
             if (!p.Play("bury")) { if (!p.Play("sniff")) p.Bop(); }
             DirtMound.Put(p.CX + p.Facing * p.BodyWidth / 3, p.Feet, ScaleK);
+            Dzwieki.Play("lopata");
             Fun(p, 0.1);
             string item;
             int r = rnd.Next(100);
-            if (wanted != null && now - wantedUntil < 0 && rnd.Next(100) < 60) item = wanted;
+            if (forcedFind != null) item = forcedFind;
+            else if (wanted != null && now - wantedUntil < 0 && rnd.Next(100) < 60) item = wanted;
             else item = r < 28 ? "patyk" : r < 52 ? "kamień" : r < 72 ? "moneta" : r < 80 ? "kość" : r < 94 ? "nasiono" : "kryształ";
             Later(1800, () =>
             {
                 if (!p.Alive) { Give(item, 1); return; }
                 EmoteBubble.Show(p, FindEmote[item]);
+                if (item == "moneta") Dzwieki.Play("moneta");
                 if (item == "kryształ" || item == "kość") { p.Bop(); Cheer(p, 0.1); }
                 Social.Log("wykopal: " + Of(p).Name + " - " + item);
                 var chest = Find<Chest>();
@@ -671,7 +679,7 @@ namespace Owieczka
                 string item;
                 if (!carry.TryGetValue(p, out item)) return true;
                 carry.Remove(p); Give(item, 1);
-                chest.Flash = 6; chest.Redraw();
+                chest.Flash = 6; chest.Redraw(); Dzwieki.Play("skrzynia");
                 Social.Log("wklada do skrzyni: " + t.Name + " - " + item + " (razem " + Have(item) + ")");
             }
             else if (hut != null)
@@ -679,7 +687,7 @@ namespace Owieczka
                 if (hut.Done) { if (t.Tired > 0.25) { p.Doze(); EmoteBubble.Show(p, "zzz"); } return true; }
                 if (!Take(hut.NeedMaterial, 1)) return true;
                 string what = Hut.Steps[hut.Stage];
-                hut.Stage++; hut.Redraw();
+                hut.Stage++; hut.Redraw(); Dzwieki.Play("mlotek");
                 if (!p.Play("bury")) p.Bop();
                 EmoteBubble.Show(p, "star");
                 Fun(p, 0.2); Cheer(p, 0.04);
@@ -694,7 +702,7 @@ namespace Owieczka
             {
                 if (plant.Fruit <= 0) return true;
                 plant.Fruit--; plant.Redraw();
-                p.Eat(); Feed(p, 0.6); Cheer(p, 0.05);
+                p.Eat(); Feed(p, 0.6); Cheer(p, 0.05); Dzwieki.Play("chrupanie", 600);
                 EmoteBubble.Show(p, "apple");
                 Social.Log("zrywa jablko z jablonki: " + t.Name);
             }
@@ -792,11 +800,50 @@ namespace Owieczka
                 if (!Dig(p, now)) { nextDig[p] = now + 20000; continue; }
                 nextDig[p] = now + (NeedsFast ? 12000 + rnd.Next(10000) : (int)((180000 + rnd.Next(240000)) * (1.5 - t.Curious)));
             }
+            // brakuje materialu: jeden zwierzak (najbardziej ciekawski z wolnych) idzie go szukac - weszy, przechodzi kawalek i kopie,
+            // az znajdzie (pierwsza proba 60%, kolejne na pewno)
             if (wanted != null && now - wantedUntil < 0 && now - forceDigAt >= 0)
             {
-                var p = FreePet(all, busy, int.MinValue);
-                if (p != null && Dig(p, now)) forceDigAt = now + (NeedsFast ? 5000 : 25000);
+                if (searcher != null && (!searcher.Alive || searchFor != wanted || searcher.Sleeping || busy(searcher) || errands.ContainsKey(searcher) || !OnFloor(searcher))) searcher = null;
+                if (searcher == null)
+                {
+                    IPet best = null; double bc = -1;
+                    foreach (var q in all)
+                    {
+                        if (!q.Free || q.Sleeping || busy(q) || errands.ContainsKey(q) || !OnFloor(q)) continue;
+                        double c = Of(q).Curious + rnd.NextDouble() * 0.3;
+                        if (c > bc) { bc = c; best = q; }
+                    }
+                    if (best != null && best == lastSearcher && searchFor == wanted) searcher = best;     // ten sam szuka dalej
+                    else if (best != null)
+                    {
+                        searcher = lastSearcher = best; searchFor = wanted; searchTries = 0;
+                        EmoteBubble.Show(best, FindEmote.ContainsKey(wanted) ? FindEmote[wanted] : "?");
+                        Social.Log("szuka materialu: " + Of(best).Name + " - " + wanted);
+                    }
+                }
+                var p = searcher;
+                if (p != null && p.Free)
+                {
+                    searchTries++;
+                    forceDigAt = now + (NeedsFast ? 4000 : 9000);
+                    p.WalkTowards(rnd.Next(2) == 0 ? -1 : 1);                       // przechodzi kawalek w poszukiwaniu
+                    string want = wanted;
+                    Later(2200, () =>
+                    {
+                        if (!p.Alive || searcher != p || wanted != want) return;
+                        if (!p.Play("sniff")) p.Bop();
+                        Later(900, () =>
+                        {
+                            if (!p.Alive || searcher != p || wanted != want) return;
+                            forcedFind = searchTries >= 2 ? want : null;
+                            Dig(p, Environment.TickCount);
+                            forcedFind = null;
+                        });
+                    });
+                }
             }
+            else if (searcher != null) searcher = null;
 
             // welna od owcy, kocyk z welny
             if (now - woolAt >= 0)
@@ -886,6 +933,7 @@ namespace Owieczka
                 if (now - birdAt < 0) return;
                 birdAt = now + (TestEvents ? 60000 : (12 + rnd.Next(14)) * 60000);
                 new Bird(ScaleK, rnd).Start();
+                Dzwieki.Play("ptak");
                 Social.Log("przylecial ptak");
                 return;
             }

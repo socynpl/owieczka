@@ -183,7 +183,7 @@ namespace Owieczka
                 }
                 m.Work.Clear();
             }
-            if (now / 1000 % 60 == 7) Forget(m);
+            if (now / 1000 % 60 == 7) { Forget(m); for (int i = 0; i < Mind.PlaceN; i++) m.Places[i] *= 0.9995; }     // miejsca bledna przez kilka dni
             if (m.InferAcc > 3 && !p.Sleeping) Infer(p, m);
             Ruminate(p, m, now);
 
@@ -197,6 +197,7 @@ namespace Owieczka
             else if (m.WasAsleep)
             {
                 m.WasAsleep = false;
+                Woke(p, m, now);                                                   // humor dnia zalezy od tego, jak sie spalo
                 if (m.Consolidated && m.LastDream != "") { QueueSay(p, m, m.DreamBad ? "sen_zly" : "sen_dobry", 0.6, "sen", m.LastDream, false); m.LastDream = ""; }
             }
         }
@@ -366,6 +367,7 @@ namespace Owieczka
                 var L = new List<string> { "v\t2", "# Dusze zwierzakow: pamiec, przekonania, obraz siebie. Plik prywatny, nie wysylac do repozytorium." };
                 var N = new List<string> { "v\t2", "# Dzienniki, listy i sny zwierzakow." };
                 L.Add("user\tlast\t" + Dt(DateTime.Now));
+                if (speechStartDone) L.Add("user\tmowa_start\t1");          // startowe poziomy mowy juz rozdane
                 foreach (var kv in UserTopics) L.Add("user\ttemat\t" + kv.Key + "\t" + kv.Value);
                 for (int w = 0; w < 2; w++) L.Add("user\thist\t" + w + "\t" + string.Join(";", arriveHist[w].Select(x => x.ToString()).ToArray()));
                 foreach (var m in minds.Values.Concat(loadedMinds.Where(x => x.ArchLine != "" || saved.Any(sv => sv.T.Id == x.Id || sv.T.Name == x.Name))))
@@ -383,6 +385,7 @@ namespace Owieczka
                     foreach (var kv in m.Opin) foreach (var o in kv.Value) L.Add("opin\t" + m.Id + "\t" + Cl(kv.Key) + "\t" + Cl(o.Key) + "\t" + S(o.Value));
                     foreach (var kv in m.Ways) foreach (var o in kv.Value) L.Add("way\t" + m.Id + "\t" + kv.Key + "\t" + o.Key + "\t" + S(o.Value));
                     foreach (var kv in m.RitualHits) L.Add("rit\t" + m.Id + "\t" + kv.Key + "\t" + kv.Value);
+                    L.Add("live\t" + m.Id + "\t" + S(m.DayMood) + "\t" + Dt(m.DayAt) + "\t" + J(m.Places.Select(x => S(x))) + "\t" + m.SpeechLock);
                     foreach (var g in m.Goals) L.Add(string.Join("\t", new[] { "goal", m.Id, g.Kind, Cl(g.Target), S(g.Weight), Dt(g.Created) }));
                     foreach (var n in m.Diary) N.Add(NoteLine(m, "D", n));
                     foreach (var n in m.Letters) N.Add(NoteLine(m, "L", n));
@@ -436,6 +439,7 @@ namespace Owieczka
                         if (f.Length > 1 && f[0] != "user" && f[0] != "v") by.TryGetValue(f[1], out m);
                         if (f[0] == "user" && f.Length >= 4 && f[1] == "temat") { int tc; if (int.TryParse(f[3], out tc)) UserTopics[f[2]] = tc; }
                         else if (f[0] == "user" && f.Length >= 3 && f[1] == "last") userLastSeen = PD(f[2]);
+                        else if (f[0] == "user" && f.Length >= 3 && f[1] == "mowa_start") speechStartDone = true;
                         else if (f[0] == "user" && f.Length >= 4 && f[1] == "hist")
                         {
                             int w = f[2] == "1" ? 1 : 0; var a = Sp(f[3]);
@@ -470,6 +474,12 @@ namespace Owieczka
                         else if (f[0] == "opin" && f.Length >= 5) Opinion(m, f[2], f[3], D(f[4]));
                         else if (f[0] == "way" && f.Length >= 5) WayAdd(m, f[2], f[3], D(f[4]));
                         else if (f[0] == "rit" && f.Length >= 4) m.RitualHits[f[2]] = int.Parse(f[3]);
+                        else if (f[0] == "live" && f.Length >= 5)
+                        {
+                            m.DayMood = D(f[2]); m.DayAt = PD(f[3]);
+                            var pl = Sp(f[4]); for (int i = 0; i < Mind.PlaceN && i < pl.Length; i++) m.Places[i] = D(pl[i]);
+                            int lk; if (f.Length >= 6 && int.TryParse(f[5], out lk)) m.SpeechLock = Math.Max(0, Math.Min(Levels, lk));
+                        }
                         else if (f[0] == "goal" && f.Length >= 6) m.Goals.Add(new Goal { Kind = f[2], Target = f[3], Weight = D(f[4]), Created = PD(f[5]) });
                         else if (f[0] == "note" && f.Length >= 6)
                         {
@@ -478,6 +488,7 @@ namespace Owieczka
                         }
                     }
                 }
+                soulHadMinds = loadedMinds.Count > 0;
                 Social.Log("dusza: wczytano " + loadedMinds.Count + " umyslow, ostatnio widziano uzytkownika " + (userLastSeen == DateTime.MinValue ? "nigdy" : Dt(userLastSeen)));
             }
             catch (Exception ex) { Social.Log("dusza: blad odczytu " + ex.Message); }
