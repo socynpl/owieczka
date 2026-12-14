@@ -143,8 +143,8 @@ namespace Owieczka
 
                 // glod: pelny po ok. 40 minutach (lakomczuch szybciej, mlode szybciej)
                 t.Hunger = Math.Min(1, t.Hunger + dt * sp * awake * (0.8 + t.Greedy * 0.4) * (t.Baby ? 1.3 : 1) / (40 * 60.0));
-                var sheep = p as Sheep;
-                if (sheep != null && sheep.Grazing) t.Hunger = Math.Max(Math.Min(t.Hunger, SelfCare[NHunger] ? 0 : 0.45), t.Hunger - dt / 45.0);     // owca naje sie trawa
+                var sheep = p as XmlPet;
+                if (p.IsSheep && sheep != null && sheep.Eating) t.Hunger = Math.Max(Math.Min(t.Hunger, SelfCare[NHunger] ? 0 : 0.45), t.Hunger - dt / 45.0);     // owca naje sie trawa
 
                 // nuda: pelna po ok. 15-25 minutach bez zabawy
                 if (!p.Sleeping) t.Bored = Math.Min(1, t.Bored + dt * sp * (0.6 + t.Playful * 0.6) / (20 * 60.0));
@@ -211,7 +211,7 @@ namespace Owieczka
             if (t.Bored < 0.75 || !p.Free || busy(p) || t.Tired > 0.85) return;
             if (!Cd(p, "nudzi", now, 30000)) return;
             var toy = Find<SpinTop>();
-            if (toy != null && SameFloor(p, toy)) { GoTo(p, toy, now); return; }
+            if (toy != null && !toy.InAir && SameFloor(p, toy)) { GoTo(p, toy, now); return; }
             // pilka w poblizu: biegnie do niej (reszte zrobi kopanie pilki)
             foreach (var b in Ball.All)
                 if (!b.IsDisposed && b.Grounded && Math.Abs(b.Bottom - p.Feet) < 10 && Math.Abs(b.CX - p.CX) < 1200)

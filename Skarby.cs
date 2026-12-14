@@ -358,7 +358,13 @@ namespace Owieczka
         protected override int Interval { get { return 60; } }
         protected override void Step() { if (Spin > 0 && --Spin == 0) Redraw(); }
         protected override void Used() { Twirl(); }
-        public void Twirl() { Spin = 650; }
+        public void Twirl() { if (!InAir) Spin = 650; }
+        protected override bool Throwable { get { return true; } }
+        protected override void Landed(double impact)
+        {
+            if (impact > 6 && Spin > 0) { Spin = 0; Redraw(); }           // twarde ladowanie przewraca krecacego sie baczka
+            if (impact > 3) Social.Log("baczek spadl (" + impact.ToString("0.0") + ")");
+        }
         protected override void Render(Graphics g)
         {
             // bryla baczka: kopulka u gory, stozek zwezajacy sie do czubka; paski sa przyciete do tej bryly
@@ -490,8 +496,56 @@ namespace Owieczka
             PaintBird();
         }
 
+        // ---- klatki rysunkowego rudzika (grafika\ptaszek-klatki.png wkompilowana do programu):
+        // rzad 0 lot: skrzydlo w gore, w tyl, w dol, powrot; rzad 1 ziemia: stanie, pochylenie, dziobanie, prostowanie
+        static Bitmap atlas; static bool atlasTried;
+        static readonly Dictionary<string, Bitmap> frames = new Dictionary<string, Bitmap>();
+        static Bitmap Frame(int row, int col, int k, bool mirror)
+        {
+            if (!atlasTried)
+            {
+                atlasTried = true;
+                try
+                {
+                    using (var st = typeof(Bird).Assembly.GetManifestResourceStream("ptaszek-klatki.png"))
+                        if (st != null) atlas = new Bitmap(st);
+                }
+                catch (Exception) { atlas = null; }
+            }
+            if (atlas == null) return null;
+            string key = row + "/" + col + "/" + k + "/" + mirror;
+            Bitmap b;
+            if (frames.TryGetValue(key, out b)) return b;
+            int cw = atlas.Width / 4, ch = atlas.Height / 2;
+            b = new Bitmap(22 * k, 16 * k, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(b))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.DrawImage(atlas, new Rectangle(0, 0, b.Width, b.Height), new Rectangle(col * cw, row * ch, cw, ch), GraphicsUnit.Pixel);
+            }
+            if (mirror) b.RotateFlip(RotateFlipType.RotateNoneFlipX);
+            frames[key] = b;
+            return b;
+        }
+
         void PaintBird()
         {
+            bool flying = state != 1;
+            // lot: 4 polozenia skrzydla po 100 ms; ziemia: cykl 900 ms - pochyla sie, dziobie, prostuje i stoi
+            int ph = peck % 18;
+            var art = flying ? Frame(0, (frame / 2) % 4, k, dir < 0)
+                             : Frame(1, ph < 2 ? 1 : ph < 6 ? 2 : ph < 8 ? 3 : 0, k, dir < 0);
+            if (art != null)
+            {
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.Clear(Color.Transparent);
+                    g.DrawImageUnscaled(art, 0, flying ? 0 : k);        // na ziemi stopy dokladnie na podlozu
+                }
+                Draw(bmp, 255, (int)x - 11 * k, (int)y - 16 * k);
+                return;
+            }
             using (var g = Graphics.FromImage(bmp))
             {
                 g.Clear(Color.Transparent);
@@ -646,9 +700,22 @@ namespace Owieczka
             }
             else if (top != null)
             {
-                top.Twirl(); p.Bop(); Fun(p, 0.4);
-                EmoteBubble.Show(p, "note");
-                Social.Log("kreci baczkiem: " + t.Name);
+                if (rnd.Next(100) < 35)
+                {
+                    // traca baczka lapka: baczek jedzie po krawedzi (i moze z niej spasc)
+                    int d = top.CX >= p.CX ? 1 : -1;
+                    if (!p.Play("kick")) p.Bop();
+                    top.Push(d * (1.6 + rnd.NextDouble() * 1.4), 1.2 + rnd.NextDouble());
+                    Fun(p, 0.3);
+                    EmoteBubble.Show(p, "ball");
+                    Social.Log("traca baczka: " + t.Name);
+                }
+                else
+                {
+                    top.Twirl(); p.Bop(); Fun(p, 0.4);
+                    EmoteBubble.Show(p, "note");
+                    Social.Log("kreci baczkiem: " + t.Name);
+                }
             }
             else if (mole != null) Buy(mole, p);
             else return false;

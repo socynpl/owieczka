@@ -88,684 +88,6 @@ namespace Owieczka
         }
     }
 
-    // ------------------------------------------------------------ pixel art
-    // Wlasny projekt: biala welna, ciemna buzia i nozki, rozowy nosek.
-    static class Sprites
-    {
-        public const int W = 28, H = 24;
-
-        public static readonly string[] Names = {
-            "stand", "blink", "walkA", "walkB", "runA", "runB", "grazeA", "grazeB",
-            "lie", "lieBlink", "sleep1", "sleep2", "fall", "jump", "happy", "dragA", "dragB"
-        };
-
-        class Pose
-        {
-            public int BodyDy = 0, HeadX = 20, HeadY = 6;
-            public char Legs = 'S', Eyes = 'o';
-            public bool Mouth = false;
-            public string Over = "";
-        }
-
-        static Pose PoseFor(string n)
-        {
-            var p = new Pose();
-            switch (n)
-            {
-                case "blink": p.Eyes = 'c'; break;
-                case "walkA": p.Legs = 'A'; break;
-                case "walkB": p.Legs = 'B'; p.HeadY = 7; break;
-                case "runA": p.Legs = 'R'; break;
-                case "runB": p.Legs = 'Q'; p.BodyDy = -1; p.HeadY = 5; break;
-                case "grazeA": p.HeadY = 12; p.Eyes = 'c'; p.Over = "grass"; break;
-                case "grazeB": p.HeadY = 12; p.Eyes = 'c'; p.Mouth = true; p.Over = "grass"; break;
-                case "lie": p.BodyDy = 3; p.HeadY = 9; p.Legs = 'N'; break;
-                case "lieBlink": p.BodyDy = 3; p.HeadY = 9; p.Legs = 'N'; p.Eyes = 'c'; break;
-                case "sleep1": p.BodyDy = 3; p.HeadY = 9; p.Legs = 'N'; p.Eyes = 'c'; p.Over = "z1"; break;
-                case "sleep2": p.BodyDy = 3; p.HeadY = 9; p.Legs = 'N'; p.Eyes = 'c'; p.Over = "z2"; break;
-                case "fall": p.Legs = 'F'; p.Eyes = 'w'; p.HeadY = 5; break;
-                case "jump": p.Legs = 'T'; p.HeadY = 5; break;
-                case "happy": p.Legs = 'T'; p.HeadY = 5; p.Eyes = 'h'; p.Over = "heart"; break;
-                case "dragA": p.Legs = 'D'; p.Eyes = 'w'; break;
-                case "dragB": p.Legs = 'E'; p.Eyes = 'w'; break;
-            }
-            return p;
-        }
-
-        static void Set(char[,] g, int x, int y, char c)
-        {
-            if (x >= 0 && y >= 0 && x < W && y < H) g[x, y] = c;
-        }
-
-        static void Disc(char[,] g, int cx, int cy, int r, char c)
-        {
-            for (int y = 0; y < H; y++)
-                for (int x = 0; x < W; x++)
-                    if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r + r) g[x, y] = c;
-        }
-
-        static void Stamp(char[,] g, int ox, int oy, string[] rows, bool onlyEmpty)
-        {
-            for (int y = 0; y < rows.Length; y++)
-                for (int x = 0; x < rows[y].Length; x++)
-                {
-                    char c = rows[y][x];
-                    if (c == ' ' || c == '.') continue;
-                    int px = ox + x, py = oy + y;
-                    if (px < 0 || py < 0 || px >= W || py >= H) continue;
-                    if (onlyEmpty && g[px, py] != '.') continue;
-                    g[px, py] = c;
-                }
-        }
-
-        static bool IsBody(char c) { return c == 'W' || c == 'G' || c == 'F' || c == 'P' || c == 'E' || c == 'g' || c == 'K' || c == 'X' || c == 'I'; }
-        static bool IsWool(char c) { return c == 'W' || c == 'G'; }
-
-        static char[,] Build(Pose p)
-        {
-            var g = new char[W, H];
-            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) g[x, y] = '.';
-
-            // welna: chmurka z kilku kolek
-            int bd = p.BodyDy;
-            int[][] circles = { new[] { 9, 12, 6 }, new[] { 14, 11, 6 }, new[] { 18, 13, 5 }, new[] { 12, 15, 4 }, new[] { 6, 14, 4 } };
-            foreach (var c in circles) Disc(g, c[0], c[1] + bd, c[2], 'W');
-
-            int hx = p.HeadX, hy = p.HeadY;
-            Disc(g, hx + 2, hy, 2, 'W');                     // grzywka na czubku glowy
-            Stamp(g, hx, hy, new[] {
-                " FFFF  ",
-                "FFFFFF ",
-                "FFFFFFF",
-                "FFFFFFF",
-                "FFFFFFF",
-                " FFFFFF",
-                "  FFFF " }, false);
-            Set(g, hx - 1, hy + 2, 'F'); Set(g, hx - 2, hy + 2, 'F');   // ucho
-            Set(g, hx - 3, hy + 3, 'F'); Set(g, hx - 2, hy + 3, 'P');
-
-            switch (p.Eyes)
-            {
-                case 'o':
-                    Set(g, hx + 3, hy + 2, 'E'); Set(g, hx + 3, hy + 3, 'E');
-                    Set(g, hx + 4, hy + 2, 'K'); Set(g, hx + 4, hy + 3, 'K');
-                    break;
-                case 'c':
-                    Set(g, hx + 3, hy + 3, 'g'); Set(g, hx + 4, hy + 3, 'g');
-                    break;
-                case 'w':
-                    for (int y = 1; y <= 3; y++) for (int x = 2; x <= 4; x++) Set(g, hx + x, hy + y, 'E');
-                    Set(g, hx + 3, hy + 2, 'K');
-                    break;
-                case 'h':
-                    Set(g, hx + 2, hy + 3, 'E'); Set(g, hx + 3, hy + 2, 'E'); Set(g, hx + 4, hy + 3, 'E');
-                    break;
-            }
-            Set(g, hx + 6, hy + 3, 'P');                     // nosek
-            Set(g, hx + 2, hy + 5, 'P');                     // rumieniec
-            if (p.Mouth) Set(g, hx + 4, hy + 6, 'P');        // przezuwanie
-
-            // cieniowanie welny
-            var s = (char[,])g.Clone();
-            for (int y = 0; y < H; y++)
-                for (int x = 0; x < W; x++)
-                {
-                    if (!IsWool(g[x, y])) continue;
-                    bool bottom = y + 1 >= H || !IsWool(g[x, y + 1]);
-                    bool curl = (x * 3 + y * 5) % 11 == 0;
-                    if (bottom || curl) s[x, y] = 'G';
-                }
-            g = s;
-
-            if (PetLook.HasHat("Owieczka"))                 // czapka Mikolaja
-                Stamp(g, hx - 1, hy - 4, new[] { "I.......", "IXX.....", ".XXXX...", ".XXXXXX.", "IIIIIIII" }, false);
-
-            // obrys
-            s = (char[,])g.Clone();
-            for (int y = 0; y < H; y++)
-                for (int x = 0; x < W; x++)
-                {
-                    if (g[x, y] != '.') continue;
-                    if ((x > 0 && IsBody(g[x - 1, y]) && g[x - 1, y] != 'K') ||
-                        (x < W - 1 && IsBody(g[x + 1, y]) && g[x + 1, y] != 'K') ||
-                        (y > 0 && IsBody(g[x, y - 1]) && g[x, y - 1] != 'K') ||
-                        (y < H - 1 && IsBody(g[x, y + 1]) && g[x, y + 1] != 'K'))
-                        s[x, y] = 'K';
-                }
-            g = s;
-
-            // nozki (za welna)
-            if (p.Legs != 'N')
-            {
-                int[] xs = { 6, 10, 15, 19 };
-                int top = 16 + bd;
-                for (int i = 0; i < 4; i++)
-                {
-                    bool back = i < 2;
-                    int bottom = 23;
-                    if (p.Legs == 'R' || p.Legs == 'F') bottom = 22;
-                    if (p.Legs == 'Q') bottom = 21;
-                    if (p.Legs == 'T') bottom = 20;
-                    for (int y = top; y <= bottom; y++)
-                    {
-                        int dx = 0;
-                        switch (p.Legs)
-                        {
-                            case 'A': if (y >= 20) dx = (i % 2 == 0) ? -1 : 1; break;
-                            case 'B': if (y >= 20) dx = (i % 2 == 0) ? 1 : -1; break;
-                            case 'R':
-                            case 'F': if (y >= 19) dx = back ? -(y - 18) : (y - 18); break;
-                            case 'Q':
-                            case 'T': if (y >= 19) dx = back ? 1 : -1; break;
-                            case 'D': if (y >= 21) dx = 1; break;
-                            case 'E': if (y >= 21) dx = -1; break;
-                        }
-                        for (int k = 0; k < 2; k++)
-                        {
-                            int px = xs[i] + k + dx;
-                            if (px < 0 || px >= W) continue;
-                            if (g[px, y] == '.' || g[px, y] == 'K')
-                                g[px, y] = (y == bottom) ? 'K' : 'L';
-                        }
-                    }
-                }
-            }
-
-            // dodatki
-            switch (p.Over)
-            {
-                case "z1": Stamp(g, 20, 1, new[] { "ZZZZ", "...Z", "..Z.", ".Z..", "ZZZZ" }, false); break;
-                case "z2": Stamp(g, 23, 0, new[] { "ZZZZ", "...Z", "..Z.", ".Z..", "ZZZZ" }, false); break;
-                case "heart": Stamp(g, 23, 0, new[] { ".H.H.", "HHHHH", ".HHH.", "..H.." }, false); break;
-                case "grass": Stamp(g, 22, 20, new[] { "..V.V.", ".V.VV.", "VV.VVV", "VVVVVV" }, true); break;
-            }
-            return g;
-        }
-
-        static Color ColorOf(char c)
-        {
-            switch (c)
-            {
-                case 'K': return Color.FromArgb(24, 22, 30);
-                case 'W': return Color.FromArgb(255, 255, 255);
-                case 'G': return Color.FromArgb(214, 212, 228);
-                case 'F':
-                case 'L': return Color.FromArgb(62, 58, 72);
-                case 'E': return Color.FromArgb(255, 255, 255);
-                case 'g': return Color.FromArgb(160, 156, 176);
-                case 'P': return Color.FromArgb(244, 150, 178);
-                case 'Z': return Color.FromArgb(70, 110, 220);
-                case 'H': return Color.FromArgb(232, 52, 78);
-                case 'V': return Color.FromArgb(76, 175, 80);
-                case 'X': return Color.FromArgb(214, 34, 46);
-                case 'I': return Color.FromArgb(255, 255, 255);
-            }
-            return Color.Empty;
-        }
-
-        public static void ClearCache() { cache.Clear(); }
-
-        public static Bitmap Render(char[,] g, int k, bool mirror, Color bg)
-        {
-            var bmp = new Bitmap(W * k, H * k, PixelFormat.Format32bppArgb);
-            using (var gr = Graphics.FromImage(bmp))
-            {
-                gr.Clear(bg);
-                for (int y = 0; y < H; y++)
-                    for (int x = 0; x < W; x++)
-                    {
-                        char c = g[x, y];
-                        if (c == '.') continue;
-                        using (var br = new SolidBrush(ColorOf(c)))
-                            gr.FillRectangle(br, (mirror ? W - 1 - x : x) * k, y * k, k, k);
-                    }
-            }
-            return bmp;
-        }
-
-        static readonly Dictionary<string, Bitmap[]> cache = new Dictionary<string, Bitmap[]>();
-        public static int K = 3;
-        public static bool Classic;      // true = stara (oryginalna) grafika owieczki, false = Bela
-
-        public static Bitmap Get(string name, int dir) { return Get(name, dir, K); }
-
-        public static Bitmap Get(string name, int dir, int k)
-        {
-            Bitmap[] pair;
-            bool bela = !Classic;
-            string key = (bela ? "bela/" : "") + name + "/" + k;
-            if (!cache.TryGetValue(key, out pair))
-            {
-                if (bela)
-                    pair = new[] { Bela.Render(name, k, false, Color.Magenta), Bela.Render(name, k, true, Color.Magenta) };
-                else
-                {
-                    var g = Build(PoseFor(name));
-                    pair = new[] { Render(g, k, false, Color.Magenta), Render(g, k, true, Color.Magenta) };
-                }
-                cache[key] = pair;
-            }
-            return dir >= 0 ? pair[0] : pair[1];
-        }
-
-        public static Icon MakeIcon()
-        {
-            var g = Build(PoseFor("stand"));
-            using (var small = Classic ? Render(g, 1, false, Color.Transparent) : Bela.Render("stand", 1, false, Color.Transparent))
-            {
-                var bmp = new Bitmap(32, 32, PixelFormat.Format32bppArgb);
-                using (var gr = Graphics.FromImage(bmp))
-                {
-                    gr.Clear(Color.Transparent);
-                    gr.DrawImageUnscaled(small, 2, 4);
-                }
-                return Icon.FromHandle(bmp.GetHicon());
-            }
-        }
-
-        // Podglad wszystkich klatek do pliku PNG (do sprawdzania grafiki).
-        public static void SaveSheet(string path)
-        {
-            int k = 5, cols = 6, pad = 6;
-            int rows = (Names.Length + cols - 1) / cols;
-            using (var sheet = new Bitmap(cols * (W * k + pad) + pad, rows * (H * k + pad) + pad))
-            using (var gr = Graphics.FromImage(sheet))
-            {
-                gr.Clear(Color.FromArgb(120, 170, 120));
-                for (int i = 0; i < Names.Length; i++)
-                    using (var b = Classic ? Render(Build(PoseFor(Names[i])), k, false, Color.FromArgb(150, 200, 240))
-                                           : Bela.Render(Names[i], k, false, Color.FromArgb(150, 200, 240)))
-                        gr.DrawImageUnscaled(b, pad + (i % cols) * (W * k + pad), pad + (i / cols) * (H * k + pad));
-                sheet.Save(path, ImageFormat.Png);
-            }
-        }
-    }
-
-    // ------------------------------------------------------------ owieczka
-    class Sheep : Form, IPet
-    {
-        enum St { Fall, Walk, Run, Stand, Graze, Sit, Sleep, Jump, Happy, Drag }
-
-        static readonly Random rnd = new Random();
-
-        int k, w, h;
-        double x, feet, vx, vy;          // x = lewa krawedz, feet = linia kopytek
-        int dir = 1;
-        St st = St.Fall;
-        int t, dur;
-        Support sup;                     // na czym stoi (null = w powietrzu)
-        bool onGround { get { return sup != null; } }
-        Point dragOff, downPos;
-        bool dragMoved;
-        Bitmap cur;
-        readonly Timer timer;
-
-        public Sheep(SheepApp app, int k)
-        {
-            this.k = k;
-            w = Sprites.W * k; h = Sprites.H * k;
-            FormBorderStyle = FormBorderStyle.None;
-            ShowInTaskbar = false;
-            // zawsze na wierzchu przez styl okna (WS_EX_TOPMOST), nie przez TopMost - TopMost aktywowal okno i zamykal otwarte menu
-            StartPosition = FormStartPosition.Manual;
-            BackColor = Color.Magenta;
-            TransparencyKey = Color.Magenta;
-            DoubleBuffered = true;
-            ClientSize = new Size(w, h);
-            Text = "Owieczka";
-
-            var wa = Screen.PrimaryScreen.WorkingArea;
-            x = wa.Left + rnd.Next(Math.Max(1, wa.Width - w));
-            feet = wa.Top + h;
-            dir = rnd.Next(2) == 0 ? 1 : -1;
-            Location = new Point((int)x, (int)feet - h);
-            cur = Sprites.Get("fall", dir);
-
-            ContextMenuStrip = app.BuildSheepMenu(this);
-            timer = new Timer { Interval = 40 };
-            timer.Tick += (s, e) => Step();
-        }
-
-        protected override CreateParams CreateParams
-        {
-            get
-            {
-                var cp = base.CreateParams;
-                cp.ExStyle |= 0x80 | 0x08000000 | 0x8;   // TOOLWINDOW (bez Alt+Tab) | NOACTIVATE | TOPMOST
-                return cp;
-            }
-        }
-
-        protected override bool ShowWithoutActivation { get { return true; } }
-
-        protected override void OnShown(EventArgs e) { base.OnShown(e); timer.Start(); }
-
-        protected override void OnFormClosed(FormClosedEventArgs e) { timer.Stop(); base.OnFormClosed(e); }
-
-        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
-
-        protected override void OnPaint(PaintEventArgs e) { e.Graphics.DrawImageUnscaled(cur, 0, 0); }
-
-        // ---------------------------------------------------------- myszka
-        protected override void OnMouseDown(MouseEventArgs e)
-        {
-            base.OnMouseDown(e);
-            if (e.Button != MouseButtons.Left) return;
-            Point c = Cursor.Position;
-            dragOff = new Point(c.X - (int)x, c.Y - ((int)feet - h));
-            downPos = c;
-            dragMoved = false;
-            vx = vy = 0;
-            sup = null;
-            SetState(St.Drag, 0, 1);
-        }
-
-        protected override void OnMouseUp(MouseEventArgs e)
-        {
-            base.OnMouseUp(e);
-            if (e.Button != MouseButtons.Left || st != St.Drag) return;
-            if (!dragMoved)
-            {
-                // klikniecie = glaskanie i radosny podskok
-                vx = 0; vy = -3.2 * k;
-                SetState(St.Happy, 0, 1);
-                Social.Clicked(this);
-            }
-            else
-            {
-                // rzut
-                vx = Math.Max(-10.0 * k, Math.Min(10.0 * k, vx));
-                vy = Math.Max(-12.0 * k, Math.Min(12.0 * k, vy));
-                double tsp = Math.Sqrt(vx * vx + vy * vy) / k;
-                if (tsp > 3.5) Social.Thrown(this, tsp * 2.5);
-                if (Math.Abs(vx) > 1) dir = vx > 0 ? 1 : -1;
-                dropped = true;
-                SetState(St.Fall, 0, 1);
-            }
-        }
-
-        public void GoSleep() { if (onGround) SetState(St.Sleep, 500, 900); }
-        public void WakeUp() { if (st == St.Sleep || st == St.Sit) SetState(St.Stand, 20, 40); }
-
-        // ---------------------------------------------------------- logika
-        void SetState(St s, int min, int max) { st = s; t = 0; dur = rnd.Next(min, Math.Max(min + 1, max)); }
-
-        int CenterX { get { return (int)(x + w / 2.0); } }
-
-        int FloorAt(int cx) { return Screen.FromPoint(new Point(cx, (int)feet - 1)).WorkingArea.Bottom; }
-
-        void StartFall()
-        {
-            sup = null;
-            vy = 0; vx = 0;
-            SetState(St.Fall, 0, 1);
-        }
-
-        long airT;                                   // czas poprzedniego kroku lotu
-        double G { get { return 0.53 * k; } }       // grawitacja na 40 ms, taka sama jak u zwierzakow XML
-
-        void Step() { if (onGround || st == St.Drag) airT = 0; long _t = Perf.Start(); StepCore(); Perf.Stop("owca", _t); }
-        void StepCore()
-        {
-            t++;
-            Rectangle vs = SystemInformation.VirtualScreen;
-
-            if (st == St.Drag)
-            {
-                Point p = Cursor.Position;
-                double nx = p.X - dragOff.X, nf = p.Y - dragOff.Y + h;
-                vx = vx * 0.5 + (nx - x) * 0.5;
-                vy = vy * 0.5 + (nf - feet) * 0.5;
-                x = nx; feet = nf;
-                if (Math.Abs(p.X - downPos.X) + Math.Abs(p.Y - downPos.Y) > 5) dragMoved = true;
-            }
-            else if (!onGround)
-            {
-                double dt = Perf.PhysDt(ref airT, 40);
-                vy = Math.Min(vy + G * dt, 21.0 * k);      // ~1000 px/s^2, maks. ~1600 px/s (przy 100%)
-                // z wysokosci owieczka nie skacze, tylko powoli schodzi (chyba ze wypuscil ja czlowiek albo dopiero spada z nieba)
-                if (!dropped && !skyFall && vy > 0)
-                {
-                    int far = (int)(130 * k), ft = (int)Math.Round(feet);
-                    if (!gentle && Ground2.FloorAt(CenterX, ft) - ft > far && Ground2.FindLanding(this, CenterX, ft, ft + far) == null) gentle = true;
-                    if (gentle) { vy = Math.Min(vy, 1.25 * k); vx *= 0.8; }
-                }
-                x += vx * dt;
-                if (x < vs.Left) { x = vs.Left; vx = -vx * 0.6; dir = 1; }
-                if (x + w > vs.Right) { x = vs.Right - w; vx = -vx * 0.6; dir = -1; }
-                double nf = feet + vy * dt;
-                Support l = vy > 0 ? Ground2.FindLanding(this, CenterX, (int)Math.Round(feet), (int)Math.Round(nf)) : null;
-                if (l != null)
-                {
-                    feet = l.Y; sup = l; vx = vy = 0; dropped = gentle = skyFall = false;
-                    if (pendingRun) SetState(St.Run, 25, 60);   // ucieka po wystraszeniu
-                    else SetState(St.Stand, 12, 30);            // chwilka po wyladowaniu
-                    pendingRun = false;
-                }
-                else feet = nf;
-            }
-            else
-            {
-                if (!CheckSurface()) StartFall();
-                else
-                {
-                    if ((st == St.Walk || st == St.Run) && SpeechBubble.Asking(this)) SetState(St.Stand, 30, 50);      // pyta czlowieka: stoi
-                    double sp = (st == St.Walk ? 0.55 * k : st == St.Run ? 1.6 * k : 0) * speedMul;
-                    int eL, eR;
-                    if (sp > 0 && Ground2.Extent(sup, out eL, out eR))
-                    {
-                        // krawedz podloza: zawroc, zeskocz albo zejdz
-                        int edge = dir > 0 ? eR : eL;
-                        bool near = Math.Abs(edge - CenterX) < sp * 3 + 2;
-                        if (near && !edgeDecided)
-                        {
-                            edgeDecided = true;
-                            int r = rnd.Next(100);
-                            if (r < 30) dir = -dir;
-                            else if (r < 65) { HopDown(); sp = 0; }
-                        }
-                        else if (!near) edgeDecided = false;
-                    }
-                    if (sp > 0)
-                    {
-                        x += dir * sp;
-                        if (x < vs.Left) { x = vs.Left; dir = 1; }
-                        else if (x + w > vs.Right) { x = vs.Right - w; dir = -1; }
-                    }
-                    if (t >= dur) Next();
-                }
-            }
-
-            Location = new Point((int)Math.Round(x), (int)Math.Round(feet) - h);
-            UpdateFrame();
-        }
-
-        // Czy wciaz ma po czym chodzic? Jezeli podloze sie przesunelo - jedzie razem z nim.
-        bool CheckSurface()
-        {
-            int dx, nf;
-            if (!Ground2.Validate(sup, CenterX, (int)Math.Round(feet), out dx, out nf)) return false;
-            x += dx;
-            feet = nf;
-            return true;
-        }
-
-        void Jump(double power)
-        {
-            sup = null;
-            vy = -power * k;
-            vx = dir * 0.8 * k;
-            SetState(St.Jump, 0, 1);
-        }
-
-        // ---------------------------------------------------- skoki
-        bool pendingRun, edgeDecided;
-
-        bool TryLedgeJump()
-        {
-            int tx, top; string label;
-            if (!Ground2.FindJumpTarget(CenterX, (int)feet, dir, 110 * k, 90 * k, w / 3, h, out tx, out top, out label)) return false;
-            JumpTo(tx, top);
-            Social.Log("skok na polke: " + this + " -> " + label + " y=" + top);
-            return true;
-        }
-
-        // Balistyczny skok, ktory konczy sie na krawedzi top w punkcie tx.
-        void JumpTo(int tx, int top)
-        {
-            double g = G, h = feet - top, extra = 10.0 * k;
-            double v = Math.Sqrt(2 * g * (h + extra)) + g;
-            double T = v / g + Math.Sqrt(2 * extra / g);
-            vx = (tx - CenterX) / T;
-            vy = -v;
-            if (Math.Abs(vx) > 0.1) dir = vx > 0 ? 1 : -1;
-            sup = null;
-            SetState(St.Jump, 0, 1);
-        }
-
-        void HopDown()
-        {
-            vx = dir * 1.4 * k; vy = -2.2 * k;
-            sup = null;
-            SetState(St.Jump, 0, 1);
-        }
-
-        void Hop(double vxx, double vyy, St s)
-        {
-            if (SpeechBubble.Asking(this)) return;          // pyta czlowieka: nie skacze
-            vx = vxx; vy = vyy;
-            sup = null;
-            SetState(s, 0, 1);
-        }
-
-        // ---------------------------------------------------- IPet
-        public int CX { get { return CenterX; } }
-        public int TopY { get { return (int)feet - h + ((st == St.Sit || st == St.Sleep) ? 8 : 5) * k; } }
-        public bool Grounded { get { return onGround && st != St.Drag; } }
-        public bool Alive { get { return !IsDisposed && Visible; } }
-        public bool Dragged { get { return st == St.Drag; } }
-        bool dropped, gentle, skyFall = true;
-        public bool Dropped { get { return dropped; } }
-        public IPet SupportMount { get { return sup != null && sup.Kind == Support.Pet ? sup.Mount : null; } }
-        public void RunTowards(int d) { FaceTo(d); if (onGround) SetState(St.Run, 25, 50); }
-        public void Cuddle() { if (onGround) SetState(St.Stand, 60, 110); }
-        public bool JumpOnto(IPet other)
-        {
-            if (!onGround || other.TopY >= feet - 4 || feet - other.TopY > 110 * k) return false;
-            JumpTo(other.CX, other.TopY);
-            return true;
-        }
-        public int Feet { get { return (int)feet; } }
-        public int BodyWidth { get { return w; } }
-        public int Facing { get { return dir; } }
-        public bool IsSheep { get { return true; } }
-        public bool Sleeping { get { return st == St.Sleep; } }
-        public bool Free
-        {
-            get { return onGround && (st == St.Walk || st == St.Run || st == St.Stand || st == St.Graze); }
-        }
-        public void FaceTo(int d) { if (d != 0) dir = d > 0 ? 1 : -1; }
-        public void Greet() { Hop(0, -3.2 * k, St.Happy); }
-        public void TurnAround() { dir = -dir; SetState(St.Walk, 40, 120); }
-        public void HopOver(int d, int distance)
-        {
-            FaceTo(d);
-            double g = G, v = 3.4 * k;
-            double T = 2 * v / g;
-            Hop(dir * distance / T, -v, St.Jump);
-        }
-        public void Startle(int away) { FaceTo(away); pendingRun = true; Hop(dir * 1.0 * k, -2.4 * k, St.Jump); }
-        public void WalkTowards(int d) { FaceTo(d); SetState(St.Walk, 60, 160); }
-        public void Doze() { if (onGround) SetState(St.Sleep, 300, 600); }
-        double speedMul = 1;
-        public void SetSpeed(double m) { speedMul = m; }
-        public void BreakFree() { if (st != St.Drag) return; vx = (rnd.Next(2) * 2 - 1) * 2.0 * k; vy = -2.6 * k; dir = vx > 0 ? 1 : -1; SetState(St.Fall, 0, 1); }
-        public void Eat() { if (onGround && st != St.Drag) SetState(St.Graze, 30, 40); }
-        public bool Grazing { get { return onGround && st == St.Graze; } }
-        public void Dizzy() { if (onGround) SetState(St.Sit, 40, 70); }
-        public void KickMove() { if (onGround && st != St.Drag) Hop(dir * 1.2 * k, -2.2 * k, St.Jump); }
-        public bool Play(string name)
-        {
-            if (!onGround || st == St.Drag) return false;
-            switch (name)
-            {
-                case "sniff": case "eat": SetState(St.Graze, 30, 50); return true;
-                case "look": case "wait": case "review": SetState(St.Stand, 40, 80); return true;
-                case "stomp": case "wave": case "jump": case "dance": Hop(0, -2.6 * k, St.Happy); return true;
-                case "curl": case "lie": SetState(St.Sit, 40, 80); return true;
-                case "sleep": SetState(St.Sleep, 300, 600); return true;
-            }
-            return false;
-        }
-        public bool LeapTo(int cx, int top)
-        {
-            if (!onGround || top >= feet - 4 || feet - top > 110 * k) return false;
-            JumpTo(cx, top);
-            return true;
-        }
-        public void TestDrop() { dropped = true; feet = Screen.PrimaryScreen.Bounds.Top + h + 5; Location = new Point((int)x, (int)feet - h); StartFall(); }
-        public Support Standing { get { return sup; } }
-        public void Bop() { if (onGround && st != St.Drag) Hop(0, -2.0 * k, St.Happy); }
-
-        public void PlaceAt(int cx, int feetY)
-        {
-            x = cx - w / 2.0; feet = feetY - 1;
-            Location = new Point((int)x, (int)feet - h);
-            Hop(0, -2.5 * k, St.Happy);
-        }
-
-        public void SetK(int nk)
-        {
-            if (nk == k) return;
-            int cx = CenterX;
-            k = nk; w = Sprites.W * k; h = Sprites.H * k;
-            ClientSize = new Size(w, h);
-            x = cx - w / 2.0;
-            Location = new Point((int)Math.Round(x), (int)Math.Round(feet) - h);
-        }
-        public bool TryInteract(IPet other) { return false; }
-        public override string ToString() { return "Owieczka@" + CenterX; }
-
-        void Next()
-        {
-            if (st == St.Sit) { SetState(St.Sleep, 150, 400); return; }
-            if (st == St.Sleep) { SetState(St.Stand, 20, 40); return; }
-            if (sup != null && sup.Kind == Support.Pet && rnd.Next(100) < 40) { HopDown(); return; }   // zejdz z plecow kolegi
-            double hgt = Ground2.Height01(CenterX, (int)feet);
-            if (sup != null && sup.Kind != Support.Floor && hgt > 0.45 && rnd.Next(100) < (int)(hgt * 45)) { HopDown(); return; }
-            if (rnd.Next(100) < (hgt > 0.6 ? 8 : 35) && TryLedgeJump()) return;
-            int r = rnd.Next(100);
-            if (r < 34) SetState(St.Walk, 75, 250);
-            else if (r < 44) SetState(St.Run, 25, 70);
-            else if (r < 56) SetState(St.Stand, 25, 75);
-            else if (r < 69) SetState(St.Graze, 75, 150);
-            else if (r < 77) SetState(St.Sit, 50, 100);
-            else if (r < 87) { dir = -dir; SetState(St.Walk, 50, 150); }
-            else if (r < 95) Jump(2.6);
-            else { dir = -dir; SetState(St.Run, 20, 50); }
-        }
-
-        void UpdateFrame()
-        {
-            string n;
-            switch (st)
-            {
-                case St.Walk: { int ph = (t / 3) % 4; n = ph == 0 ? "walkA" : ph == 2 ? "walkB" : "stand"; break; }
-                case St.Run: n = (t / 2) % 2 == 0 ? "runA" : "runB"; break;
-                case St.Stand: n = (t % 70) < 3 ? "blink" : "stand"; break;
-                case St.Graze: n = (t / 5) % 2 == 0 ? "grazeA" : "grazeB"; break;
-                case St.Sit: n = (t % 80) < 3 ? "lieBlink" : "lie"; break;
-                case St.Sleep: n = (t / 12) % 2 == 0 ? "sleep1" : "sleep2"; break;
-                case St.Jump: n = "jump"; break;
-                case St.Happy: n = "happy"; break;
-                case St.Drag: n = (t / 5) % 2 == 0 ? "dragA" : "dragB"; break;
-                default: n = "fall"; break;
-            }
-            Bitmap b = Sprites.Get(n, dir, k);
-            if (b != cur) { cur = b; Invalidate(); }
-        }
-    }
-
     // ---------------------------------------------- aplikacja + ikona w zasobniku
     class SheepApp : ApplicationContext, IPetHost
     {
@@ -784,7 +106,6 @@ namespace Owieczka
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX;
             k = Math.Max(2, (int)Math.Round(3 * dpi / 96f));
             dpiFactor = dpi / 96.0;
-            Sprites.K = k;
 
             var menu = new ContextMenuStrip();
             menu.Opening += (s, e) => FillTrayMenu(menu);
@@ -792,12 +113,12 @@ namespace Owieczka
 
             tray = new NotifyIcon
             {
-                Icon = Sprites.MakeIcon(),
-                Text = "Owieczka i przyjaciele (dwuklik = nowa owieczka)",
+                Icon = AppIcon.Make(),
+                Text = "Owieczka i przyjaciele (dwuklik = sterownik zwierzaków)",
                 ContextMenuStrip = menu,
                 Visible = true
             };
-            tray.DoubleClick += (s, e) => Add();
+            tray.DoubleClick += (s, e) => ShowPetsController(true);
             World.Pets = LivePets;
             EmoteBubble.K = Math.Max(2, k - 1);
             LedgeMap.Start();
@@ -835,7 +156,6 @@ namespace Owieczka
                 };
                 st.Start();
             }
-            tray.Icon = Sprites.MakeIcon();          // wyglad owieczki z pamieci
             Lights.Init(k);
             if (Lights.MusicOnStart) XmasMusic.Set(true);
             int isn = Array.IndexOf(args, "--snieg");
@@ -843,6 +163,7 @@ namespace Owieczka
             if (SnowOverlay.Level > 0) SnowOverlay.Set(SnowOverlay.Level);
             Life.TrayNote += s => { try { tray.ShowBalloonTip(4000, "Owieczka", s, ToolTipIcon.None); } catch (Exception) { } };
             if (Array.IndexOf(args, "--fajerwerki") >= 0) Fireworks.Show(10, 6);
+            if (Array.IndexOf(args, "--rakietka") >= 0) Life.RocketTestMs = 20000;          // test: zwierzak odpala rakietke co 20 s
             if (Array.IndexOf(args, "--laser") >= 0) Life.SetLaser(true);
             if (Array.IndexOf(args, "--mecz") >= 0) StartFootball();
             if (Array.IndexOf(args, "--deszcz") >= 0) AppleRain();
@@ -967,7 +288,6 @@ namespace Owieczka
             if (Array.IndexOf(args, "--lampki-edytor") >= 0) Lights.Edit(() => { });
             if (Array.IndexOf(args, "--neon") >= 0) Neon.Set(true);
             if (Array.IndexOf(args, "--leds") >= 0) Leds.Set(true);
-            if (PetLook.IsPermanent("Owieczka")) Add();
 
             // zwierzaki z folderu "pets" obok programu + pliki podane w wierszu polecen
             var files = new List<string>();
@@ -986,6 +306,26 @@ namespace Owieczka
             if (PetLook.ControllerShown || Array.IndexOf(args, "--sterzw") >= 0) ShowPetsController(true);
             int ia = Array.IndexOf(args, "--czapki-arkusz");
             if (ia >= 0 && ia + 1 < args.Length) HatSheet(args[ia + 1]);
+            if (Array.IndexOf(args, "--baczek-test") >= 0)
+            {
+                // test: baczek na srodku ekranu; co 6 s na zmiane podrzut (jak rzut mysza), pchniecie (jak lapka zwierzaka) i zakrecenie
+                var top = Prop.All.OfType<SpinTop>().FirstOrDefault() ?? social.Life.PlaceProp("bączek", Screen.PrimaryScreen.WorkingArea.Width / 2) as SpinTop;
+                int ti = 0;
+                var tt = new Timer { Interval = 6000 };
+                tt.Tick += (s, e) =>
+                {
+                    if (top == null || top.IsDisposed) { tt.Stop(); return; }
+                    switch (ti++ % 3)
+                    {
+                        case 0: top.Push(3, 9); Social.Log("test: podrzut baczka"); break;
+                        case 1: top.Push(-2.5, 1.5); Social.Log("test: pchniecie baczka"); break;
+                        default: top.Twirl(); Social.Log("test: zakrecenie baczka (krecil sie: " + (top.Spin > 0) + ")"); break;
+                    }
+                };
+                tt.Start();
+            }
+            int ik = Array.IndexOf(args, "--katalog");           // test: grafiki rysowane w kodzie do plikow
+            if (ik >= 0 && ik + 1 < args.Length) Katalog.Dump(args[ik + 1]);
             if (Array.IndexOf(args, "--ball") >= 0) social.Life.ThrowBall();
             if (Array.IndexOf(args, "--pilki") >= 0)          // test: 7 rzutow co 0,7 s (najstarsza znika przy siodmej)
             {
@@ -1000,11 +340,11 @@ namespace Owieczka
                 var dt = new Timer { Interval = 10000 };
                 dt.Tick += (s, e) =>
                 {
-                    var list = flock.Where(f => f is Sheep || (f is XmlPet && !((XmlPet)f).IsChild)).ToList();
+                    var list = flock.Where(f => f is XmlPet && !((XmlPet)f).IsChild).ToList();
                     if (list.Count == 0) return;
                     var f0 = list[n++ % list.Count];
                     bool own = Array.IndexOf(args, "--zejscie") >= 0 && n % 2 == 0;     // co drugi sam schodzi, zamiast byc zrzuconym
-                    if (f0 is Sheep) ((Sheep)f0).TestDrop(); else ((XmlPet)f0).TestDrop(own);
+                    ((XmlPet)f0).TestDrop(own);
                 };
                 dt.Start();
             }
@@ -1015,13 +355,6 @@ namespace Owieczka
         public IPet SpawnLike(IPet parent, int cx, int feet, bool baby)
         {
             if (flock.Count >= MaxPets) return null;
-            if (parent is Sheep)
-            {
-                if (SheepCount >= MaxSheep) return null;
-                var sh = new Sheep(this, baby ? Math.Max(2, k - 1) : k);
-                Track(sh); sh.Show(); sh.PlaceAt(cx, feet);
-                return sh;
-            }
             var xp = parent as XmlPet;
             if (xp == null) return null;
             var p = new XmlPet(xp.Def, this, PetScale * (baby ? 0.6 : 1), false);
@@ -1032,25 +365,21 @@ namespace Owieczka
 
         public void SetBaby(IPet pet, bool baby)
         {
-            var sh = pet as Sheep;
-            if (sh != null) { sh.SetK(baby ? Math.Max(2, k - 1) : k); return; }
             var xp = pet as XmlPet;
             if (xp != null) { xp.SizeMul = baby ? 0.6 : 1; xp.SetScale(PetScale * xp.SizeMul); }
         }
 
         public void SpawnKind(string kind)
         {
-            if (kind == "Owieczka") { Add(); return; }
             foreach (var d in defs) if (d.DisplayName == kind) { AddPet(d); return; }
         }
 
         // ---- dla sterownika zwierzakow
         PetsController petsCtl;
-        Bitmap sheepPrev, sheepPrevSrc;
 
         public List<string> Kinds()
         {
-            var l = new List<string> { "Owieczka" };
+            var l = new List<string>();
             foreach (var d in defs) if (!l.Contains(d.DisplayName)) l.Add(d.DisplayName);
             return l;
         }
@@ -1069,18 +398,6 @@ namespace Owieczka
 
         public Bitmap Preview(string kind)
         {
-            if (kind == "Owieczka")
-            {
-                var src = Sprites.Get("stand", 1, 3);           // grafika owieczki ma tlo magenta (klucz przezroczystosci)
-                if (src != sheepPrevSrc)
-                {
-                    if (sheepPrev != null) sheepPrev.Dispose();
-                    sheepPrev = (Bitmap)src.Clone();
-                    sheepPrev.MakeTransparent(Color.Magenta);
-                    sheepPrevSrc = src;
-                }
-                return sheepPrev;
-            }
             var d = DefOf(kind);
             if (d == null || d.AnimList.Count == 0) return null;
             return d.GetFrame(d.AnimList[0].Frames[0], 1, false);
@@ -1088,7 +405,6 @@ namespace Owieczka
 
         public void RefreshLooks()
         {
-            Sprites.ClearCache();
             foreach (var d in defs) d.ClearFrames();
             foreach (var f in flock) { var xp = f as XmlPet; if (xp != null && !xp.IsDisposed) xp.Repaint(); }
         }
@@ -1097,7 +413,6 @@ namespace Owieczka
         {
             var d = DefOf(kind);
             if (d != null) MessageBox.Show(d.InfoText(), d.DisplayName, MessageBoxButtons.OK, MessageBoxIcon.Information);
-            else MessageBox.Show("Owieczka – pierwszy zwierzak programu. Wygląd zmienisz w menu w zasobniku (Bela albo klasyczna).", "Owieczka", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         public void SaveAll() { social.Life.Save(LivePets()); }
@@ -1114,7 +429,7 @@ namespace Owieczka
 
         public void AllSleep()
         {
-            foreach (var p in LivePets()) { var sh = p as Sheep; if (sh != null) sh.GoSleep(); else if (p.Free) p.Doze(); }
+            foreach (var p in LivePets()) if (p.Free) p.Doze();
         }
 
         public void AllWake() { foreach (var p in LivePets()) p.WakeUp(); }
@@ -1141,8 +456,6 @@ namespace Owieczka
             {
                 g.Clear(Color.FromArgb(150, 200, 240));
                 g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-                string[] poses = { "stand", "walkA", "runA", "grazeA", "lie", "sleep1", "jump", "happy", "fall", "dragA" };
-                for (int i = 0; i < poses.Length; i++) g.DrawImage(Sprites.Get(poses[i], i % 2 == 0 ? 1 : -1, 3), i * cw + 8, 20);
                 for (int r = 0; r < defs.Count; r++)
                 {
                     var d = defs[r];
@@ -1183,7 +496,6 @@ namespace Owieczka
             return list;
         }
 
-        int SheepCount { get { int n = 0; foreach (var f in flock) if (f is Sheep) n++; return n; } }
         double PetScale { get { return Math.Round(sizePercent / 100.0 * dpiFactor, 2); } }
 
         void FillTrayMenu(ContextMenuStrip menu)
@@ -1199,7 +511,6 @@ namespace Owieczka
 
             // --- Pets
             var pets = new ToolStripMenuItem("Zwierzaki");
-            pets.DropDownItems.Add("Dodaj owieczkę", null, (s, e) => Add());
             pets.DropDownItems.Add(new ToolStripMenuItem("Potrzeby zwierzaków…", null, (s, e) => { NeedsPanel.Saved = SaveAll; NeedsPanel.Toggle(); }) { Checked = NeedsPanel.IsOpen });
             var others = new ToolStripMenuItem("Inne zwierzaki (eSheep)");
             foreach (var d in defs)
@@ -1218,10 +529,6 @@ namespace Owieczka
                 foreach (var kk in Kinds()) PetLook.SetHat(kk, on);
                 RefreshLooks(); SaveAll();
             }) { Checked = !Kinds().Exists(kk => !PetLook.HasHat(kk)) });
-            var look = new ToolStripMenuItem("Wygląd owieczki");
-            look.DropDownItems.Add(new ToolStripMenuItem("Bela (nowa)", null, (s, e) => { Sprites.Classic = false; tray.Icon = Sprites.MakeIcon(); save(); }) { Checked = !Sprites.Classic });
-            look.DropDownItems.Add(new ToolStripMenuItem("Klasyczna (stara wersja)", null, (s, e) => { Sprites.Classic = true; tray.Icon = Sprites.MakeIcon(); save(); }) { Checked = Sprites.Classic });
-            pets.DropDownItems.Add(look);
             var size = new ToolStripMenuItem("Rozmiar zwierzaków z XML");
             foreach (int p in new[] { 50, 75, 100, 150, 200, 300 })
             {
@@ -1244,6 +551,7 @@ namespace Owieczka
             fun.DropDownItems.Add(new ToolStripSeparator());
             fun.DropDownItems.Add(new ToolStripMenuItem("Bitwa na śnieżki (45 s)", null, (s, e) => SnowFight()) { Enabled = !SnowFightOn });
             fun.DropDownItems.Add("Pokaz fajerwerków", null, (s, e) => FireworksShow());
+            fun.DropDownItems.Add("Daj zwierzakom rakietkę", null, (s, e) => social.Life.LaunchByPet(LivePets(), null, true));
             fun.DropDownItems.Add("Deszcz jabłek (konkurs)", null, (s, e) => AppleRain());
             fun.DropDownItems.Add(new ToolStripMenuItem("Piłkarzyki", null, (s, e) => ToggleFootball()) { Checked = FootballOn });
             fun.DropDownItems.Add("Berek z kursorem (30 s)", null, (s, e) => CursorTag());
@@ -1366,6 +674,7 @@ namespace Owieczka
             opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki robią potrzeby (siku, kupa)", null, (s, e) => { Life.PottyOn = !Life.PottyOn; save(); }) { Checked = Life.PottyOn });
             opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki mogą bawić się lampkami", null, (s, e) => { Lights.PetsPlay = !Lights.PetsPlay; save(); }) { Checked = Lights.PetsPlay });
             opt.DropDownItems.Add(new ToolStripMenuItem("Dźwięk fajerwerków", null, (s, e) => { Fireworks.SoundOn = !Fireworks.SoundOn; save(); }) { Checked = Fireworks.SoundOn });
+            opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki same odpalają rakietki", null, (s, e) => { Life.PetsLaunch = !Life.PetsLaunch; save(); }) { Checked = Life.PetsLaunch });
             var winLook = new ToolStripMenuItem("Wygląd okien");
             for (int i = 0; i < Theme.Names.Length; i++)
             {
@@ -1404,14 +713,6 @@ namespace Owieczka
         {
             flock.Add(f);
             f.FormClosed += (s, e) => flock.Remove(f);
-        }
-
-        public void Add()
-        {
-            if (SheepCount >= MaxSheep || flock.Count >= MaxPets) return;
-            var sh = new Sheep(this, k);
-            Track(sh);
-            sh.Show();
         }
 
         public void AddPet(PetDef def)
@@ -1505,24 +806,10 @@ namespace Owieczka
             m.Items.Add(new ToolStripSeparator());
         }
 
-        public ContextMenuStrip BuildSheepMenu(Sheep sh)
-        {
-            var m = new ContextMenuStrip();
-            m.Items.Add("Nowa owieczka", null, (s, e) => Add());
-            AddLifeItems(m, sh);
-            m.Items.Add("Idź spać", null, (s, e) => sh.GoSleep());
-            m.Items.Add("Obudź się", null, (s, e) => sh.WakeUp());
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Usuń tę owieczkę", null, (s, e) => sh.Close());
-            m.Items.Add("Zamknij wszystkie", null, (s, e) => Quit());
-            return m;
-        }
-
         public ContextMenuStrip BuildPetMenu(XmlPet p)
         {
             var m = new ContextMenuStrip();
             m.Items.Add("Jeszcze jeden: " + p.Def.DisplayName, null, (s, e) => AddPet(p.Def));
-            m.Items.Add("Nowa owieczka", null, (s, e) => Add());
             AddLifeItems(m, p);
             if (p.Def.HasScarf)
             {
@@ -1578,14 +865,7 @@ namespace Owieczka
             if (Array.IndexOf(args, "--visual") >= 0) LedgeMap.UseVisual = true;
             if (Array.IndexOf(args, "--elements") >= 0) LedgeMap.UseElements = true;
             if (Array.IndexOf(args, "--log") >= 0) Social.LogPath = Path.Combine(Application.StartupPath, "owieczka-log.txt");
-            if (args.Length == 2 && args[0] == "--ikona") { using (var f = File.Create(args[1])) Sprites.MakeIcon().Save(f); return; }
             if (args.Length == 2 && args[0] == "--lampki-arkusz") { Lights.Scale = 1; Lights.SaveSheet(args[1]); return; }
-            if (args.Length == 3 && args[0] == "--sheet" && args[2] == "--classic") Sprites.Classic = true;
-            if (args.Length >= 2 && args[0] == "--sheet")
-            {
-                Sprites.SaveSheet(args[1]);
-                return;
-            }
             AppDomain.CurrentDomain.UnhandledException += (o, e) => { try { File.AppendAllText(Path.Combine(Application.StartupPath, "owieczka-blad.txt"), DateTime.Now + "\r\n" + e.ExceptionObject + "\r\n\r\n"); } catch (Exception) { } };
             Native.SetProcessDPIAware();
             Application.EnableVisualStyles();

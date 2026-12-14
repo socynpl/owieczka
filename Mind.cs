@@ -192,6 +192,7 @@ namespace Owieczka
             // --- gospodarstwo
             PT("marznie: ", "zimno", .4, -.5, "", "marz[łem|łam]", "{kto} marz<ł|ła>", "snow");
             PT("grzeje sie przy ognisku: ", "ognisko", .3, .5, "", "grza[łem|łam] się przy ognisku", "{kto} grza<ł|ła> się przy ognisku", "boom");
+            PT("odpala rakietke: ", "rakietka", .5, .6, "L", "odpali[łem|łam] fajerwerk", "{kto} odpali<ł|ła> fajerwerk", "boom");
             PT("grzeje sie na kocyku: ", "kocyk_grzanie", .3, .4, "", "grza[łem|łam] się na kocyku", "{kto} grza<ł|ła> się na kocyku", "heart");
             PT("spi pod kocykiem: ", "kocyk", .3, .5, "", "spa[łem|łam] pod kocykiem", "{kto} spa<ł|ła> pod kocykiem", "zzz");
             PT("kapiel w balii: ", "kapiel", .4, .2, "", "kąpa[łem|łam] się w balii", "{kto} kąpa<ł|ła> się w balii", "sweat");

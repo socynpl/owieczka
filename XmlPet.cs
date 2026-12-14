@@ -686,9 +686,24 @@ namespace Owieczka
         // ------------------------------------------------------- start
         public void StartSpawn()
         {
-            Spawn();
+            if (!SpawnOnFloor()) Spawn();
             Render();
             timer.Start();
+        }
+
+        // przy uruchomieniu i dodaniu: zwierzak od razu stoi na dole ekranu (na pasku zadan), zamiast spadac z gory
+        bool SpawnOnFloor()
+        {
+            var a = Def.ByName("idle") ?? Def.ByName("walk");
+            if (a == null) return false;
+            var wa = Screen.PrimaryScreen.WorkingArea;
+            opacity = 1;
+            flipped = rnd.Next(2) == 0;
+            x = wa.Left + rnd.Next(Math.Max(1, wa.Width - W));
+            y = wa.Bottom - H;
+            sup = Ground2.FloorSupport(wa.Bottom);
+            phys = false; dropped = gentle = skyFall = false;
+            return StartAnim(a.Id, true);
         }
 
         public void StartAsChild(int px, int py, int next, bool flip)
@@ -1100,7 +1115,8 @@ namespace Owieczka
         public int Feet { get { return y + H; } }
         public int BodyWidth { get { return W; } }
         public int Facing { get { return flipped ? 1 : -1; } }
-        public bool IsSheep { get { return false; } }
+        public bool IsSheep { get { return Def.DisplayName == "Bela"; } }     // rysunkowa Bela: welna (mniej marznie, daje klebki), pasie sie trawa
+        public bool Eating { get { return anim != null && anim.Name.Trim().ToLowerInvariant() == "eat"; } }
         public bool Sleeping { get { return anim != null && anim.Name.ToLowerInvariant().Contains("sleep"); } }
         public bool Free
         {

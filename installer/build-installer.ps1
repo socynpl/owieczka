@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 $fw = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
-$src = 'Owieczka.cs XmlPet.cs Social.cs Surfaces.cs Life.cs LifeMore.cs Fun.cs Neon.cs Perf.cs Bela.cs Lights.cs LightsController.cs LightStyles.cs XmasMusic.cs PetLook.cs PetsController.cs Snow.cs Fireworks.cs Behaviors.cs Snowballs.cs Affection.cs Theme.cs MusicList.cs SoundFont.cs Needs.cs Props.cs Skarby.cs Mind.cs Memory.cs Beliefs.cs Goals.cs Dreams.cs Speech.cs SpeechDataA.cs SpeechDataB.cs SpeechDataC.cs SpeechDataD.cs SpeechDataE.cs SpeechDataF.cs SpeechDataG.cs SpeechDataH.cs Watch.cs SpeechBubble.cs SoulWindow.cs' -split ' '
+$src = 'Owieczka.cs XmlPet.cs Social.cs Surfaces.cs Life.cs LifeMore.cs Fun.cs Neon.cs Perf.cs AppIcon.cs Katalog.cs Lights.cs LightsController.cs LightStyles.cs XmasMusic.cs PetLook.cs PetsController.cs Snow.cs Fireworks.cs Rakietki.cs Behaviors.cs Snowballs.cs Affection.cs Theme.cs MusicList.cs SoundFont.cs Needs.cs Props.cs Skarby.cs Mind.cs Memory.cs Beliefs.cs Goals.cs Dreams.cs Speech.cs SpeechDataA.cs SpeechDataB.cs SpeechDataC.cs SpeechDataD.cs SpeechDataE.cs SpeechDataF.cs SpeechDataG.cs SpeechDataH.cs Watch.cs SpeechBubble.cs SoulWindow.cs' -split ' '
 $refs = '/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Xml.dll','/r:System.Core.dll','/r:UIAutomationClient.dll','/r:UIAutomationTypes.dll','/r:WindowsBase.dll'
 $out = Join-Path $PSScriptRoot 'out'
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -13,9 +13,9 @@ New-Item -ItemType Directory -Force $out | Out-Null
 & "$fw\csc.exe" /nologo /target:winexe /codepage:65001 /nowarn:414,649 "/lib:$fw\WPF" $refs "/out:$out\Owieczka.exe" $src
 if ($LASTEXITCODE) { throw 'program compilation failed' }
 $ico = Join-Path $PSScriptRoot 'owieczka.ico'
-# ikona z paczki grafik (installer\owieczka.ico); gdy jej brak, program rysuje wlasna
-if (-not (Test-Path $ico)) { Start-Process "$out\Owieczka.exe" -ArgumentList '--ikona', "`"$ico`"" -Wait }
-& "$fw\csc.exe" /nologo /target:winexe /codepage:65001 /nowarn:414,649 "/lib:$fw\WPF" $refs "/win32icon:$ico" "/out:$out\Owieczka.exe" $src
+# ikona: glowka rysunkowej Beli (installer\owieczka.ico); program bierze ja tez do zasobnika
+if (-not (Test-Path $ico)) { throw 'brak installer\owieczka.ico' }
+& "$fw\csc.exe" /nologo /target:winexe /codepage:65001 /nowarn:414,649 "/lib:$fw\WPF" $refs "/win32icon:$ico" "/resource:$ico,owieczka.ico" "/resource:grafika\ptaszek-klatki.png,ptaszek-klatki.png" "/resource:grafika\pilka-klatki.png,pilka-klatki.png" "/out:$out\Owieczka.exe" $src
 if ($LASTEXITCODE) { throw 'program compilation failed' }
 
 # 2. files to embed: the program, own pets, music

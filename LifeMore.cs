@@ -45,7 +45,6 @@ namespace Owieczka
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "duszainfo") SoulInfoShown = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "neon") Neon.Set(f[2] == "1");
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "leds") Leds.Set(f[2] == "1");
-                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "owca") Sprites.Classic = f[2] == "klasyczna";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "czapka") PetLook.SetHat(f[2], true);
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "chwilowy") PetLook.SetPermanent(f[2], false);
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "rano") morningDone = f[2];
@@ -56,6 +55,7 @@ namespace Owieczka
                     else if (f[0] == "prop" && f.Length >= 4) pendingProps.Add(f);
                     else if (f[0] == "stock" && f.Length >= 3) { int sn; if (int.TryParse(f[2], out sn)) Stock[f[1]] = sn; }
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "hukfw") Fireworks.SoundOn = f[2] == "1";
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "rakietki") Life.PetsLaunch = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "brzmienia") XmasMusic.Sound = f[2] == "0" ? 3 : 0;          // stary zapis
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "brzmienie") { int sm; if (int.TryParse(f[2], out sm) && sm >= 0 && sm <= 3) XmasMusic.Sound = sm; }
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "styl") { int st; if (int.TryParse(f[2], out st)) Theme.Set(st); }
@@ -162,7 +162,6 @@ namespace Owieczka
                 var lines = new List<string> { "# Pamiec zwierzakow: charaktery i znajomosci (zapisywane co minute)" };
                 lines.Add("set\tneon\t" + (Neon.Enabled ? "1" : "0"));
                 lines.Add("set\tleds\t" + (Leds.Enabled ? "1" : "0"));
-                lines.Add("set\towca\t" + (Sprites.Classic ? "klasyczna" : "bela"));
                 foreach (var kv in PetDef.ScarfPrefs) lines.Add("set\tszalik\t" + kv.Key + "\t" + kv.Value);
                 foreach (var h in PetLook.Hats) lines.Add("set\tczapka\t" + h);
                 foreach (var h in PetLook.Temporary) lines.Add("set\tchwilowy\t" + h);
@@ -180,6 +179,7 @@ namespace Owieczka
                 lines.AddRange(PropLines());
                 lines.AddRange(StockLines());
                 lines.Add("set\thukfw\t" + (Fireworks.SoundOn ? "1" : "0"));
+                lines.Add("set\trakietki\t" + (Life.PetsLaunch ? "1" : "0"));
                 lines.Add("set\tstyl\t" + Theme.Style);
                 lines.Add("set\tbrzmienie\t" + XmasMusic.Sound);
                 lines.Add("set\tswieta\t" + holidayDone);

@@ -68,10 +68,46 @@ namespace Owieczka
             Color.White, Color.FromArgb(250, 200, 30), Color.White
         };
 
+        // ---- 24 klatki pelnego obrotu (grafika\pilka-klatki.png wkompilowana do programu, atlas 6 x 4):
+        // wzor obraca sie z toczeniem, swiatlo i polysk zostaja w miejscu; rosnacy numer klatki = toczenie w prawo
+        static Bitmap atlas; static bool atlasTried;
+        static readonly Dictionary<string, Bitmap> frames = new Dictionary<string, Bitmap>();
+        static Bitmap Frame(int i, int size)
+        {
+            if (!atlasTried)
+            {
+                atlasTried = true;
+                try { using (var st = typeof(Ball).Assembly.GetManifestResourceStream("pilka-klatki.png")) if (st != null) atlas = new Bitmap(st); }
+                catch (Exception) { atlas = null; }
+            }
+            if (atlas == null) return null;
+            string key = i + "/" + size;
+            Bitmap b;
+            if (frames.TryGetValue(key, out b)) return b;
+            int cw = atlas.Width / 6, ch = atlas.Height / 4;
+            b = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(b))
+            {
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                g.DrawImage(atlas, new Rectangle(0, 0, size, size), new Rectangle((i % 6) * cw, (i / 6) * ch, cw, ch), GraphicsUnit.Pixel);
+            }
+            frames[key] = b;
+            return b;
+        }
+
         void Redraw()
         {
             const int n = 16;                      // siatka 16x16 "duzych pikseli"
             if (bmp == null) bmp = new Bitmap(n * k, n * k, PixelFormat.Format32bppArgb);
+            int fi = ((int)Math.Floor(rot / (2 * Math.PI) * 24) % 24 + 24) % 24;
+            var art = Frame(fi, n * k);
+            if (art != null)
+            {
+                using (var g = Graphics.FromImage(bmp)) { g.Clear(Color.Transparent); g.DrawImageUnscaled(art, 0, 0); }
+                Draw(bmp, 255, (int)x - bmp.Width / 2, (int)y - bmp.Height / 2);
+                return;
+            }
             using (var g = Graphics.FromImage(bmp))
             {
                 g.Clear(Color.Transparent);

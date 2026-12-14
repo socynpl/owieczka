@@ -1030,7 +1030,12 @@
         <frame>267</frame>
         <frame>268</frame>
         <frame>269</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="34">
       <name>think</name>
@@ -1055,7 +1060,12 @@
         <frame>275</frame>
         <frame>276</frame>
         <frame>277</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="35">
       <name>headshake</name>
@@ -1078,7 +1088,12 @@
         <frame>281</frame>
         <frame>282</frame>
         <frame>283</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="36">
       <name>huff</name>
@@ -1102,7 +1117,12 @@
         <frame>290</frame>
         <frame>291</frame>
         <frame>292</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="37">
       <name>write</name>
@@ -1127,7 +1147,12 @@
         <frame>299</frame>
         <frame>300</frame>
         <frame>301</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="38">
       <name>gaze</name>
@@ -1150,7 +1175,12 @@
         <frame>305</frame>
         <frame>306</frame>
         <frame>307</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
   </animations>
   <childs>

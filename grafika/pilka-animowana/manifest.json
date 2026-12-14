@@ -1,0 +1,60 @@
+{
+  "kolumny": 6,
+  "rzedy": 4,
+  "liczba_klatek": 24,
+  "krok_obrotu_deg": 15,
+  "srodek": [
+    0.5,
+    0.5
+  ],
+  "promien_wzgledny_do_szerokosci": 0.4365,
+  "domyslny_kierunek": "w prawo",
+  "obrocona_jest_tylko_warstwa": "kolory",
+  "kolejnosc_od_spodu": [
+    "osobny cien na podlozu",
+    "kolory",
+    "cieniowanie",
+    "refleks"
+  ],
+  "formaty": {
+    "192x192": {
+      "rozmiar_klatki": [
+        192,
+        192
+      ],
+      "wzor": "192x192/atlas-kolory.png",
+      "gotowe": "192x192/atlas-gotowe.png",
+      "warstwy": {
+        "cieniowanie": "192x192/warstwy/cieniowanie.png",
+        "refleks": "192x192/warstwy/refleks.png",
+        "cien_na_podlozu": "192x192/warstwy/cien-na-podlozu.png"
+      }
+    },
+    "48x48": {
+      "rozmiar_klatki": [
+        48,
+        48
+      ],
+      "wzor": "48x48/atlas-kolory.png",
+      "gotowe": "48x48/atlas-gotowe.png",
+      "warstwy": {
+        "cieniowanie": "48x48/warstwy/cieniowanie.png",
+        "refleks": "48x48/warstwy/refleks.png",
+        "cien_na_podlozu": "48x48/warstwy/cien-na-podlozu.png"
+      }
+    },
+    "16x16": {
+      "rozmiar_klatki": [
+        16,
+        16
+      ],
+      "wzor": "16x16/atlas-kolory.png",
+      "gotowe": "16x16/atlas-gotowe.png",
+      "warstwy": {
+        "cieniowanie": "16x16/warstwy/cieniowanie.png",
+        "refleks": "16x16/warstwy/refleks.png",
+        "cien_na_podlozu": "16x16/warstwy/cien-na-podlozu.png"
+      }
+    }
+  }
+}

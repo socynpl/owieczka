@@ -24,7 +24,9 @@ namespace Owieczka
             return inst;
         }
 
-        public static void Launch(int x, int groundY) { Get().AddRocket(x, groundY); }
+        public static void Launch(int x, int groundY) { Get().AddRocket(x, groundY, false); }
+        // rakietka odpalona przez zwierzaka: widac lecacy korpus, wybucha nizej niz w pokazie
+        public static void LaunchTube(int x, int groundY) { Get().AddRocket(x, groundY, true); }
 
         public static void Show(int count, int seconds)
         {
@@ -178,7 +180,7 @@ namespace Owieczka
         [DllImport("user32.dll")]
         static extern bool UpdateLayeredWindow(IntPtr h, IntPtr dst, ref PT pos, ref SZ size, IntPtr src, ref PT srcPos, int key, ref BLEND blend, int flags);
 
-        class Rocket { public double X, Y, Vx, Vy, BurstY; public int Style, Color1, Color2; }
+        class Rocket { public double X, Y, Vx, Vy, BurstY; public int Style, Color1, Color2; public bool Tube; }
         class Spark
         {
             public double X, Y, Vx, Vy, Life, MaxLife, Drag, Grav;
@@ -300,16 +302,16 @@ namespace Owieczka
                 }
         }
 
-        public void AddRocket(int x, int groundY)
+        public void AddRocket(int x, int groundY, bool tube)
         {
             int gx = x - ox, gy = groundY - oy;
-            double top = H * (0.12 + rnd.NextDouble() * 0.33);
+            double top = tube ? Math.Max(H * 0.1, Math.Min(gy - 260, H * (0.25 + rnd.NextDouble() * 0.25))) : H * (0.12 + rnd.NextDouble() * 0.33);
             double dist = Math.Max(80, gy - top);
             double vy = -Math.Sqrt(2 * 0.16 * dist) * 1.02;     // tyle, by dolecialo mniej wiecej na wysokosc wybuchu
             rockets.Add(new Rocket
             {
-                X = gx, Y = gy, Vx = (rnd.NextDouble() - 0.5) * 1.6, Vy = vy, BurstY = top,
-                Style = rnd.Next(5), Color1 = rnd.Next(8), Color2 = rnd.Next(8)
+                X = gx, Y = gy, Vx = (rnd.NextDouble() - 0.5) * (tube ? 0.8 : 1.6), Vy = vy, BurstY = top,
+                Style = rnd.Next(5), Color1 = rnd.Next(8), Color2 = rnd.Next(8), Tube = tube
             });
             Fireworks.Play("whoosh");
             idleSince = -1;
@@ -433,7 +435,17 @@ namespace Owieczka
                 if (lf < 0.3 && size > 0) size--;
                 Blit((int)s.X, (int)s.Y, s.Color, size, a);
             }
-            foreach (var r in rockets) Blit((int)r.X, (int)r.Y, White, 1, 255);
+            foreach (var r in rockets)
+            {
+                if (r.Tube)
+                {
+                    // korpus rakietki: czerwona tuba wzdluz kierunku lotu, zloty czubek
+                    double sp = Math.Max(0.01, Math.Sqrt(r.Vx * r.Vx + r.Vy * r.Vy)), ux = r.Vx / sp, uy = r.Vy / sp;
+                    for (int j = 1; j <= 5; j++) Blit((int)(r.X - ux * j * 2), (int)(r.Y - uy * j * 2), 0, 1, 255);
+                    Blit((int)(r.X + ux * 2), (int)(r.Y + uy * 2), Gold, 1, 255);
+                }
+                else Blit((int)r.X, (int)r.Y, White, 1, 255);
+            }
 
             foreach (var r in dirtyOld) CopyRect(r);
             foreach (var r in dirtyNew) CopyRect(r);

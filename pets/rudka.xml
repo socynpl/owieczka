@@ -1055,7 +1055,12 @@
         <frame>261</frame>
         <frame>262</frame>
         <frame>263</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="35">
       <name>think</name>
@@ -1082,7 +1087,12 @@
         <frame>269</frame>
         <frame>270</frame>
         <frame>271</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="36">
       <name>nod</name>
@@ -1109,7 +1119,12 @@
         <frame>277</frame>
         <frame>278</frame>
         <frame>279</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="37">
       <name>headshake</name>
@@ -1136,7 +1151,12 @@
         <frame>285</frame>
         <frame>286</frame>
         <frame>287</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="38">
       <name>sad</name>
@@ -1163,7 +1183,12 @@
         <frame>293</frame>
         <frame>294</frame>
         <frame>295</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="39">
       <name>proud</name>
@@ -1190,7 +1215,12 @@
         <frame>301</frame>
         <frame>302</frame>
         <frame>303</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="40">
       <name>huff</name>
@@ -1217,7 +1247,12 @@
         <frame>309</frame>
         <frame>310</frame>
         <frame>311</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="41">
       <name>whisper</name>
@@ -1244,7 +1279,12 @@
         <frame>317</frame>
         <frame>318</frame>
         <frame>319</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="42">
       <name>listen</name>
@@ -1271,7 +1311,12 @@
         <frame>325</frame>
         <frame>326</frame>
         <frame>327</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="43">
       <name>gaze</name>
@@ -1298,7 +1343,12 @@
         <frame>333</frame>
         <frame>334</frame>
         <frame>335</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
     <animation id="44">
       <name>write</name>
@@ -1325,7 +1375,12 @@
         <frame>341</frame>
         <frame>342</frame>
         <frame>343</frame>
+        <action>none</action>
+        <next probability="100" only="none">2</next>
       </sequence>
+      <gravity>
+        <next probability="100" only="none">10</next>
+      </gravity>
     </animation>
   </animations>
   <childs>

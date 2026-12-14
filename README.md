@@ -28,6 +28,6 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1 Owieczka.exe
 
 ## Foldery
 
-- `pets/` – zwierzaki w formacie XML eSheep (Tuptuś, Rudka, Mruczek), w `pets/warianty/` realistyczny Tuptuś. Inne zwierzaki eSheep można wrzucić do `pets/esheep/`.
+- `pets/` – zwierzaki w formacie XML eSheep (Bela, Tuptuś, Rudka, Mruczek), w `pets/warianty/` realistyczny Tuptuś. Inne zwierzaki eSheep można wczytać z menu „Wczytaj zwierzaka z pliku XML…”.
 - `muzyka/` – kolędy MIDI dla lampek (źródła w `muzyka/Zrodla.txt`).
 - `tools/` – skrypt budujący program oraz skrypty w Pythonie generujące zwierzaki i kolędy.

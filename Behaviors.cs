@@ -70,6 +70,7 @@ namespace Owieczka
             Holidays(all, now);
             Birthdays(all, now);
             FireworkReactions(all, now);
+            PetRocketTick(all, now, busy);
             ContestTick(all, now);
             SnowFightTick(all, now);
             PottyTick(all, now, busy);

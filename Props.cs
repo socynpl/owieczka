@@ -42,6 +42,7 @@ namespace Owieczka
             Text = kind;
             bmp = new Bitmap(lw * k, lh * k, PixelFormat.Format32bppArgb);
             MoveTo(cx, Cursor.Position.Y);
+            sup = Ground2.FloorSupport(floorY);
             timer = new Timer { Interval = Interval };
             timer.Tick += (s, e) => { frame++; Step(); if (Animated) Redraw(); };
             All.Add(this);
@@ -74,8 +75,100 @@ namespace Owieczka
         }
 
         protected abstract void Render(Graphics g);
+
+        // test: obraz przedmiotu w biezacym stanie (katalog grafik)
+        public Bitmap Snapshot()
+        {
+            var b = new Bitmap(LW * k, LH * k, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(b))
+            {
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                if (Smooth) g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.ScaleTransform(k, k);
+                Render(g);
+            }
+            return b;
+        }
         protected virtual void Step() { }
         protected virtual void Used() { }           // klikniecie czlowieka
+
+        // ---- przedmioty do rzucania (np. baczek): da sie je podniesc mysza i rzucic, spadaja na pasek zadan albo krawedz okna
+        protected virtual bool Throwable { get { return false; } }
+        protected virtual void Landed(double impact) { }          // impact: predkosc w chwili uderzenia (px na krok / k)
+        Support sup;                                               // na czym lezy (null = w powietrzu)
+        bool held; double fx, fb, vx, vy; Point lastCur; Timer phys;
+        public bool Held { get { return held; } }
+        public bool InAir { get { return held || sup == null; } }
+
+        // pchniecie (zwierzak traca lapka): poziomo i troche w gore
+        public void Push(double pvx, double pvy)
+        {
+            if (!Throwable || held) return;
+            vx = pvx * k; vy = -pvy * k; sup = null;
+            StartPhys();
+        }
+
+        void StartPhys()
+        {
+            fx = CX; fb = floorY;
+            if (phys == null) { phys = new Timer { Interval = 30 }; phys.Tick += (s, e) => PhysStep(); FormClosed += (s, e) => phys.Stop(); }
+            phys.Start();
+        }
+
+        void Place()
+        {
+            var vs = SystemInformation.VirtualScreen;
+            fx = Math.Max(vs.Left + PixW / 2, Math.Min(vs.Right - PixW / 2, fx));
+            px = (int)Math.Round(fx) - PixW / 2; floorY = (int)Math.Round(fb);
+            Redraw();
+        }
+
+        void PhysStep()
+        {
+            if (IsDisposed) return;
+            var vs = SystemInformation.VirtualScreen;
+            if (held)
+            {
+                var c = Cursor.Position;
+                vx = vx * 0.4 + (c.X - lastCur.X) * 0.6; vy = vy * 0.4 + (c.Y - lastCur.Y) * 0.6;
+                lastCur = c;
+                fx = c.X; fb = c.Y + LH * k / 2.0;                 // trzymany za srodek
+                Place();
+                return;
+            }
+            if (sup == null)
+            {
+                double oldB = fb;
+                vy = Math.Min(vy + 0.35 * k, 16 * k);
+                fx += vx; fb += vy;
+                if (fx - PixW / 2 < vs.Left || fx + PixW / 2 > vs.Right) vx = -vx * 0.6;
+                if (fb - LH * k < vs.Top) { fb = vs.Top + LH * k; vy = Math.Abs(vy) * 0.4; }
+                if (vy > 0)
+                {
+                    var l = Ground2.FindLanding(null, (int)fx, (int)oldB, (int)fb, true);
+                    if (l != null)
+                    {
+                        double impact = vy / k;
+                        fb = l.Y;
+                        if (vy > 3 * k) { vy = -vy * 0.35; vx *= 0.7; }          // male odbicie
+                        else { vy = 0; sup = l; }
+                        Landed(impact);
+                    }
+                    else if (fb > vs.Bottom + 100) { fb = Ground2.FloorAt((int)fx, vs.Bottom - 2); vy = 0; sup = Ground2.FloorSupport((int)fb); }
+                }
+            }
+            else
+            {
+                fx += vx; vx *= 0.9;
+                if (Math.Abs(vx) < 0.1) vx = 0;
+                if (fx - PixW / 2 < vs.Left || fx + PixW / 2 > vs.Right) vx = -vx * 0.5;
+                int dx, nf;
+                if (Ground2.Validate(sup, (int)fx, (int)fb, out dx, out nf)) { fx += dx; fb = nf; }
+                else { sup = null; vy = 0; }                       // zsunal sie z krawedzi albo okno zniknelo
+                if (sup != null && sup.Kind == Support.Floor && vx == 0) { Place(); phys.Stop(); return; }   // spoczywa na pasku zadan
+            }
+            Place();
+        }
 
         protected static void F(Graphics g, Color c, float x, float y, float w, float h) { using (var b = new SolidBrush(c)) g.FillRectangle(b, x, y, w, h); }
         protected static void Poly(Graphics g, Color c, params float[] xy)
@@ -98,8 +191,14 @@ namespace Owieczka
             base.OnMouseMove(e);
             if (!down) return;
             var c = Cursor.Position;
-            if (Math.Abs(c.X - downAt.X) > 4) moved = true;
-            if (moved) { MoveTo(c.X - grabX, c.Y); Redraw(); }
+            if (Math.Abs(c.X - downAt.X) > 4 || (Throwable && Math.Abs(c.Y - downAt.Y) > 4)) moved = true;
+            if (!moved) return;
+            if (Throwable)
+            {
+                if (!held) { held = true; sup = null; vx = vy = 0; lastCur = c; StartPhys(); Social.Log("podniesiono: " + Kind); }
+                return;                                            // reszte robi PhysStep
+            }
+            MoveTo(c.X - grabX, c.Y); Redraw();
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
@@ -107,6 +206,14 @@ namespace Owieczka
             base.OnMouseUp(e);
             if (!down) return;
             down = false;
+            if (held)
+            {
+                held = false;
+                double max = 14 * k;
+                vx = Math.Max(-max, Math.Min(max, vx)); vy = Math.Max(-max, Math.Min(max, vy));
+                Social.Log("rzucono: " + Kind);
+                return;
+            }
             if (!moved) { Used(); Redraw(); }
         }
     }
