@@ -32,6 +32,8 @@ namespace Owieczka
         {
             if (ProfileBlocked) return;
             ProfileBlocked = true;
+            WatchApps = false;
+            ClearPage();
             string msg = "Zapis profilu zablokowany do ponownego uruchomienia. Plik " +
                 Path.GetFileName(file) + ", wiersz " + row + " (" + ex.GetType().Name +
                 "). Zamknij program i sprawdź kopie profilu. Zmiany tej sesji nie zostaną zapisane.";
@@ -56,7 +58,9 @@ namespace Owieczka
             try
             {
                 RecoverProfile();
+                var version=ProfileFiles().Select(Fingerprint).ToArray();
                 VerifyProfile();
+                sessionVersion=version;
                 if (!File.Exists(SavePath))
                 {
                     if (File.Exists(SoulPath("owieczka-dusze"))) throw new InvalidDataException();
@@ -65,7 +69,7 @@ namespace Owieczka
                 var seenIds = new HashSet<string>();
                 string[] tags = { "set", "prop", "stock", "bond", "pet", "para", "zaloty", "oczekuje", "lampki", "sznur" };
                 if (new FileInfo(SavePath).Length == 0) throw new InvalidDataException();
-                foreach (var line in File.ReadAllLines(SavePath))
+                foreach (var line in ReadProfileLines(SavePath))
                 {
                     var f = line.Split('\t');
                     row++;
@@ -132,6 +136,7 @@ namespace Owieczka
                     else if (f[0] == "bond" && f.Length >= 4)
                         pendingBonds.Add(Tuple.Create(f[1], f[2], D(f[3])));
                 }
+                CheckSession(ProfileFiles().Select(Fingerprint).ToArray());
                 Social.Log("pamiec: wczytano " + saved.Count + " zwierzakow, " + pendingBonds.Count + " znajomosci");
             }
             catch (Exception ex) { saved.Clear(); pendingBonds.Clear(); BlockProfile(SavePath, row, ex); }

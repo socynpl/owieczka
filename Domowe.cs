@@ -92,18 +92,20 @@ namespace Owieczka
         public static bool DrawPet(Graphics g, string n, IPet p, float fx, float fy, float f)
         {
             var xp = p as XmlPet; int sc = xp != null && xp.Def.HasScarf ? xp.Def.Scarf : 0;
-            if (sc <= 0 || !Has(n)) return Draw(g, n, fx, fy, f);
+            if (!Has(n)) return false;
             var v = c[n]; Bitmap im; string key = n + "|" + sc;
+            float s = xp != null && (xp.SizeMul < 1 || xp.Mode == "baby") ? 0.62f : 1f;     // maluch: mniejsza poza, stopy w tym samym miejscu
             if (!scarfCache.TryGetValue(key, out im))
             {
                 im = new Bitmap((int)v[2], (int)v[3], System.Drawing.Imaging.PixelFormat.Format32bppArgb);
                 using (var gg = Graphics.FromImage(im)) gg.DrawImage(bm, new Rectangle(0, 0, im.Width, im.Height), new RectangleF(v[0], v[1], v[2], v[3]), GraphicsUnit.Pixel);
-                PetDef.RecolorScarf(im, sc);
+                if (sc > 0) PetDef.RecolorScarf(im, sc);
                 scarfCache[key] = im;
             }
             var ip = g.InterpolationMode; var po = g.PixelOffsetMode;
             g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.DrawImage(im, new RectangleF(fx + v[4] * f, fy + v[5] * f, v[2] / 2f * f, v[3] / 2f * f));
+            float w = v[2] / 2f * f, h = v[3] / 2f * f;
+            g.DrawImage(im, new RectangleF(fx + v[4] * f + w * (1 - s) / 2, fy + v[5] * f + h * (1 - s), w * s, h * s));
             g.InterpolationMode = ip; g.PixelOffsetMode = po;
             return true;
         }
@@ -184,17 +186,19 @@ namespace Owieczka
         public int LadderX { get { return ScreenX(110); } }
         public bool Holds(IPet p) { return p != null && (p == Top || p == Bottom || p == Climber); }
 
-        public bool FreeFor(IPet p)
+        // maluch spi tylko na dole (na drabinke sie nie wspina)
+        public bool FreeFor(IPet p, bool baby = false)
         {
             if (Holds(p) || Lozkowe.Species(p) == null || !(p is XmlPet) || World.Pets().Count == 0) return false;
+            if (baby) return Bottom == null;
             return Bottom == null || Top == null && Climber == null;
         }
 
         // zwierzak przy lozku idzie spac: na dol, a gdy dol zajety - po drabince na gore
-        public bool Take(IPet p)
+        public bool Take(IPet p, bool baby = false)
         {
             var xp = p as XmlPet;
-            if (xp == null || !FreeFor(p)) return false;
+            if (xp == null || !FreeFor(p, baby)) return false;
             if (Bottom == null)
             {
                 Bottom = p; xp.SnapTo(BedCX); p.Doze(); xp.Veil = true; xp.Repaint();
@@ -302,10 +306,10 @@ namespace Owieczka
                 var t = Of(p);
                 if (!p.Free || busy(p) || errands.ContainsKey(p)) continue;
                 if (wb != null && th > 0.7 && !p.Sleeping && wb.Water > 0 && SameFloor(p, wb) && Cd(p, "idzie-pic", now, 20000)) { GoTo(p, wb, now); continue; }
-                if (bunk == null || t.Baby || !bunk.FreeFor(p) || !SameFloor(p, bunk)) continue;
+                if (bunk == null || !bunk.FreeFor(p, t.Baby) || !SameFloor(p, bunk)) continue;
                 if (p.Sleeping)
                 {
-                    if (Math.Abs(p.CX - bunk.BedCX) < bunk.PixW / 2) bunk.Take(p);          // zasnal tuz przy lozku
+                    if (Math.Abs(p.CX - bunk.BedCX) < bunk.PixW / 2) bunk.Take(p, t.Baby);          // zasnal tuz przy lozku
                 }
                 else if (t.Tired > 0.75 && Cd(p, "idzie-do-lozka", now, 30000)) GoTo(p, bunk, now);
             }
@@ -330,7 +334,7 @@ namespace Owieczka
             }
             if (bunk != null)
             {
-                if (t.Tired > 0.4 && bunk.Take(p)) { EmoteBubble.Show(p, "zzz"); return true; }
+                if (t.Tired > 0.4 && bunk.Take(p, t.Baby)) { EmoteBubble.Show(p, "zzz"); return true; }
                 if (!p.Play("look")) p.Bop();
                 return true;
             }

@@ -1,4 +1,4 @@
-﻿// Zwierzaki z plikow animations.xml (format eSheep / desktopPet).
+// Zwierzaki z plikow animations.xml (format eSheep / desktopPet).
 // Obslugiwane: header, image (PNG base64, kolor przezroczystosci lub kanal alfa),
 // spawns, animations (start/end, sequence, repeat/repeatfrom, flip, border, gravity),
 // childs, przeciaganie (animacje "drag" i "fall"). Pomijane: interact, sounds.
@@ -532,7 +532,7 @@ namespace Owieczka
         {
             if (cMem != IntPtr.Zero) { SelectObject(cMem, cOld); DeleteDC(cMem); cMem = IntPtr.Zero; }
             if (cHb != IntPtr.Zero) { DeleteObject(cHb); cHb = IntPtr.Zero; }
-            cBmp = null;
+            cBmp = null; lastDrawn = null;
         }
 
         protected override void OnHandleDestroyed(EventArgs e) { FreeCache(); base.OnHandleDestroyed(e); }
@@ -542,38 +542,46 @@ namespace Owieczka
             if (!IsHandleCreated) return;
             if (CacheBitmap && bmp == lastDrawn && opacity == lastA && left == lastL && top == lastT) return;   // nic sie nie zmienilo
             IntPtr screen = GetDC(IntPtr.Zero);
-            IntPtr mem, hb, old = IntPtr.Zero;
-            if (CacheBitmap)
+            if (screen==IntPtr.Zero) return;
+            IntPtr mem=IntPtr.Zero, hb=IntPtr.Zero, old=IntPtr.Zero;
+            bool owned=false;
+            try
             {
-                if (bmp != cBmp)
+                if (CacheBitmap && bmp==cBmp && cMem!=IntPtr.Zero) mem=cMem;
+                else
                 {
-                    FreeCache();
-                    cMem = CreateCompatibleDC(screen);
-                    cHb = bmp.GetHbitmap(Color.FromArgb(0));
-                    cOld = SelectObject(cMem, cHb);
-                    cBmp = bmp;
+                    if (CacheBitmap) FreeCache();
+                    owned=true;
+                    mem=CreateCompatibleDC(screen);
+                    if (mem==IntPtr.Zero) return;
+                    hb=bmp.GetHbitmap(Color.FromArgb(0));
+                    if (hb==IntPtr.Zero) return;
+                    old=SelectObject(mem,hb);
+                    if (old==IntPtr.Zero || old==new IntPtr(-1)) return;
+                    if (CacheBitmap)
+                    {
+                        cMem=mem; cHb=hb; cOld=old; cBmp=bmp;
+                        owned=false;
+                    }
                 }
-                mem = cMem; hb = cHb;
+                var pos=new PT { X=left, Y=top };
+                var size=new SZ { W=bmp.Width, H=bmp.Height };
+                var src=new PT();
+                var blend=new BLEND { Op=0, Flags=0, Alpha=opacity, Format=1 };
+                if (UpdateLayeredWindow(Handle,screen,ref pos,ref size,mem,ref src,0,ref blend,2))
+                { lastDrawn=bmp; lastA=opacity; lastL=left; lastT=top; }
+                else lastDrawn=null;
             }
-            else
+            finally
             {
-                mem = CreateCompatibleDC(screen);
-                hb = bmp.GetHbitmap(Color.FromArgb(0));
-                old = SelectObject(mem, hb);
+                if (owned)
+                {
+                    if (old!=IntPtr.Zero && old!=new IntPtr(-1)) SelectObject(mem,old);
+                    if (mem!=IntPtr.Zero) DeleteDC(mem);
+                    if (hb!=IntPtr.Zero) DeleteObject(hb);
+                }
+                ReleaseDC(IntPtr.Zero,screen);
             }
-            var pos = new PT { X = left, Y = top };
-            var size = new SZ { W = bmp.Width, H = bmp.Height };
-            var src = new PT();
-            var blend = new BLEND { Op = 0, Flags = 0, Alpha = opacity, Format = 1 };
-            UpdateLayeredWindow(Handle, screen, ref pos, ref size, mem, ref src, 0, ref blend, 2);
-            if (!CacheBitmap)
-            {
-                SelectObject(mem, old);
-                DeleteObject(hb);
-                DeleteDC(mem);
-            }
-            ReleaseDC(IntPtr.Zero, screen);
-            lastDrawn = bmp; lastA = opacity; lastL = left; lastT = top;
         }
     }
 

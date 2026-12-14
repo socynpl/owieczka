@@ -281,6 +281,8 @@ namespace Owieczka
                 if (Math.Abs(rug.CX - p.CX) > rug.PixW / 3) GoTo(p, rug, now);
                 return;
             }
+            var bunk = Find<Bunk>();
+            if (bunk != null && t.Tired > 0.4 && bunk.FreeFor(p, t.Baby) && SameFloor(p, bunk)) { GoTo(p, bunk, now); return; }   // w lozku pod kocykiem tez sie ogrzeje
             // zgasle ognisko rozpalaja chetniej (juz przy lekkim chlodzie); nowe buduja dopiero, gdy jest naprawde zimno
             if (SelfCare[NCold] && (t.Cold > 0.7 || (fire != null && !fire.Burning && t.Cold > 0.35)))
             {
@@ -569,8 +571,9 @@ namespace Owieczka
             var wa = Screen.FromPoint(new Point(p.CX, Math.Max(0, p.Feet - 1))).WorkingArea;
             if (Math.Abs(p.Feet - wa.Bottom) > 8) return false;          // tylko z podlogi
             int target = wa.Left + (int)(wa.Width * (0.06 + 0.88 * t.FavSpot));
-            var bed = Find<Blanket>(); var home = Find<Hut>();
+            var bed = Find<Blanket>(); var home = Find<Hut>(); var bunk = Find<Bunk>();
             if (home != null && home.Done && SameFloor(p, home)) target = home.CX;                 // najlepiej spi sie we wlasnym domku
+            else if (bunk != null && bunk.FreeFor(p, t.Baby) && SameFloor(p, bunk)) target = bunk.BedCX;   // potem wolne lozko (zasypia przy nim i lozko go bierze)
             else if (bed != null && bed.FreeFor(p) && SameFloor(p, bed)) { target = bed.CX; bed.Reserve(p); }   // wolny kocyk jest lepszy niz gola ziemia (tylko dla jednego)
             int dx = target - p.CX;
             int until;

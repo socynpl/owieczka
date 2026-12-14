@@ -362,7 +362,7 @@ namespace Owieczka
         {
             if (ProfileBlocked || (SoulOn && !SoulSave())) return false;
             SoulOn = !SoulOn;
-            if (!SoulOn) ResetSupport();
+            if (!SoulOn) { ResetSupport(); ClearPage(); }
             return true;
         }
 
@@ -415,6 +415,7 @@ namespace Owieczka
                 string today = DateTime.Today.ToString("yyyy-MM-dd");
                 if (soulBackupDay != today && File.Exists(path))
                 {
+                    CheckSession(ProfileFiles().Select(Fingerprint).ToArray());
                     soulBackupDay = today;
                     if (File.GetLastWriteTime(path).Date < DateTime.Today) File.Copy(path, SoulPath("owieczka-dusze-wczoraj"), true);
                 }
@@ -452,9 +453,36 @@ namespace Owieczka
                 stream.Flush(true);
             }
         }
+        string[] sessionVersion;
+
+        // UTF-8 z BOM lub bez. Nie zastępuj uszkodzonych bajtów znakiem zastępczym.
+        static string[] ReadProfileLines(string path)
+        {
+            var lines=new List<string>();
+            using(var r=new StreamReader(path,new System.Text.UTF8Encoding(true,true),false))
+            {
+                string line;
+                while((line=r.ReadLine())!=null) lines.Add(line);
+            }
+            return lines.ToArray();
+        }
+        void CheckSession(string[] actual)
+        {
+            if (sessionVersion!=null && !sessionVersion.SequenceEqual(actual))
+                throw new IOException("Zawartość profilu zmieniła się od wczytania");
+        }
+        static void CheckVoice(int voice)
+        {
+            if (voice < -1 || voice >= VoiceNames.Length) throw new InvalidDataException("Nieznany głos");
+        }
+        static void CheckEmotion(int emotion)
+        {
+            if (emotion < -1 || emotion >= Mind.NE) throw new InvalidDataException("Nieznana emocja");
+        }
         static void VerifyProfile()
         {
             var f=ProfileFiles();
+            if (f.Any(Directory.Exists)) throw new IOException("Katalog zamiast pliku profilu");
             if (File.Exists(f[1]) != File.Exists(f[2])) throw new InvalidDataException("Niepełna para dusze/dzienniki");
             if (File.Exists(f[3]) && !File.ReadAllLines(f[3]).SequenceEqual(f.Take(3).Select(Fingerprint)))
                 throw new InvalidDataException("Niespójny zestaw profilu");
@@ -483,13 +511,14 @@ namespace Owieczka
             if (!files.Select(Fingerprint).SequenceEqual(info.Take(4))) throw new IOException("Wycofanie niepełne");
             File.Delete(marker);
         }
-        static void CommitProfile(List<string> main,List<string> mindsData,List<string> notes)
+        void CommitProfile(List<string> main,List<string> mindsData,List<string> notes)
         {
             RecoverProfile();
             VerifyProfile();
             var files=ProfileFiles();
             string marker=SavePath+".pending";
             var old=files.Select(Fingerprint).ToArray();
+            CheckSession(old);
             var next=(string[])old.Clone();
             var data=new List<string>[] { main, mindsData, notes, null };
             for(int i=0;i<4;i++)
@@ -511,6 +540,7 @@ namespace Owieczka
                 if (Fingerprint(p+".bak")!=old[i]) throw new IOException("Kopia zmieniona");
             }
             Stage(marker+".tmp",old.Concat(next));
+            if (!files.Select(Fingerprint).SequenceEqual(old)) throw new IOException("Profil zmieniony podczas zapisu");
             File.Move(marker+".tmp",marker);
             try
             {
@@ -518,6 +548,7 @@ namespace Owieczka
                     if (data[i]!=null) Publish(files[i]+".tmp",files[i]);
                 if (!files.Select(Fingerprint).SequenceEqual(next)) throw new IOException("Zapis niekompletny");
                 File.Delete(marker);
+                sessionVersion=next;
             }
             catch { RecoverProfile(); throw; }
         }
@@ -542,6 +573,7 @@ namespace Owieczka
             {
                 RecoverProfile();
                 VerifyProfile();
+                CheckSession(ProfileFiles().Select(Fingerprint).ToArray());
                 var by = new Dictionary<string, Mind>();
                 var seenPsy = new HashSet<string>();
                 foreach (string file in new[] { path, SoulPath("owieczka-dzienniki") })
@@ -549,7 +581,7 @@ namespace Owieczka
                     currentFile = file; row = 0;
                     if (!File.Exists(file)) continue;
                     if (new FileInfo(file).Length == 0) throw new InvalidDataException();
-                    var rows = File.ReadAllLines(file);
+                    var rows = ReadProfileLines(file);
                     if (rows.Length == 0 || (rows[0].StartsWith("v\t") && !rows.Skip(1).Any(x => !string.IsNullOrWhiteSpace(x)))) throw new InvalidDataException();
                     foreach (var line in rows)
                     {
@@ -579,6 +611,7 @@ namespace Owieczka
                                 Said = int.Parse(f[20]), Voice = int.Parse(f[21]), Variant = int.Parse(f[22]), FavWord = f[23], Keepsake = f[24], KeepsakeWhy = f[25], LastSeen = PD(f[26]),
                                 LastCore = PD(f[27]), InferAcc = D(f[28]), Consoled = int.Parse(f[31]), Pranks = int.Parse(f[32]), Led = int.Parse(f[33]), EdgeVisits = int.Parse(f[35]),
                                 LastReflect = PD(f[36]), LastLetter = PD(f[37]) };
+                            CheckVoice(m.Voice);
                             if (f.Length >= 39) m.Suffer = D(f[38]);
                             m.Fears.AddRange(Sp(f[15]));
                             var sf = Sp(f[16]); for (int i = 0; i < 6 && i < sf.Length; i++) m.Self[i] = D(sf[i]);
@@ -594,6 +627,7 @@ namespace Owieczka
                         {
                             var e = new Episode { Type = f[3], Who = f[4], Whom = f[5], Where = f[6], Extra = f[7], When = PD(f[8]), LastRecall = PD(f[9]), Emotion = int.Parse(f[10]),
                                 EmoStr = D(f[11]), Importance = D(f[12]), Recalls = int.Parse(f[13]), Source = f[14], Misty = f[15] == "1", Chapter = f[16] == "1", EventId=f.Length>19?f[19]:"", Tag = f[17], Against = f.Length > 18 ? int.Parse(f[18]) : Math.Max(0,-int.Parse(f[13])) };
+                            CheckEmotion(e.Emotion);
                             e.Recalls = Math.Max(0,e.Recalls);
                             if (e.Type != "rozdzial" && e.Type != "wniosek" && TypeInfo(e.Type) == null) continue;
                             (f[2] == "A" ? m.Auto : m.Epi).Add(e);
@@ -619,6 +653,7 @@ namespace Owieczka
                         else throw new InvalidDataException();
                     }
                 }
+                CheckSession(ProfileFiles().Select(Fingerprint).ToArray());
                 soulHadMinds = loadedMinds.Count > 0;
                 Social.Log("dusza: wczytano " + loadedMinds.Count + " umyslow, ostatnio widziano uzytkownika " + (userLastSeen == DateTime.MinValue ? "nigdy" : Dt(userLastSeen)));
             }

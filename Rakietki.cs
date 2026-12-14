@@ -12,7 +12,7 @@ namespace Owieczka
 {
     class PetRocket : AlphaForm
     {
-        const int LW = 12, LH = 26;              // rozmiar w pikselach logicznych
+        const int LW = 22, LH = 26;              // rozmiar w pikselach logicznych (rakietka 12 na srodku, po bokach miejsce na iskry lontu)
         public const double FuseMs = 2600;
         readonly int k, cx, ground;
         readonly Bitmap bmp;
@@ -63,6 +63,38 @@ namespace Owieczka
             Render();
         }
 
+        // iskra lontu jak zimne ognie: migajaca poswiata, jasny srodek i rozpryskujace sie, rozwidlone iskierki (co klatke inne)
+        void ZimneOgnie(Graphics g, float x, float y)
+        {
+            float glow = 2.2f + (float)rnd.NextDouble() * 0.8f;
+            using (var b = new SolidBrush(Color.FromArgb(70 + rnd.Next(40), 255, 200, 90))) g.FillEllipse(b, x - glow, y - glow, glow * 2, glow * 2);
+            using (var b = new SolidBrush(Color.FromArgb(200, 255, 230, 120))) g.FillEllipse(b, x - 1.2f, y - 1.2f, 2.4f, 2.4f);
+            int n = 9 + rnd.Next(6);
+            for (int i = 0; i < n; i++)
+            {
+                double a = rnd.NextDouble() * Math.PI * 2, len = 1.4 + rnd.NextDouble() * 3.2;
+                float ex = x + (float)(Math.Cos(a) * len), ey = y + (float)(Math.Sin(a) * len);
+                var c = rnd.Next(3) == 0 ? Color.FromArgb(230, 255, 255, 235) : rnd.Next(2) == 0 ? Color.FromArgb(230, 255, 215, 90) : Color.FromArgb(220, 255, 150, 40);
+                using (var p = new Pen(c, 0.28f))
+                {
+                    g.DrawLine(p, x + (float)(Math.Cos(a) * 0.6), y + (float)(Math.Sin(a) * 0.6), ex, ey);
+                    if (len > 2.6 && rnd.Next(2) == 0)                       // rozwidlenie na koncu iskierki
+                        for (int s = -1; s <= 1; s += 2)
+                        {
+                            double b2 = a + s * 0.7;
+                            g.DrawLine(p, ex, ey, ex + (float)(Math.Cos(b2) * 0.8), ey + (float)(Math.Sin(b2) * 0.8));
+                        }
+                }
+            }
+            for (int i = 0; i < 4; i++)                                          // luzne drobinki dalej od srodka
+            {
+                double a = rnd.NextDouble() * Math.PI * 2, r = 3 + rnd.NextDouble() * 2.2;
+                using (var b = new SolidBrush(i % 2 == 0 ? Color.FromArgb(255, 255, 220, 110) : Color.FromArgb(255, 255, 140, 40)))
+                    g.FillRectangle(b, x + (float)(Math.Cos(a) * r), y + (float)(Math.Sin(a) * r), 0.5f, 0.5f);
+            }
+            using (var b = new SolidBrush(Color.FromArgb(255, 255, 255, 245))) g.FillEllipse(b, x - 0.55f, y - 0.55f, 1.1f, 1.1f);
+        }
+
         void Render()
         {
             using (var g = Graphics.FromImage(bmp))
@@ -70,6 +102,7 @@ namespace Owieczka
                 g.Clear(Color.Transparent);
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.ScaleTransform(k, k);
+                g.TranslateTransform((LW - 12) / 2f, 0);
                 if (Przedmioty.Has("rakietka"))
                 {
                     var sz = Przedmioty.Size("rakietka");
@@ -80,8 +113,7 @@ namespace Owieczka
                         // iskra biegnie po loncie od konca do tuby
                         double t = Math.Min(1, fuse / FuseMs);
                         float fx = x0 + w * (float)(0.93 - 0.33 * t), fy = y0 + h * (float)(0.66 - 0.08 * t);
-                        float r = 1.8f + (float)rnd.NextDouble() * 0.9f;
-                        Przedmioty.Draw(g, "iskra", new RectangleF(fx - r, fy - r, r * 2, r * 2 * 163f / 177));
+                        ZimneOgnie(g, fx, fy);
                     }
                 }
                 else
@@ -103,13 +135,7 @@ namespace Owieczka
                 if (Lit)
                 {
                     var tip = pts[Math.Min(n, pts.Count - 1)];
-                    using (var b = new SolidBrush(Color.FromArgb(200, 255, 230, 120))) g.FillEllipse(b, tip.X - 1.3f, tip.Y - 1.3f, 2.6f, 2.6f);
-                    for (int i = 0; i < 5; i++)
-                    {
-                        double a = rnd.NextDouble() * Math.PI * 2, r = 1 + rnd.NextDouble() * 2.6;
-                        using (var b = new SolidBrush(i % 2 == 0 ? Color.FromArgb(255, 255, 210, 90) : Color.FromArgb(255, 255, 140, 40)))
-                            g.FillRectangle(b, (float)(tip.X + Math.Cos(a) * r), (float)(tip.Y + Math.Sin(a) * r), 0.7f, 0.7f);
-                    }
+                    ZimneOgnie(g, tip.X, tip.Y);
                 }
                 }
             }

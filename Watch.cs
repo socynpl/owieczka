@@ -41,8 +41,15 @@ namespace Owieczka
         static readonly string[] privateMarks = { "inprivate", "incognito", "prywatn", "private brows", "bank", "logowani", "zaloguj", "login", "sign in", "hasł", "password", "płatno", "payment", "paypal", "payu", "blik", "przelew", "przelewy24", "karta płatnicza", "pesel", "keepass", "bitwarden", "1password", "lastpass" };
 
         public static readonly Dictionary<string, int> UserTopics = new Dictionary<string, int>();     // temat -> ile razy widziany (zapisywane)
-        string scrTitle = "", scrTopic = "", scrSaidTitle = "";
-        volatile string scrPage = ""; volatile bool pageBusy;
+        string scrTopic="", windowKey="";
+        bool pageBusy;
+        sealed class Observation
+        {
+            public string Topic;
+            public Activity Kind;
+            public int At;
+        }
+        Observation pageResult;
         int scrTopicAt, scrSayAt = Environment.TickCount, pageAt;
 
         static string TopicAbout(string key) { foreach (var t in topics) if (t.Key == key) return t.About; return key; }
@@ -87,25 +94,80 @@ namespace Owieczka
             return t;
         }
 
-        // tresc strony w przegladarce: czytana w tle przez mechanizm ulatwien dostepu, najwyzej 2000 znakow
-        void ReadPage(IntPtr hwnd)
+        // Wyłącznie identyfikator bieżącego okna i jego pełnego tytułu w RAM.
+        static string WindowKey(IntPtr hwnd,uint pid,string title)
         {
-            if (pageBusy) return;
-            pageBusy = true;
-            int generation=pageEpoch;
-            ThreadPool.QueueUserWorkItem(o =>
+            using (var h=System.Security.Cryptography.SHA256.Create())
+                return hwnd.ToInt64()+"/"+pid+"/"+Convert.ToBase64String(h.ComputeHash(System.Text.Encoding.UTF8.GetBytes(title)));
+        }
+        static string GetTitle(IntPtr hwnd)
+        {
+            var s=new System.Text.StringBuilder(4096);
+            int length=GetWindowText(hwnd,s,s.Capacity);
+            return length<=0 || length>=s.Capacity-1 ? "" : s.ToString();
+        }
+        static bool StillCurrent(IntPtr hwnd,string key)
+        {
+            if (hwnd==IntPtr.Zero || hwnd!=GetForegroundWindow()) return false;
+            uint pid; GetWindowThreadProcessId(hwnd,out pid);
+            return WindowKey(hwnd,pid,GetTitle(hwnd))==key;
+        }
+        static Observation ClassifyWindow(string exe,string cat,string title,string page)
+        {
+            string low=title.ToLowerInvariant();
+            if (privateMarks.Any(x=>low.Contains(x)) || ContainsAny(page.ToLowerInvariant(),"hasł","password","pesel","kod blik"))
+                return new Observation { Topic="", Kind=Activity.Private, At=Environment.TickCount };
+            string clean=CleanTitle(title);
+            string topic=FindTopic(clean+" "+clean+" "+page);
+            var kind=InferActivity(exe,cat,title,page,topic);
+            if (kind==Activity.Private || kind==Activity.Meeting || kind==Activity.Sensitive ||
+                kind==Activity.Difficult || SensitivePage(title+" "+page)) topic="";
+            return new Observation { Topic=topic, Kind=kind, At=Environment.TickCount };
+        }
+        bool AcceptResult(int epoch,string key)
+        {
+            return WatchApps && SoulOn && epoch==pageEpoch && key==windowKey && key!="";
+        }
+        void ReadPage(IntPtr hwnd,string key,string title,string exe,string cat)
+        {
+            int epoch;
+            lock(pageLock)
             {
-                string text = "";
-                try
-                {
-                    var root = AutomationElement.FromHandle(hwnd);
-                    var doc = root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
-                    object pat;
-                    if (doc != null && doc.TryGetCurrentPattern(TextPattern.Pattern, out pat)) text = ((TextPattern)pat).DocumentRange.GetText(2000) ?? "";
-                }
-                catch (Exception) { }
-                lock(pageLock){ if(WatchApps && generation==pageEpoch)scrPage=text; pageBusy=false; }
-            });
+                if (pageBusy) return;
+                pageBusy=true; epoch=pageEpoch;
+            }
+            bool queued=false;
+            try
+            {
+                queued=ThreadPool.QueueUserWorkItem(o=>{
+                    Observation result=null;
+                    try
+                    {
+                        lock(pageLock) { if (!AcceptResult(epoch,key)) return; }
+                        if (!StillCurrent(hwnd,key)) return;
+                        var root=AutomationElement.FromHandle(hwnd);
+                        var doc=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document));
+                        object pat;
+                        if (doc==null || !doc.TryGetCurrentPattern(TextPattern.Pattern,out pat)) return;
+                        lock(pageLock) { if (!AcceptResult(epoch,key)) return; }
+                        if (!StillCurrent(hwnd,key)) return;
+                        var text=((TextPattern)pat).DocumentRange.GetText(2000) ?? "";
+                        if (String.IsNullOrWhiteSpace(text)) return;
+                        var sample=ClassifyWindow(exe,cat,title,text);
+                        if (StillCurrent(hwnd,key)) result=sample;
+                    }
+                    catch (Exception) { result=null; }
+                    finally
+                    {
+                        lock(pageLock)
+                        {
+                            if (AcceptResult(epoch,key)) pageResult=result;
+                            pageBusy=false;
+                        }
+                    }
+                });
+            }
+            finally { if (!queued) lock(pageLock) pageBusy=false; }
         }
 
         // wolane co 15 s z SoulWorld; zwraca rodzaj programu
@@ -113,33 +175,41 @@ namespace Owieczka
         {
             uint pid; GetWindowThreadProcessId(fg, out pid);
             if (pid == (uint)System.Diagnostics.Process.GetCurrentProcess().Id) { ClearPage(); return appCat; }
-            string exe = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant();
-            string cat = AppCategory(exe);
-            var sb = new System.Text.StringBuilder(300); GetWindowText(fg, sb, 300);
-            string title = sb.ToString(), low = title.ToLowerInvariant();
-            if (title.Trim() == "" || IsShell(fg)) { ClearPage(); context.See(Activity.Unknown,DateTime.Now); return cat; }
-            foreach (var mark in privateMarks) if (low.Contains(mark)) { ClearPage(); context.See(Activity.Private,DateTime.Now); return cat; }        // prywatne: nie patrzymy
-            string clean = CleanTitle(title);
-            if (clean != scrTitle) { ClearDocument(); scrTitle = clean; pageAt = now - 60000; }
-            var window=InferActivity(exe,cat,clean,"",FindTopic(clean));
-            if (window==Activity.Private || window==Activity.Meeting || window==Activity.Sensitive)
+            string exe;
+            using (var process=System.Diagnostics.Process.GetProcessById((int)pid))
+                exe=process.ProcessName.ToLowerInvariant();
+            string cat=AppCategory(exe), title=GetTitle(fg);
+            if (String.IsNullOrWhiteSpace(title) || IsShell(fg)) { ClearPage(); return cat; }
+            var window=ClassifyWindow(exe,cat,title,"");
+            if (window.Kind==Activity.Private || window.Kind==Activity.Meeting || window.Kind==Activity.Sensitive)
             {
-                ClearPage(); context.See(window,DateTime.Now); return cat;
+                ClearPage(); context.See(window.Kind,DateTime.Now); return cat;
             }
-            if (cat == "przegladarka" && now - pageAt > 45000) { pageAt = now; ReadPage(fg); }
-            string page = scrPage ?? "";
-            foreach (var mark in privateMarks) if (page.ToLowerInvariant().Contains(mark) && (mark.StartsWith("has") || mark == "password" || mark == "pesel")) { ClearPage(); return cat; }
-            string topic = FindTopic(clean + " " + clean + " " + page);          // tytul liczy sie podwojnie
-            var activity=InferActivity(exe,cat,clean,page,topic);
-            context.See(activity,DateTime.Now);
-            if (activity==Activity.Private || activity==Activity.Meeting || activity==Activity.Sensitive)
-            { scrTopic=""; scrSaidTitle=scrTitle; return cat; }
-            if (SensitivePage(clean+" "+page)) { scrTopic=""; scrSaidTitle=scrTitle; return cat; }
+            string key=WindowKey(fg,pid,title);
+            if (windowKey!=key)
+            {
+                ClearDocument();
+                lock(pageLock) windowKey=key;
+                pageAt=unchecked(now-60000);
+            }
+            Observation current=window;
+            if (cat=="przegladarka")
+            {
+                if (unchecked(now-pageAt)>45000) { pageAt=now; ReadPage(fg,key,title,exe,cat); }
+                lock(pageLock)
+                {
+                    if (pageResult!=null && unchecked(Environment.TickCount-pageResult.At)>=0 &&
+                        unchecked(Environment.TickCount-pageResult.At)<75000) current=pageResult;
+                }
+            }
+            if (!StillCurrent(fg,key)) { ClearPage(); return cat; }
+            context.See(current.Kind,DateTime.Now);
+            // Bez potwierdzenia treści pozostaje ogólny kontekst pracy, bez komentarza o stronie.
+            string topic=cat=="przegladarka" && current==window ? "" : current.Topic;
             if (topic != scrTopic)
             {
                 scrTopic = topic; scrTopicAt = now;
                 if (topic != "") { int c; UserTopics.TryGetValue(topic, out c); UserTopics[topic] = c + 1; }
-                Social.Log("dusza: EKRAN temat=" + (topic == "" ? "-" : topic) + " rodzaj=" + cat + (page != "" ? " (ze strona)" : ""));
             }
             ScreenTalk(all, now, cat);
             return cat;
@@ -148,7 +218,7 @@ namespace Owieczka
         void ScreenTalk(List<IPet> all, int now, string cat)
         {
             if (Supporting || Quiet() || Talk == 0 || now - scrSayAt < 0 || all.Count == 0 || IdleSeconds() > 120 || Fullscreen || !GlobalSpeechFree(now)) return;
-            if (scrTopic == "" && (scrTitle == "" || scrTitle == scrSaidTitle)) return;
+            if (scrTopic == "") return;
             if (now - scrTopicAt < 20000 && scrTopic != "") return;                         // najpierw niech czlowiek chwile poczyta
             var p = all.Where(q => !q.Sleeping && q.Free && Stage(MindOf(q)) >= 2).OrderByDescending(q => Of(q).Curious + rnd.NextDouble() * 0.6).FirstOrDefault();
             if (p == null) return;
@@ -156,15 +226,15 @@ namespace Owieczka
             string intent; Dictionary<string, string> sl;
             int seen; UserTopics.TryGetValue(scrTopic, out seen);
             if (scrTopic=="smutne" || scrTopic=="zdrowie") return;
-            if (scrTopic == "jedzenie" && (t.Greedy > 0.55 || t.Hunger > 0.5)) { intent = "ekran_jedzenie"; sl = null; t.Hunger = Math.Min(1, t.Hunger + 0.05); }
-            else if (scrTopic == "zwierzeta") { intent = "ekran_zwierzeta"; sl = null; m.Emo[EJoy] = Math.Max(m.Emo[EJoy], 0.4); }
+            if (scrTopic == "jedzenie" && (t.Greedy > 0.55 || t.Hunger > 0.5)) { intent = "ekran_jedzenie"; sl = null; }
+            else if (scrTopic == "zwierzeta") { intent = "ekran_zwierzeta"; sl = null; }
             else if (scrTopic == "maszyny" && Stage(m) >= 4) { intent = "ekran_maszyny"; sl = null; }
             else if (scrTopic != "" && seen >= 6 && rnd.Next(3) == 0) { intent = "ekran_czesto"; sl = Sl("rzecz", TopicAbout(scrTopic)); }
-            else if (scrTitle != "" && scrTitle != scrSaidTitle && scrTitle.Length >= 6 && (scrTopic == "" || rnd.Next(2) == 0)) { intent = "ekran_tytul"; sl = Sl("tytul", scrTitle); }
             else if (scrTopic != "") { intent = "ekran_temat"; sl = Sl("rzecz", TopicAbout(scrTopic)); }
             else return;
             if (!Say(p, m, intent, sl, Night, false)) return;
-            scrSaidTitle = scrTitle;
+            if (intent=="ekran_jedzenie") t.Hunger = Math.Min(1, t.Hunger + 0.05);
+            if (intent=="ekran_zwierzeta") m.Emo[EJoy] = Math.Max(m.Emo[EJoy], 0.4);
             scrSayAt = now + (Talk >= 3 ? 3 : Talk == 1 ? 25 : 8) * 60000 + rnd.Next(120000);
             if (SoulSpeed > 1) scrSayAt = now + 30000;
             p.FaceTo(Math.Sign(Cursor.Position.X - p.CX) == 0 ? p.Facing : Math.Sign(Cursor.Position.X - p.CX));

@@ -302,7 +302,7 @@ namespace Owieczka
                     IntPtr fg = GetForegroundWindow();
                     Fullscreen = IsFullNow();
                     string cat = "";
-                    if (WatchApps && fg != IntPtr.Zero) cat = WatchScreen(fg, all, now);       // rodzaj programu, tytul okna i tresc strony (Watch.cs)
+                    if (WatchApps && fg != IntPtr.Zero) cat = WatchScreen(fg, all, now); else ClearPage();       // rodzaj programu, tytul okna i tresc strony (Watch.cs)
                     if (cat != appCat) { appCat = cat; workSince = now; }
                     else if (cat == "praca" && now - workSince > 3 * 3600000 && all.Count > 0)
                     {
@@ -311,7 +311,7 @@ namespace Owieczka
                         if (p != null) QueueSay(p, MindOf(p), "praca_dlugo", 0.5, null, null, false);
                     }
                 }
-                catch (Exception) { }
+                catch (Exception) { ClearPage(); appCat=""; workSince=now; }
             }
             if (now - roleAt > 600000) { roleAt = now; Roles(all); }
         }

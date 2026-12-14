@@ -114,6 +114,15 @@ namespace Owieczka
             timer.Tick += (s, e) => Follow();
         }
 
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                if (timer!=null) { timer.Stop(); timer.Dispose(); }
+                if (bmp!=null) bmp.Dispose();
+            }
+            base.Dispose(disposing);
+        }
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
 
         void Follow()
@@ -178,7 +187,7 @@ namespace Owieczka
             b.FormClosed += (s, a) => { SpeechBubble cur; if (active.TryGetValue(p, out cur) && cur == b) active.Remove(p); };
             b.Show();
             b.Follow();
-            b.timer.Start();
+            if (!b.IsDisposed) b.timer.Start();
         }
     }
 
@@ -217,6 +226,15 @@ namespace Owieczka
                 byte a = (byte)(age > 4400 ? 230 * (5000 - age) / 600 : age < 600 ? 230 * age / 600 : 230);
                 Draw(bmp, a, pet.CX - bmp.Width / 2, pet.TopY - bmp.Height - 6 * k - (int)(Math.Sin(age / 600.0) * 3));
             };
+        }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                if (timer!=null) { timer.Stop(); timer.Dispose(); }
+                if (bmp!=null) bmp.Dispose();
+            }
+            base.Dispose(disposing);
         }
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
         public static void Show(IPet p, string[] icons)

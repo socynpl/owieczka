@@ -1401,6 +1401,7 @@ namespace Owieczka
                     // pod kocykiem jest najcieplej
                     t.Cold = Math.Max(0, t.Cold - dt / (((Blanket)o).Sleeper == p ? 12.0 : 40.0)); warm = true;
                 }
+                else if (o is Bunk && ((Bunk)o).Holds(p)) { t.Cold = Math.Max(0, t.Cold - dt / 12.0); warm = true; }   // w lozku pod kocykiem tez cieplo
             }
             return warm;
         }

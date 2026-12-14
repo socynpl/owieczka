@@ -11,7 +11,7 @@ partial class Life {
         ClearDocument();
     }
     void ClearDocument(){
-        lock(pageLock){ pageEpoch++; scrPage=scrTopic=scrTitle=scrSaidTitle=""; }
+        lock(pageLock){ pageEpoch++; pageResult=null; scrTopic=""; windowKey=""; }
     }
     internal static bool Focused(bool work,int idle,int duration){
         return idle<8 && duration>(work?30000:180000);

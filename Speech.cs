@@ -663,7 +663,7 @@ namespace Owieczka
                 Say(p,m,reply,null,false,true);
             }
             finally { sayNoGesture=false; forceMood=0; }
-            Social.Log("dusza: ODPOWIEDZ dla " + m.T.Name + " [" + key + "] = " + ans);
+            Social.Log("dusza: ODPOWIEDZ dla " + m.T.Name + " [" + key + "]");
         }
     }
 }
