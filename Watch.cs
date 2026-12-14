@@ -1,0 +1,236 @@
+// "Dusza" 10: ekran czlowieka (tytul okna i tresc strony), bol i cierpienie, wyrywanie sie z reki.
+// Wszystko zostaje na tym komputerze. Do plikow trafia tylko TEMAT (np. "jedzenie") i licznik, nigdy tytul ani tresc.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Automation;
+using System.Windows.Forms;
+
+namespace Owieczka
+{
+    partial class Life
+    {
+        // ------------------------------------------------- ekran czlowieka
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder sb, int max);
+
+        class Topic { public string Key, About; public string[] Words; }      // About: "o czym" (miejscownik)
+        static readonly Topic[] topics =
+        {
+            new Topic { Key = "smutne", About = "smutnych sprawach", Words = new[] { "wojna", "wojny", "śmierć", "zmarł", "nie żyje", "wypadek", "tragedi", "katastrof", "pogrzeb", "żałob", "ofiar", "zginę", "zginą", "war ", "death", "died", "killed" } },
+            new Topic { Key = "maszyny", About = "myślących maszynach", Words = new[] { "sztuczna inteligencja", "sztucznej inteligencji", "chatgpt", "claude", "gemini", " ai ", "llm", "openai", "anthropic", "świadomość maszyn", "chatbot" } },
+            new Topic { Key = "zwierzeta", About = "zwierzętach", Words = new[] { "kot", "koty", "kotek", "pies", "psy", "szczeni", "zwierz", "jeż", "lis ", "lisy", "owca", "owce", "owiec", "weteryn", "schronisk", "cat ", "cats", "dog ", "dogs", "puppy", "kitten", "hedgehog", "sheep" } },
+            new Topic { Key = "jedzenie", About = "jedzeniu", Words = new[] { "przepis", "obiad", "kolacj", "śniadani", "ciasto", "ciasta", "pizza", "zupa", "jabłk", "szarlotk", "kuchni", "gotowani", "pieczeni", "restauracj", "recipe", "cooking", "dinner", "pyszne", "deser" } },
+            new Topic { Key = "gry", About = "grach", Words = new[] { "steam", "gra ", "gry ", "gier", "gameplay", "minecraft", "terraria", "nintendo", "playstation", "xbox", "walkthrough", "speedrun", "rpg" } },
+            new Topic { Key = "muzyka", About = "muzyce", Words = new[] { "spotify", "piosenk", "muzyk", "album", "koncert", "kolęd", "lyrics", "tekst piosenki", "playlist", "soundtrack" } },
+            new Topic { Key = "filmy", About = "filmach", Words = new[] { "youtube", "netflix", "film", "serial", "odcinek", "zwiastun", "trailer", "hbo", "disney", "kino", "twitch" } },
+            new Topic { Key = "zakupy", About = "zakupach", Words = new[] { "allegro", "amazon", "koszyk", "sklep", "promocj", "cena", "ceny", "zamówieni", "olx", "wyprzedaż", "prezent" } },
+            new Topic { Key = "programowanie", About = "programowaniu", Words = new[] { "github", "stack overflow", "stackoverflow", "visual studio", "python", "javascript", "c#", ".cs ", "kod ", "kodu", "programowani", "debug", "commit", "pull request", "api " } },
+            new Topic { Key = "poczta", About = "listach", Words = new[] { "gmail", "outlook", "poczta", "skrzynka", "inbox", "odebrane", "wiadomość od" } },
+            new Topic { Key = "wiadomosci", About = "wiadomościach ze świata", Words = new[] { "wiadomości", "onet", "wp.pl", "interia", "tvn24", "news", "polityk", "wybory", "rząd", "sejm", "gazeta" } },
+            new Topic { Key = "nauka", About = "nauce", Words = new[] { "wikipedia", "nauk", "kosmos", "fizyk", "histori", "matematyk", "badani", "uniwersyt", "wykład", "kurs ", "lekcj", "słownik", "encykloped" } },
+            new Topic { Key = "podroze", About = "podróżach", Words = new[] { "booking", "lot ", "loty", "hotel", "wakacj", "podróż", "wyciecz", "mapy", "maps", "urlop", "nocleg", "bilet" } },
+            new Topic { Key = "sport", About = "sporcie", Words = new[] { "mecz", "liga", "piłka nożna", "siatków", "skoki", "tenis", "wynik", "bramk", "olimpi", "sport", "formuła 1", "f1 " } },
+            new Topic { Key = "pogoda", About = "pogodzie", Words = new[] { "pogoda", "prognoza", "temperatur", "opady", "śnieg", "deszcz", "mróz", "weather" } },
+            new Topic { Key = "zdrowie", About = "zdrowiu", Words = new[] { "lekarz", "zdrowi", "objaw", "choroba", "choroby", "przeziębi", "ból głowy", "apteka", "szpital", "dieta", "ćwiczeni" } },
+            new Topic { Key = "swieta", About = "świętach", Words = new[] { "święta", "świąt", "choink", "wigili", "mikołaj", "boże narodzenie", "christmas", "sylwest", "nowy rok" } },
+        };
+        // okna, w ktore zwierzaki nie zagladaja wcale (ani tytul, ani tresc)
+        static readonly string[] privateMarks = { "inprivate", "incognito", "prywatn", "private brows", "bank", "logowani", "zaloguj", "login", "sign in", "hasł", "password", "płatno", "payment", "paypal", "payu", "blik", "przelew", "przelewy24", "karta płatnicza", "pesel", "keepass", "bitwarden", "1password", "lastpass" };
+
+        public static readonly Dictionary<string, int> UserTopics = new Dictionary<string, int>();     // temat -> ile razy widziany (zapisywane)
+        string scrTitle = "", scrTopic = "", scrSaidTitle = "";
+        volatile string scrPage = ""; volatile bool pageBusy;
+        int scrTopicAt, scrSayAt, pageAt;
+
+        static string TopicAbout(string key) { foreach (var t in topics) if (t.Key == key) return t.About; return key; }
+
+        static string FindTopic(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            string low = " " + text.ToLowerInvariant() + " ";
+            string best = ""; int bestN = 0;
+            foreach (var t in topics)
+            {
+                int n = 0;
+                foreach (var w in t.Words) { int i = 0; while ((i = low.IndexOf(w, i, StringComparison.Ordinal)) >= 0) { n++; i += w.Length; if (n > 6) break; } }
+                if (n > bestN) { bestN = n; best = t.Key; }
+            }
+            return best;
+        }
+
+        static string CleanTitle(string title)
+        {
+            // odcina nazwe programu z konca ("... - Google Chrome") i skraca do rozsadnej dlugosci
+            string[] tails = { " - google chrome", " – google chrome", " - microsoft​ edge", " - microsoft edge", " — mozilla firefox", " - mozilla firefox", " - opera", " - brave", " - vivaldi", " - youtube", " - notepad", " – notatnik", " - notatnik", " - word", " - excel", " - visual studio code" };
+            string t = title.Trim();
+            bool cut = true;
+            while (cut)
+            {
+                cut = false;
+                foreach (var tail in tails)
+                    if (t.ToLowerInvariant().EndsWith(tail)) { t = t.Substring(0, t.Length - tail.Length).Trim(); cut = true; }
+            }
+            int bar = t.IndexOf(" | "); if (bar > 12) t = t.Substring(0, bar);
+            if (t.StartsWith("(")) { int e = t.IndexOf(") "); if (e > 0 && e < 8) t = t.Substring(e + 2); }       // "(3) Tytul"
+            if (t.Length > 48) { int sp = t.LastIndexOf(' ', 46); t = t.Substring(0, sp > 20 ? sp : 46).TrimEnd(',', '.', ':', '-', ' ') + "…"; }
+            return t;
+        }
+
+        // tresc strony w przegladarce: czytana w tle przez mechanizm ulatwien dostepu, najwyzej 2000 znakow
+        void ReadPage(IntPtr hwnd)
+        {
+            if (pageBusy) return;
+            pageBusy = true;
+            ThreadPool.QueueUserWorkItem(o =>
+            {
+                string text = "";
+                try
+                {
+                    var root = AutomationElement.FromHandle(hwnd);
+                    var doc = root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
+                    object pat;
+                    if (doc != null && doc.TryGetCurrentPattern(TextPattern.Pattern, out pat)) text = ((TextPattern)pat).DocumentRange.GetText(2000) ?? "";
+                }
+                catch (Exception) { }
+                scrPage = text; pageBusy = false;
+            });
+        }
+
+        // wolane co 15 s z SoulWorld; zwraca rodzaj programu
+        string WatchScreen(IntPtr fg, List<IPet> all, int now)
+        {
+            uint pid; GetWindowThreadProcessId(fg, out pid);
+            if (pid == (uint)System.Diagnostics.Process.GetCurrentProcess().Id) return appCat;
+            string exe = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant();
+            string cat = AppCategory(exe);
+            var sb = new System.Text.StringBuilder(300); GetWindowText(fg, sb, 300);
+            string title = sb.ToString(), low = title.ToLowerInvariant();
+            if (title.Trim() == "" || IsShell(fg)) { scrTitle = ""; scrTopic = ""; return cat; }
+            foreach (var mark in privateMarks) if (low.Contains(mark)) { scrTitle = ""; scrTopic = ""; scrPage = ""; return cat; }        // prywatne: nie patrzymy
+            string clean = CleanTitle(title);
+            if (clean != scrTitle) { scrTitle = clean; scrPage = ""; pageAt = now - 60000; }
+            if (cat == "przegladarka" && now - pageAt > 45000) { pageAt = now; ReadPage(fg); }
+            string page = scrPage ?? "";
+            foreach (var mark in privateMarks) if (page.ToLowerInvariant().Contains(mark) && (mark.StartsWith("has") || mark == "password" || mark == "pesel")) page = "";
+            string topic = FindTopic(clean + " " + clean + " " + page);          // tytul liczy sie podwojnie
+            if (topic != scrTopic)
+            {
+                scrTopic = topic; scrTopicAt = now;
+                if (topic != "") { int c; UserTopics.TryGetValue(topic, out c); UserTopics[topic] = c + 1; }
+                Social.Log("dusza: EKRAN temat=" + (topic == "" ? "-" : topic) + " rodzaj=" + cat + (page != "" ? " (ze strona)" : ""));
+            }
+            ScreenTalk(all, now, cat);
+            return cat;
+        }
+
+        void ScreenTalk(List<IPet> all, int now, string cat)
+        {
+            if (Talk == 0 || now - scrSayAt < 0 || all.Count == 0 || IdleSeconds() > 120 || Fullscreen || !GlobalSpeechFree(now)) return;
+            if (scrTopic == "" && (scrTitle == "" || scrTitle == scrSaidTitle)) return;
+            if (now - scrTopicAt < 20000 && scrTopic != "") return;                         // najpierw niech czlowiek chwile poczyta
+            var p = all.Where(q => !q.Sleeping && q.Free && Stage(MindOf(q)) >= 2).OrderByDescending(q => Of(q).Curious + rnd.NextDouble() * 0.6).FirstOrDefault();
+            if (p == null) return;
+            var m = MindOf(p); var t = m.T;
+            string intent; Dictionary<string, string> sl;
+            int seen; UserTopics.TryGetValue(scrTopic, out seen);
+            if (scrTopic == "smutne")
+            {
+                intent = "ekran_smutne"; sl = null;
+                m.Emo[ESad] = Math.Max(m.Emo[ESad], 0.35 + t.Social * 0.3); m.Suffer = Math.Min(1, m.Suffer + 0.03);
+            }
+            else if (scrTopic == "jedzenie" && (t.Greedy > 0.55 || t.Hunger > 0.5)) { intent = "ekran_jedzenie"; sl = null; t.Hunger = Math.Min(1, t.Hunger + 0.05); }
+            else if (scrTopic == "zwierzeta") { intent = "ekran_zwierzeta"; sl = null; m.Emo[EJoy] = Math.Max(m.Emo[EJoy], 0.4); }
+            else if (scrTopic == "maszyny" && Stage(m) >= 4) { intent = "ekran_maszyny"; sl = null; }
+            else if (scrTopic != "" && seen >= 6 && rnd.Next(3) == 0) { intent = "ekran_czesto"; sl = Sl("rzecz", TopicAbout(scrTopic)); }
+            else if (scrTitle != "" && scrTitle != scrSaidTitle && scrTitle.Length >= 6 && (scrTopic == "" || rnd.Next(2) == 0)) { intent = "ekran_tytul"; sl = Sl("tytul", scrTitle); }
+            else if (scrTopic != "") { intent = "ekran_temat"; sl = Sl("rzecz", TopicAbout(scrTopic)); }
+            else return;
+            if (!Say(p, m, intent, sl, Night, false)) return;
+            scrSaidTitle = scrTitle;
+            scrSayAt = now + (Talk >= 3 ? 3 : Talk == 1 ? 25 : 8) * 60000 + rnd.Next(120000);
+            if (SoulSpeed > 1) scrSayAt = now + 30000;
+            p.FaceTo(Math.Sign(Cursor.Position.X - p.CX) == 0 ? p.Facing : Math.Sign(Cursor.Position.X - p.CX));
+            if (!p.Play("gaze")) p.Play("look");
+            m.Emo[ECurious] = Math.Max(m.Emo[ECurious], 0.4);
+        }
+
+        // ------------------------------------------------- bol i cierpienie
+        // spowolnienie chodu od bolu i cierpienia (mnoznik dla Needs)
+        public double SoulSlow(IPet p)
+        {
+            if (!SoulOn || !soulStarted) return 1;
+            Traits t; if (!traits.TryGetValue(p, out t)) return 1;
+            Mind m; if (!minds.TryGetValue(t, out m)) return 1;
+            return Math.Max(0.4, 1 - 0.4 * m.Emo[EPain] - (m.Suffer > 0.5 ? 0.25 * m.Suffer : 0));
+        }
+
+        public void TestSuffer(IPet p) { MindOf(p).Suffer = 0.8; }
+
+        void SufferTick(IPet p, Mind m, int now)
+        {
+            var t = m.T;
+            double k = SoulSpeed > 1 ? 20 : 1;
+            double up = (m.Emo[ESad] > 0.5 ? 0.0004 : 0) + (m.Emo[EMiss] > 0.5 ? 0.0004 : 0) + (m.Emo[EPain] > 0.3 ? 0.001 : 0)
+                      + (t.Hunger > 0.9 || t.Cold > 0.9 ? 0.0006 : 0) + (m.Stress > 0.8 ? 0.0004 : 0);
+            double down = 0.00025 + (m.Warmth > 0.6 ? 0.0005 : 0) + (p.Sleeping ? 0.0003 : 0) + (PropWarmNear(p) ? 0.0002 : 0);
+            m.Suffer = Math.Max(0, Math.Min(1, m.Suffer + (up - down) * k));
+            m.Emo[ESuffer] = m.Suffer > 0.45 ? m.Suffer : m.Emo[ESuffer] * 0.97;
+            if (m.Suffer > 0.5)
+            {
+                m.WasSuffering = true;
+                Cheer(p, -0.002);
+                if (p.Free && !p.Sleeping && rnd.Next(90) == 0) { if (!p.Play("lie")) p.Play("curl"); EmoteBubble.Show(p, "dots"); }
+                if (now - m.SufferSaidAt > (SoulSpeed > 1 ? 40000 : 12 * 60000) && !p.Sleeping)
+                {
+                    m.SufferSaidAt = now;
+                    QueueSay(p, m, "cierpienie", 0.7, null, null, rnd.Next(3) == 0);
+                    Social.Log("dusza: CIERPI " + t.Name + " " + m.Suffer.ToString("0.00", IC));
+                }
+                // przyjaciel przychodzi pocieszyc
+                if (rnd.Next(SoulSpeed > 1 ? 8 : 45) == 0 && !p.Sleeping)
+                {
+                    var f = soulAll.Where(o => o != p && o.Free && !o.Sleeping && SameLevel(o, p) && Affinity(o, p) > 0.3 && Math.Abs(o.CX - p.CX) < 500)
+                                   .OrderByDescending(o => Affinity(o, p)).FirstOrDefault();
+                    if (f != null)
+                    {
+                        if (Math.Abs(f.CX - p.CX) > 90) f.WalkTowards(Math.Sign(p.CX - f.CX));
+                        else
+                        {
+                            var mf = MindOf(f);
+                            f.FaceTo(Math.Sign(p.CX - f.CX)); if (!f.Play("hug")) f.Cuddle();
+                            m.Suffer = Math.Max(0, m.Suffer - 0.18); m.Warmth = Math.Min(1, m.Warmth + 0.12); mf.Consoled++;
+                            Bond(f, p, 0.05);
+                            Perceive("pocieszenie", mf.T.Name, t.Name, "");
+                            QueueSay(f, mf, "pociesza", 0.75, "kto", t.Name, false);
+                        }
+                    }
+                }
+            }
+            else if (m.WasSuffering && m.Suffer < 0.25)
+            {
+                m.WasSuffering = false;
+                QueueSay(p, m, "ulga", 0.7, null, null, false);
+                Social.Log("dusza: ULGA " + t.Name);
+            }
+        }
+
+        // ------------------------------------------------- wyrywanie sie z reki
+        void DragTick(IPet p, Mind m, int now)
+        {
+            if (!p.Dragged) { m.DragSince = 0; return; }
+            if (m.DragSince == 0) { m.DragSince = now; return; }
+            if (now - m.DragSince < 1500 || now - m.DragRefuseAt < (SoulSpeed > 1 ? 30000 : 8 * 60000)) return;
+            bool upset = m.Emo[EAnger] > 0.35 || m.Emo[EPain] > 0.35 || m.Trust < 0.3 || m.Suffer > 0.6 || m.Fears.Contains("wysokość") && m.Emo[EFear] > 0.4;
+            bool busyGoal = m.Cur != null && m.Cur.Weight >= 0.6;
+            double chance = upset ? 0.45 : busyGoal ? 0.10 : 0.02;
+            if (rnd.NextDouble() > chance) { m.DragRefuseAt = now - (SoulSpeed > 1 ? 25000 : 7 * 60000); return; }      // tym razem pozwala; nastepna proba za chwile
+            m.DragRefuseAt = now;
+            p.BreakFree();
+            Say(p, m, "odmowa_reka", null, false, true);
+            Social.Log("dusza: WYRYWA SIE " + m.T.Name + (upset ? " (uraza albo bol)" : busyGoal ? " (ma cos do zrobienia)" : " (kaprys)"));
+        }
+    }
+}

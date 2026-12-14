@@ -21,6 +21,7 @@ namespace Owieczka
         bool Grounded { get; }
         bool Alive { get; }
         bool Dragged { get; }
+        bool Dropped { get; }        // spada, bo czlowiek wypuscil go z reki
         bool Sleeping { get; }
         bool IsSheep { get; }
         IPet SupportMount { get; }   // na czyich plecach stoi (albo null)
@@ -38,6 +39,7 @@ namespace Owieczka
         void WakeUp();
         void Eat();
         void Dizzy();
+        void BreakFree();               // wyrywa sie z reki czlowieka (konczy przeciaganie)
         void SetSpeed(double mul);      // mnoznik predkosci chodzenia (z charakteru)
         void Bop();                     // maly podskok w miejscu (taniec)
         void KickMove();
@@ -77,6 +79,15 @@ namespace Owieczka
             { "stink", new[] { ".G..G..G.", "G..G..G..", ".G..G..G.", "..G..G..G", ".G..G..G." } },
             { "pee",   new[] { "...Y..", "..YY..", ".YYYY.", "YYYYYY", "YYYYYY", ".YYYY." } },
             { "poop",  new[] { "....O..", "...O...", "..OOO..", ".OOOOO.", "OOOOOOO" } },
+            { "coin",  new[] { ".YYYYY.", "YYOOOYY", "YYOYYYY", "YYOYYYY", "YYOOOYY", ".YYYYY." } },
+            { "stick", new[] { "......O", ".....O.", "..O.O..", "...O...", "..O....", ".O.....", "O......" } },
+            { "stone", new[] { "..KKK..", ".KKKKK.", "KKKKKKK", "KKKKKKK", ".KKKKK." } },
+            { "bone",  new[] { "KK...KK", "KKKKKKK", "KK...KK" } },
+            { "seed",  new[] { "...G...", "..GG...", "...G...", "..OOO..", ".OOOOO.", "..OOO.." } },
+            { "gem",   new[] { "..BBB..", ".BBBBB.", "BBBBBBB", ".BBBBB.", "..BBB..", "...B..." } },
+            { "hungry",new[] { "K.K.K..", "K.K.K..", "KKKKK..", "..K....", "..K..RR", "..K.RRR", "..K..RR" } },
+            { "ball",  new[] { "..RRR..", ".RRYRR.", "RRYYYRR", "RYYBYYR", "RRBBBRR", ".RBBBR.", "..RRR.." } },
+            { "dots",  new[] { "........", "KK.KK.KK", "KK.KK.KK", "........" } },
             { "goal",  new[] { "KKKKKKK", "K.....K", "K.KKK.K", "K.K.K.K", "K.KKK.K", "K.....K", "KKKKKKK" } },
         };
 
@@ -159,13 +170,42 @@ namespace Owieczka
         }
 
         static readonly Dictionary<IPet, EmoteBubble> active = new Dictionary<IPet, EmoteBubble>();
+        public static void Hide(IPet p) { EmoteBubble old; if (p != null && active.TryGetValue(p, out old) && !old.IsDisposed) old.Close(); }
+        public static Size IconSize(string kind)
+        {
+            string[] rows; if (!icons.TryGetValue(kind ?? "", out rows)) rows = icons["?"];
+            int w = 0; foreach (var r in rows) w = Math.Max(w, r.Length);
+            return new Size(w, rows.Length);
+        }
+        public static void PaintIcon(Graphics g, string kind, int x0, int y0, int k)
+        {
+            string[] rows; if (!icons.TryGetValue(kind ?? "", out rows)) rows = icons["?"];
+            for (int y = 0; y < rows.Length; y++)
+                for (int x = 0; x < rows[y].Length; x++)
+                {
+                    Color c;
+                    switch (rows[y][x])
+                    {
+                        case 'R': c = Color.FromArgb(232, 52, 78); break;
+                        case 'K': c = Color.FromArgb(40, 36, 50); break;
+                        case 'B': c = Color.FromArgb(70, 120, 225); break;
+                        case 'Y': c = Color.FromArgb(245, 190, 30); break;
+                        case 'P': c = Color.FromArgb(150, 70, 200); break;
+                        case 'G': c = Color.FromArgb(70, 150, 50); break;
+                        case 'N': c = Color.FromArgb(255, 120, 170); break;
+                        case 'O': c = Color.FromArgb(125, 75, 35); break;
+                        default: continue;
+                    }
+                    using (var br = new SolidBrush(c)) g.FillRectangle(br, x0 + x * k, y0 + y * k, k, k);
+                }
+        }
 
         public static readonly Dictionary<IPet, KeyValuePair<string, int>> LastEmote = new Dictionary<IPet, KeyValuePair<string, int>>();
 
         public static void Show(IPet p, string kind)
         {
             LastEmote[p] = new KeyValuePair<string, int>(kind, Environment.TickCount);
-            if (p == null || !p.Alive || !icons.ContainsKey(kind)) return;
+            if (p == null || !p.Alive || !icons.ContainsKey(kind) || SpeechBubble.Has(p)) return;
             EmoteBubble old;
             if (active.TryGetValue(p, out old) && !old.IsDisposed) old.Close();
             var e = new EmoteBubble(p, kind);
@@ -195,6 +235,7 @@ namespace Owieczka
         public static string LogPath;
         public static void Log(string what)
         {
+            Owieczka.Life.SoulLog(what);
             if (LogPath == null) return;
             try { System.IO.File.AppendAllText(LogPath, DateTime.Now.ToString("HH:mm:ss.f") + "  " + what + "\r\n"); }
             catch (Exception) { }
@@ -240,6 +281,7 @@ namespace Owieczka
             var all = pets();
 
             FallMeter(all, now);
+            DropWatch(all);
             DragReactions(all);
             ChaseTick(now);
             Life.Tick(all, p => InChase(p));
@@ -461,6 +503,35 @@ namespace Owieczka
             int toward = dx >= 0 ? 1 : -1;
             if (chaser.Grounded) chaser.RunTowards(toward);
             if (runner.Grounded) runner.RunTowards(toward);   // uciekajacy biegnie dalej od gonca
+        }
+
+        // Zrzucenie z reki z wysokosci boli: im wyzej, tym mocniej. Sam zwierzak z wysokosci schodzi powoli, wiec nie spada.
+        readonly Dictionary<IPet, int[]> dropAir = new Dictionary<IPet, int[]>();
+        void DropWatch(List<IPet> all)
+        {
+            foreach (var p in all)
+            {
+                bool air = p.Alive && !p.Grounded && !p.Dragged;
+                int[] st;
+                bool was = dropAir.TryGetValue(p, out st);
+                if (air)
+                {
+                    if (!was) dropAir[p] = st = new[] { p.Feet, 0 };
+                    st[0] = Math.Min(st[0], p.Feet);
+                    if (p.Dropped) st[1] = 1;
+                }
+                else if (was)
+                {
+                    dropAir.Remove(p);
+                    if (!p.Alive || p.Dragged || st[1] == 0) continue;
+                    int drop = p.Feet - st[0], scr = Screen.PrimaryScreen.Bounds.Height;
+                    if (drop < scr * 0.28) continue;
+                    Log((drop > scr * 0.6 ? "zrzucony z bardzo wysoka: " : "zrzucony: ") + Life.Of(p).Name + " (" + drop + " px)");
+                    var q = p; q.Dizzy(); EmoteBubble.Show(q, "spiral");
+                }
+            }
+            var gone = new List<IPet>(); foreach (var d in dropAir.Keys) if (!all.Contains(d)) gone.Add(d);
+            foreach (var d in gone) dropAir.Remove(d);
         }
 
         // Pomiar upadkow (tylko z --log): czas i srednia predkosc spadania o ponad 150 px.

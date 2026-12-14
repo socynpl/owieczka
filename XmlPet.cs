@@ -725,7 +725,7 @@ namespace Owieczka
                 if (StartAnim(sp.Next, true)) return;
             }
             x = Scr.Left + rnd.Next(Math.Max(1, Scr.Width - W));
-            y = Scr.Top - H;
+            y = Scr.Top - H; skyFall = true;
             var fall = Def.ByName("fall");
             StartAnim(fall != null ? fall.Id : Def.AnimList[0].Id, true);
         }
@@ -880,7 +880,7 @@ namespace Owieczka
             }
             int oldFeet = y + H;
             int mvx = step == 0 ? (int)x1 : (int)x1 + (int)((x2 - x1) * frac);
-            x += (int)Math.Round(mvx * speedMul);
+            if (!SpeechBubble.Asking(this)) x += (int)Math.Round(mvx * speedMul);      // pyta czlowieka: stoi
             if (step == 0) y += (int)y1; else y += (int)y1 + (int)((y2 - y1) * frac);
 
             step++;
@@ -1007,8 +1007,13 @@ namespace Owieczka
 
         void PhysJump(double vx0, double vy0, AnimDef after) { PhysJump(vx0, vy0, after, null); }
 
+        bool dropped, gentle, skyFall;                    // wypuszczony z reki / schodzi powoli / spada z nieba przy pojawieniu sie
+        public bool Dropped { get { return dropped; } }
+
         void PhysJump(double vx0, double vy0, AnimDef after, List<int> frames)
         {
+            if (SpeechBubble.Asking(this)) return;          // pyta czlowieka: nie skacze
+            gentle = false;
             physFrames = frames;
             phys = true;
             pvx = vx0; pvy = vy0;
@@ -1028,6 +1033,21 @@ namespace Owieczka
             int oldFeet = y + H;
             double dt = Perf.PhysDt(ref physT, 30);
             pvy = Math.Min(pvy + G * dt, 48 * scale);   // ~1000 px/s^2, maks. ~1600 px/s (przy 100%)
+            // z wysokosci zwierzak nie skacze, tylko powoli schodzi (chyba ze wypuscil go czlowiek albo dopiero spada z nieba)
+            if (!dropped && !skyFall && !isChild && pvy > 0)
+            {
+                if (!gentle)
+                {
+                    int far = (int)(130 * scale), ft = y + H;
+                    if (Ground2.FloorAt(CX, ft) - ft > far && Ground2.FindLanding(this, CX, ft, ft + far) == null)
+                    {
+                        gentle = true; physAfter = null;
+                        var wk = Def.ByName("walk"); if (wk != null) physFrames = wk.Frames;
+                        Social.Log("schodzi powoli: " + this);
+                    }
+                }
+                if (gentle) { pvy = Math.Min(pvy, 2.8 * scale); pvx *= 0.8; }
+            }
             fx += pvx * dt; fy += pvy * dt;
             x = (int)Math.Round(fx); y = (int)Math.Round(fy);
             if (x < vs.Left) { x = vs.Left; fx = x; pvx = -pvx * 0.5; flipped = !flipped; }
@@ -1039,7 +1059,7 @@ namespace Owieczka
                 {
                     y = l.Y - H;
                     sup = l;
-                    phys = false;
+                    phys = false; dropped = gentle = skyFall = false;
                     AnimDef next = physAfter ?? Def.ByName("walk") ?? Def.ByName("idle");
                     if (next == null || !StartAnim(next.Id, true)) Spawn();
                     timer.Interval = 30;
@@ -1161,6 +1181,13 @@ namespace Owieczka
 
         double speedMul = 1;
         public void SetSpeed(double m) { speedMul = m; }
+        public void BreakFree()
+        {
+            if (!dragging) return;
+            dragging = false; throwVx = throwVy = 0; lastMoveT = 0;
+            PhysJump((rnd.Next(2) * 2 - 1) * 6 * scale, -8 * scale, Def.ByName("land"));
+            timer.Interval = 15;
+        }
         public double SizeMul = 1;
         public bool IsChild { get { return isChild; } }
 
@@ -1181,9 +1208,10 @@ namespace Owieczka
         public Support Standing { get { return sup; } }
 
         // test: przenosi na gore ekranu i puszcza - spada tak jak po upuszczeniu myszka
-        public void TestDrop()
+        public void TestDrop() { TestDrop(false); }
+        public void TestDrop(bool own)
         {
-            phys = false; sup = null;
+            phys = false; sup = null; dropped = !own; skyFall = false;
             y = Screen.PrimaryScreen.Bounds.Top + 5;
             var f = Def.ByName("fall");
             if (f != null) StartAnim(f.Id, false); else PhysJump(0, 0, null);
@@ -1293,7 +1321,7 @@ namespace Owieczka
             Point c = Cursor.Position;
             dragOff = new Point(c.X - x, c.Y - y);
             downPos = c;
-            dragging = true;
+            dragging = true; dropped = gentle = skyFall = false;
             dragMoved = false;
             phys = false;
             sup = null;
@@ -1333,6 +1361,7 @@ namespace Owieczka
                 double max = 26 * scale;
                 double vx0 = Math.Max(-max, Math.Min(max, throwVx)), vy0 = Math.Max(-max, Math.Min(max, throwVy));
                 FaceTo(Math.Sign(vx0));
+                dropped = true;
                 PhysJump(vx0, vy0, Def.ByName("land"));
                 Social.Thrown(this, sp / scale);
                 throwVx = throwVy = 0;
@@ -1340,6 +1369,7 @@ namespace Owieczka
                 return;
             }
             throwVx = throwVy = 0;
+            dropped = true;
             var f = Def.ByName("fall");
             if (f != null) StartAnim(f.Id, false);
             else PhysJump(0, 0, null);

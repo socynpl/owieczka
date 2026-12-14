@@ -34,19 +34,15 @@ namespace Owieczka
                     var f = line.Split('\t');
                     if (f[0] == "pet" && f.Length >= 15)
                     {
-                        var t = new Traits
-                        {
-                            Kind = f[1], Name = f[2],
-                            Energy = D(f[3]), Social = D(f[4]), Brave = D(f[5]), Playful = D(f[6]),
-                            Curious = D(f[7]), Greedy = D(f[8]), Happy = D(f[9]), Tired = D(f[10]),
-                            PetsGiven = int.Parse(f[11]), ApplesEaten = int.Parse(f[12]),
-                            Baby = f[13] == "1", AgeMs = int.Parse(f[14]),
-                            Parents = f.Length > 15 ? f[15] : "",
-                            Adopted = f.Length > 16 && f[16].Length == 10 ? f[16] : DateTime.Today.ToString("yyyy-MM-dd")
-                        };
+                        var t = ParsePet(f);
                         Traits.Reserve(t.Name);
                         saved.Add(new Saved { T = t });
                     }
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "dusza") SoulOn = f[2] == "1";
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "rozmownosc") { int tk; if (int.TryParse(f[2], out tk) && tk >= 0 && tk <= 3) Talk = tk; }
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "obserwacja") WatchApps = f[2] == "1";
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "tuptus_foto") TuptusFoto = f[2] == "1";
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "duszainfo") SoulInfoShown = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "neon") Neon.Set(f[2] == "1");
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "leds") Leds.Set(f[2] == "1");
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "owca") Sprites.Classic = f[2] == "klasyczna";
@@ -55,6 +51,10 @@ namespace Owieczka
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "rano") morningDone = f[2];
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "sniezki") SnowballsAuto = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "potrzeby") PottyOn = f[2] == "1";
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "potrzeby2") NeedsOn = f[2] == "1";
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "opieka") CareParse(f[2]);
+                    else if (f[0] == "prop" && f.Length >= 4) pendingProps.Add(f);
+                    else if (f[0] == "stock" && f.Length >= 3) { int sn; if (int.TryParse(f[2], out sn)) Stock[f[1]] = sn; }
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "hukfw") Fireworks.SoundOn = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "brzmienia") XmasMusic.Sound = f[2] == "0" ? 3 : 0;          // stary zapis
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "brzmienie") { int sm; if (int.TryParse(f[2], out sm) && sm >= 0 && sm <= 3) XmasMusic.Sound = sm; }
@@ -80,6 +80,37 @@ namespace Owieczka
                 Social.Log("pamiec: wczytano " + saved.Count + " zwierzakow, " + pendingBonds.Count + " znajomosci");
             }
             catch (Exception ex) { Social.Log("pamiec: blad odczytu " + ex.Message); }
+        }
+
+        public static bool SoulInfoShown;
+
+        static Traits ParsePet(string[] f)
+        {
+            var t = new Traits
+            {
+                Kind = f[1], Name = f[2],
+                Energy = D(f[3]), Social = D(f[4]), Brave = D(f[5]), Playful = D(f[6]),
+                Curious = D(f[7]), Greedy = D(f[8]), Happy = D(f[9]), Tired = D(f[10]),
+                PetsGiven = int.Parse(f[11]), ApplesEaten = int.Parse(f[12]),
+                Baby = f[13] == "1", AgeMs = int.Parse(f[14]),
+                Parents = f.Length > 15 ? f[15] : "",
+                Adopted = f.Length > 16 && f[16].Length == 10 ? f[16] : DateTime.Today.ToString("yyyy-MM-dd")
+            };
+            if (f.Length >= 25)
+            {
+                t.Hunger = D(f[17]); t.Bored = D(f[18]); t.Dirty = D(f[19]); t.UserBond = D(f[20]);
+                t.Trick = f[21]; t.TrickSkill = D(f[22]); t.FavSong = f[23]; t.FavSpot = D(f[24]);
+            }
+            if (f.Length >= 27) { t.Id = f[25]; int g; if (int.TryParse(f[26], out g)) t.Gender = g; }
+            return t;
+        }
+
+        static string PetLine(string kind, Traits t)
+        {
+            return string.Join("\t", new[] { kind, t.Name, S(t.Energy), S(t.Social), S(t.Brave), S(t.Playful),
+                S(t.Curious), S(t.Greedy), S(t.Happy), S(t.Tired), t.PetsGiven.ToString(), t.ApplesEaten.ToString(),
+                t.Baby ? "1" : "0", t.Age.ToString(), t.Parents ?? "", t.Adopted ?? "",
+                S(t.Hunger), S(t.Bored), S(t.Dirty), S(t.UserBond), t.Trick ?? "", S(t.TrickSkill), (t.FavSong ?? "").Replace('\t', ' '), S(t.FavSpot), t.Id ?? "", t.Gender.ToString() });
         }
 
         static double D(string s) { return double.Parse(s, IC); }
@@ -139,6 +170,15 @@ namespace Owieczka
                 lines.Add("set\trano\t" + morningDone);
                 lines.Add("set\tsniezki\t" + (SnowballsAuto ? "1" : "0"));
                 lines.Add("set\tpotrzeby\t" + (PottyOn ? "1" : "0"));
+                lines.Add("set\tpotrzeby2\t" + (NeedsOn ? "1" : "0"));
+                lines.Add("set\topieka\t" + CareText());
+                lines.Add("set\tdusza\t" + (SoulOn ? "1" : "0"));
+                lines.Add("set\trozmownosc\t" + Talk);
+                lines.Add("set\tobserwacja\t" + (WatchApps ? "1" : "0"));
+                lines.Add("set\ttuptus_foto\t" + (TuptusFoto ? "1" : "0"));
+                lines.Add("set\tduszainfo\t" + (SoulInfoShown ? "1" : "0"));
+                lines.AddRange(PropLines());
+                lines.AddRange(StockLines());
                 lines.Add("set\thukfw\t" + (Fireworks.SoundOn ? "1" : "0"));
                 lines.Add("set\tstyl\t" + Theme.Style);
                 lines.Add("set\tbrzmienie\t" + XmasMusic.Sound);
@@ -154,9 +194,7 @@ namespace Owieczka
                 Action<string, Traits> petLine = (kind, t) =>
                 {
                     written.Add(t);
-                    lines.Add(string.Join("\t", new[] { "pet", kind, t.Name, S(t.Energy), S(t.Social), S(t.Brave), S(t.Playful),
-                        S(t.Curious), S(t.Greedy), S(t.Happy), S(t.Tired), t.PetsGiven.ToString(), t.ApplesEaten.ToString(),
-                        t.Baby ? "1" : "0", t.Age.ToString(), t.Parents ?? "", t.Adopted ?? "" }));
+                    lines.Add("pet\t" + PetLine(kind, t));
                 };
                 foreach (var p in all)
                 {
@@ -300,7 +338,7 @@ namespace Owieczka
                         p.KickMove();
                         if (rnd.Next(100) < 35) EmoteBubble.Show(p, "star");
                         t.Tired = Math.Min(1, t.Tired + 0.02);
-                        Cheer(p, 0.03);
+                        Cheer(p, 0.03); Fun(p, 0.25);
                         Social.Log("kopie pilke: " + t.Name + " (kopniec razem: " + b.Kicks + ")");
                         continue;
                     }
@@ -363,9 +401,16 @@ namespace Owieczka
             {
                 if (!p.Free || busy(p) || p.Sleeping) continue;
                 var t = Of(p);
-                double groove = 0.25 + t.Playful * 0.4 + t.Energy * 0.3 - t.Tired * 0.4;
+                if (Lullaby) continue;                                   // przy kolysance nikt nie skacze
+                double groove = 0.25 + t.Playful * 0.4 + t.Energy * 0.3 - t.Tired * 0.4 + (FavSongPlaying(t) ? 0.4 : 0);
                 if (rnd.NextDouble() > groove) continue;
-                if (beatNo % 8 == 0) p.TurnAround();
+                if (RobotMusic)
+                {
+                    // stary komputer: sztywny taniec robota - zwrot w lewo, zwrot w prawo, tupniecie
+                    if (beatNo % 4 == 3) { if (!p.Play("stomp")) p.Bop(); }
+                    else p.FaceTo(beatNo % 2 == 0 ? 1 : -1);
+                }
+                else if (beatNo % 8 == 0) p.TurnAround();
                 else p.Bop();
                 Note(p, "dance");
                 if (rnd.Next(100) < 12) EmoteBubble.Show(p, "note");

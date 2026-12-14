@@ -74,6 +74,7 @@ namespace Owieczka
             SnowFightTick(all, now);
             PottyTick(all, now, busy);
             FootballTick(all, now);
+            NeedsTick(all, now, busy);
         }
 
         // ------------------------------------------------- 1 + 7: spotkania (obwachiwanie, pojedynek tupania)

@@ -4,6 +4,12 @@ Zwierzaki na pulpit Windows (C#/WinForms), w duchu eSheep: owieczka Bela, jeż T
 
 Do tego dekoracje świąteczne: lampki choinkowe z własnym sterownikiem i kolędami MIDI, padający śnieg, czapki Mikołaja, szaliki, bitwy na śnieżki i fajerwerki z hukiem i błyskiem.
 
+Zwierzaki mają też potrzeby (głód, nuda, zimno, czystość) i własne rzeczy: miskę, kocyk, ognisko, balię, domek, skrzynię ze skarbami i choinkę, którą same ubierają.
+
+„Dusza” daje im pamięć, charakter i mowę: zapamiętują, co je spotkało, mają opinie, marzenia, sny i dzienniki, rozmawiają ze sobą, zadają pytania w dymkach i reagują na odpowiedzi. Czują też ból i smutek, pocieszają się nawzajem, a z wysokości schodzą powoli. Mogą komentować to, co widać na ekranie (opcję wyłącza się w ustawieniach; do plików trafia tylko temat, nigdy tytuły okien ani treść stron).
+
+Tuptuś ma dwa wyglądy: rysunkowy (domyślny) i realistyczny, wybierany w ustawieniach.
+
 ## Uruchamianie
 
 Gotowy program to `Owieczka.exe`. Ikona w zasobniku ma menu ze wszystkimi opcjami.
@@ -17,13 +23,11 @@ Gotowy program to `Owieczka.exe`. Ikona w zasobniku ma menu ze wszystkimi opcjam
 Wystarczy kompilator C# dołączony do .NET Framework 4 w Windows:
 
 ```powershell
-$fw='C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
-& "$fw\csc.exe" /nologo /target:winexe /codepage:65001 /nowarn:414 /lib:"$fw\WPF" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Xml.dll /r:System.Core.dll /r:UIAutomationClient.dll /r:UIAutomationTypes.dll /r:WindowsBase.dll /out:Owieczka.exe Owieczka.cs XmlPet.cs Social.cs Surfaces.cs Life.cs LifeMore.cs Fun.cs Neon.cs Perf.cs Bela.cs Lights.cs LightsController.cs LightStyles.cs XmasMusic.cs PetLook.cs PetsController.cs Snow.cs Fireworks.cs Behaviors.cs Snowballs.cs Affection.cs
+powershell -ExecutionPolicy Bypass -File tools\build.ps1 Owieczka.exe
 ```
 
 ## Foldery
 
-- `pets/` – zwierzaki w formacie XML eSheep (Tuptuś, Rudka, Mruczek). Inne zwierzaki eSheep można wrzucić do `pets/esheep/`.
+- `pets/` – zwierzaki w formacie XML eSheep (Tuptuś, Rudka, Mruczek), w `pets/warianty/` realistyczny Tuptuś. Inne zwierzaki eSheep można wrzucić do `pets/esheep/`.
 - `muzyka/` – kolędy MIDI dla lampek (źródła w `muzyka/Zrodla.txt`).
-- `tools/` – skrypty w Pythonie generujące zwierzaki i kolędy.
-- `propozycje-zachowan.md` – lista zachowań (wszystkie są już w programie).
+- `tools/` – skrypt budujący program oraz skrypty w Pythonie generujące zwierzaki i kolędy.

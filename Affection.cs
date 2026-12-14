@@ -426,8 +426,9 @@ namespace Owieczka
                         if (!p.Play("sniff")) p.Play("look");
                         EmoteBubble.Show(p, "?");
                         Later(1200, () => { if (p.Alive) { EmoteBubble.Show(p, "stink"); if (p.Play("stink")) Later(650, () => { if (p.Alive) p.Startle(away); }); else p.Startle(away); } });
+                        GotDirty(p, 0.6);
                     }
-                    else if (d.Poop) { EmoteBubble.Show(p, "stink"); p.Startle(away); }
+                    else if (d.Poop) { EmoteBubble.Show(p, "stink"); p.Startle(away); GotDirty(p, 1); }
                     else { EmoteBubble.Show(p, "sweat"); p.HopOver(p.Facing, p.BodyWidth); }      // przeskakuje kaluze
                     Cheer(p, -0.01);
                     Social.Log("fuj! " + Of(p).Name + (d.Poop ? " wdepnal w kupke" : " omija kaluze"));

@@ -479,6 +479,7 @@ namespace Owieczka
                 double tsp = Math.Sqrt(vx * vx + vy * vy) / k;
                 if (tsp > 3.5) Social.Thrown(this, tsp * 2.5);
                 if (Math.Abs(vx) > 1) dir = vx > 0 ? 1 : -1;
+                dropped = true;
                 SetState(St.Fall, 0, 1);
             }
         }
@@ -522,6 +523,13 @@ namespace Owieczka
             {
                 double dt = Perf.PhysDt(ref airT, 40);
                 vy = Math.Min(vy + G * dt, 21.0 * k);      // ~1000 px/s^2, maks. ~1600 px/s (przy 100%)
+                // z wysokosci owieczka nie skacze, tylko powoli schodzi (chyba ze wypuscil ja czlowiek albo dopiero spada z nieba)
+                if (!dropped && !skyFall && vy > 0)
+                {
+                    int far = (int)(130 * k), ft = (int)Math.Round(feet);
+                    if (!gentle && Ground2.FloorAt(CenterX, ft) - ft > far && Ground2.FindLanding(this, CenterX, ft, ft + far) == null) gentle = true;
+                    if (gentle) { vy = Math.Min(vy, 1.25 * k); vx *= 0.8; }
+                }
                 x += vx * dt;
                 if (x < vs.Left) { x = vs.Left; vx = -vx * 0.6; dir = 1; }
                 if (x + w > vs.Right) { x = vs.Right - w; vx = -vx * 0.6; dir = -1; }
@@ -529,7 +537,7 @@ namespace Owieczka
                 Support l = vy > 0 ? Ground2.FindLanding(this, CenterX, (int)Math.Round(feet), (int)Math.Round(nf)) : null;
                 if (l != null)
                 {
-                    feet = l.Y; sup = l; vx = vy = 0;
+                    feet = l.Y; sup = l; vx = vy = 0; dropped = gentle = skyFall = false;
                     if (pendingRun) SetState(St.Run, 25, 60);   // ucieka po wystraszeniu
                     else SetState(St.Stand, 12, 30);            // chwilka po wyladowaniu
                     pendingRun = false;
@@ -541,6 +549,7 @@ namespace Owieczka
                 if (!CheckSurface()) StartFall();
                 else
                 {
+                    if ((st == St.Walk || st == St.Run) && SpeechBubble.Asking(this)) SetState(St.Stand, 30, 50);      // pyta czlowieka: stoi
                     double sp = (st == St.Walk ? 0.55 * k : st == St.Run ? 1.6 * k : 0) * speedMul;
                     int eL, eR;
                     if (sp > 0 && Ground2.Extent(sup, out eL, out eR))
@@ -623,6 +632,7 @@ namespace Owieczka
 
         void Hop(double vxx, double vyy, St s)
         {
+            if (SpeechBubble.Asking(this)) return;          // pyta czlowieka: nie skacze
             vx = vxx; vy = vyy;
             sup = null;
             SetState(s, 0, 1);
@@ -634,6 +644,8 @@ namespace Owieczka
         public bool Grounded { get { return onGround && st != St.Drag; } }
         public bool Alive { get { return !IsDisposed && Visible; } }
         public bool Dragged { get { return st == St.Drag; } }
+        bool dropped, gentle, skyFall = true;
+        public bool Dropped { get { return dropped; } }
         public IPet SupportMount { get { return sup != null && sup.Kind == Support.Pet ? sup.Mount : null; } }
         public void RunTowards(int d) { FaceTo(d); if (onGround) SetState(St.Run, 25, 50); }
         public void Cuddle() { if (onGround) SetState(St.Stand, 60, 110); }
@@ -667,7 +679,9 @@ namespace Owieczka
         public void Doze() { if (onGround) SetState(St.Sleep, 300, 600); }
         double speedMul = 1;
         public void SetSpeed(double m) { speedMul = m; }
+        public void BreakFree() { if (st != St.Drag) return; vx = (rnd.Next(2) * 2 - 1) * 2.0 * k; vy = -2.6 * k; dir = vx > 0 ? 1 : -1; SetState(St.Fall, 0, 1); }
         public void Eat() { if (onGround && st != St.Drag) SetState(St.Graze, 30, 40); }
+        public bool Grazing { get { return onGround && st == St.Graze; } }
         public void Dizzy() { if (onGround) SetState(St.Sit, 40, 70); }
         public void KickMove() { if (onGround && st != St.Drag) Hop(dir * 1.2 * k, -2.2 * k, St.Jump); }
         public bool Play(string name)
@@ -689,7 +703,7 @@ namespace Owieczka
             JumpTo(cx, top);
             return true;
         }
-        public void TestDrop() { feet = Screen.PrimaryScreen.Bounds.Top + h + 5; Location = new Point((int)x, (int)feet - h); StartFall(); }
+        public void TestDrop() { dropped = true; feet = Screen.PrimaryScreen.Bounds.Top + h + 5; Location = new Point((int)x, (int)feet - h); StartFall(); }
         public Support Standing { get { return sup; } }
         public void Bop() { if (onGround && st != St.Drag) Hop(0, -2.0 * k, St.Happy); }
 
@@ -793,6 +807,34 @@ namespace Owieczka
             if (Life.SavePath == null) Life.SavePath = Path.Combine(Application.StartupPath, "owieczka-pamiec.txt");
             Neon.Init(k);
             social.Life.Load();
+            if (Array.IndexOf(args, "--dusza-bol") >= 0)
+            {
+                // test: po 35 s pierwszy zwierzak "obrywa" (bol), drugi zaczyna cierpiec
+                var bt = new System.Windows.Forms.Timer { Interval = 35000 };
+                bt.Tick += (s, e) =>
+                {
+                    bt.Stop();
+                    var lp = new List<IPet>(LivePets());
+                    if (lp.Count > 0) Social.Log("rzut: " + social.Life.Of(lp[0]).Name + " (predkosc 20)");
+                    if (lp.Count > 1) social.Life.TestSuffer(lp[1]);
+                };
+                bt.Start();
+            }
+            if (Array.IndexOf(args, "--dusza-okno") >= 0)
+            {
+                // test: po 50 s otwiera karte "Dusza" pierwszego zwierzaka i zapisuje jej tresc do dziennika
+                var st = new System.Windows.Forms.Timer { Interval = 50000 };
+                st.Tick += (s, e) =>
+                {
+                    st.Stop();
+                    var lp = new List<IPet>(LivePets());
+                    if (lp.Count == 0) return;
+                    SoulWindow.Open(social.Life, lp[0]);
+                    for (int i = 0; i < 6; i++) Social.Log("dusza: KARTA " + i + "\r\n" + social.Life.SoulText(lp[0], i, i == 2));
+                    social.Life.AskPet(lp[0], "pamietasz");
+                };
+                st.Start();
+            }
             tray.Icon = Sprites.MakeIcon();          // wyglad owieczki z pamieci
             Lights.Init(k);
             if (Lights.MusicOnStart) XmasMusic.Set(true);
@@ -816,7 +858,7 @@ namespace Owieczka
             if (Array.IndexOf(args, "--animacje") >= 0)
             {
                 // test nowych klatek: co 2,5 s kazdy zwierzak gra kolejna nowa animacje
-                var names = new[] { "hug", "kiss", "pee", "poop", "throw", "hit", "shy", "shake", "stink", "bury", "kick", "dance" };
+                var names = new[] { "ask", "talk", "think", "nod", "headshake", "sad", "proud", "huff", "whisper", "listen", "gaze", "write", "hug", "kiss", "pee", "poop", "throw", "hit", "shy", "shake", "stink", "bury", "kick", "dance" };
                 int ai = 0;
                 var at = new Timer { Interval = 2500 };
                 at.Tick += (s, e) =>
@@ -849,6 +891,41 @@ namespace Owieczka
                     if (step >= 6) lt.Stop();
                 };
                 lt.Start();
+            }
+            if (Array.IndexOf(args, "--dusza-test") >= 0)
+            {
+                // test duszy: czas duszy plynie 720x szybciej (doba w dwie minuty), osobny plik pamieci, gadatliwe zwierzaki
+                Life.SoulOn = true; Life.SoulSpeed = 720; Life.Talk = 3; Life.SoulInfoShown = true;
+                int ie = Array.IndexOf(args, "--dusza-etap"); int st;
+                if (ie >= 0 && ie + 1 < args.Length && int.TryParse(args[ie + 1], out st)) Life.StageForce = st;
+            }
+            if (Array.IndexOf(args, "--potrzeby-test") >= 0)
+            {
+                // test potrzeb: rosna 40x szybciej, co 5 s zapis stanu kazdego zwierzaka
+                Life.NeedsOn = true; Life.NeedsFast = true;
+                if (Array.IndexOf(args, "--wydarzenia") >= 0) social.Life.TestEvents = true;
+                NeedsPanel.Toggle();
+                if (Array.IndexOf(args, "--rzeczy") >= 0)
+                {
+                    var twa = Screen.PrimaryScreen.WorkingArea;
+                    for (int i = 0; i < Life.PropKinds.Length; i++)
+                        if (!Life.HasProp(Life.PropKinds[i])) social.Life.PlaceProp(Life.PropKinds[i], twa.Left + twa.Width * (i + 1) / (Life.PropKinds.Length + 1));
+                    if (Array.IndexOf(args, "--z-pomoca") >= 0) for (int i = 0; i < 4; i++) Life.SelfCare[i] = false;
+                }
+                int tiredTicks = 0;
+                var nt = new Timer { Interval = 5000 };
+                nt.Tick += (s, e) =>
+                {
+                    Social.Log("test rzeczy: " + social.Life.PropSummary() + " | zapasy: " + social.Life.StockText());
+                    if (Array.IndexOf(args, "--zmecz") >= 0 && ++tiredTicks == 2)
+                        foreach (var p in LivePets()) { var t = social.Life.Of(p); t.Tired = 1; t.Dirty = 1; }
+                    foreach (var p in LivePets())
+                    {
+                        var t = social.Life.Of(p);
+                        Social.Log("test potrzeb: " + t.Name + " glod " + t.Hunger.ToString("0.00") + " nuda " + t.Bored.ToString("0.00") + " zimno " + t.Cold.ToString("0.00") + " brud " + t.Dirty.ToString("0.00") + " humor " + t.Happy.ToString("0.00") + " wiez " + t.UserBond.ToString("0.00"));
+                    }
+                };
+                nt.Start();
             }
             if (Array.IndexOf(args, "--rytm-test") >= 0)
             {
@@ -897,8 +974,11 @@ namespace Owieczka
             string dir = Path.Combine(Application.StartupPath, "pets");
             if (Directory.Exists(dir)) files.AddRange(Directory.GetFiles(dir, "*.xml"));
             foreach (var a in args) if (a.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) files.Add(a);
-            foreach (var f in files)
+            foreach (var f0 in files)
             {
+                // Tuptus ma dwa wyglady: rysunkowy (domyslny, pets/tuptus.xml) i realistyczny (pets/warianty/tuptus-foto.xml, wybierany w ustawieniach)
+                string f = f0, foto = Path.Combine(Path.Combine(dir, "warianty"), "tuptus-foto.xml");
+                if (Life.TuptusFoto && string.Equals(Path.GetFileName(f0), "tuptus.xml", StringComparison.OrdinalIgnoreCase) && File.Exists(foto)) f = foto;
                 var d = LoadDef(f, false);
                 if (d != null && PetLook.IsPermanent(d.DisplayName)) AddPet(d);
             }
@@ -923,7 +1003,8 @@ namespace Owieczka
                     var list = flock.Where(f => f is Sheep || (f is XmlPet && !((XmlPet)f).IsChild)).ToList();
                     if (list.Count == 0) return;
                     var f0 = list[n++ % list.Count];
-                    if (f0 is Sheep) ((Sheep)f0).TestDrop(); else ((XmlPet)f0).TestDrop();
+                    bool own = Array.IndexOf(args, "--zejscie") >= 0 && n % 2 == 0;     // co drugi sam schodzi, zamiast byc zrzuconym
+                    if (f0 is Sheep) ((Sheep)f0).TestDrop(); else ((XmlPet)f0).TestDrop(own);
                 };
                 dt.Start();
             }
@@ -1119,6 +1200,7 @@ namespace Owieczka
             // --- Pets
             var pets = new ToolStripMenuItem("Zwierzaki");
             pets.DropDownItems.Add("Dodaj owieczkę", null, (s, e) => Add());
+            pets.DropDownItems.Add(new ToolStripMenuItem("Potrzeby zwierzaków…", null, (s, e) => { NeedsPanel.Saved = SaveAll; NeedsPanel.Toggle(); }) { Checked = NeedsPanel.IsOpen });
             var others = new ToolStripMenuItem("Inne zwierzaki (eSheep)");
             foreach (var d in defs)
             {
@@ -1239,6 +1321,48 @@ namespace Owieczka
             ledges.DropDownItems.Add(new ToolStripMenuItem("Kabel lampek choinkowych", null, (s, e) => { Lights.CableWalk = !Lights.CableWalk; save(); }) { Checked = Lights.CableWalk });
             opt.DropDownItems.Add(ledges);
             opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki rzucają śnieżkami, gdy pada", null, (s, e) => { Life.SnowballsAuto = !Life.SnowballsAuto; save(); }) { Checked = Life.SnowballsAuto });
+            var soul = new ToolStripMenuItem("Dusza (pamięć, mowa, charakter)");
+            soul.DropDownItems.Add(new ToolStripMenuItem("Włączona", null, (s, e) => { Life.SoulOn = !Life.SoulOn; save(); }) { Checked = Life.SoulOn });
+            soul.DropDownItems.Add(new ToolStripSeparator());
+            string[] talkNames = { "Cisza (nie mówią)", "Mówią tylko o ważnych sprawach", "Mówią zwyczajnie", "Gadatliwe" };
+            for (int i = 0; i < talkNames.Length; i++)
+            {
+                int ti = i;
+                soul.DropDownItems.Add(new ToolStripMenuItem(talkNames[i], null, (s, e) => { Life.Talk = ti; save(); }) { Checked = Life.Talk == i });
+            }
+            soul.DropDownItems.Add(new ToolStripSeparator());
+            soul.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki patrzą na Twój ekran (program, tytuł okna, treść strony)", null, (s, e) => { Life.WatchApps = !Life.WatchApps; save(); }) { Checked = Life.WatchApps });
+            var arch = social == null ? new List<string>() : social.Life.Archived();
+            if (arch.Count > 0)
+            {
+                var back = new ToolStripMenuItem("Przywróć z archiwum");
+                foreach (var an in arch) { string name = an; back.DropDownItems.Add(name, null, (s, e) => social.Life.Restore(name)); }
+                soul.DropDownItems.Add(back);
+            }
+            opt.DropDownItems.Add(soul);
+            opt.DropDownItems.Add(new ToolStripMenuItem("Tuptuś realistyczny (odznacz = rysunkowy); zmiana uruchamia program ponownie", null, (s, e) =>
+            {
+                Life.TuptusFoto = !Life.TuptusFoto; save();
+                try { System.Diagnostics.Process.Start(Application.ExecutablePath, "--po-zmianie"); } catch { }
+                Quit();
+            }) { Checked = Life.TuptusFoto });
+            opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki mają potrzeby (głód, nuda, zimno, czystość)", null, (s, e) => { Life.NeedsOn = !Life.NeedsOn; save(); }) { Checked = Life.NeedsOn });
+            var care = new ToolStripMenuItem("Potrzeby zaspokajają same (odznacz = z Twoją pomocą)");
+            string[] careNames = { "Głód", "Nuda", "Zimno", "Czystość" };
+            for (int i = 0; i < careNames.Length; i++)
+            {
+                int ci = i;
+                care.DropDownItems.Add(new ToolStripMenuItem(careNames[i], null, (s, e) => { Life.SelfCare[ci] = !Life.SelfCare[ci]; save(); }) { Checked = Life.SelfCare[i] });
+            }
+            opt.DropDownItems.Add(care);
+            var things = new ToolStripMenuItem("Rzeczy dla zwierzaków");
+            string[] thingNames = { "Miska z karmą", "Kocyk", "Ognisko", "Balia z wodą", "Choinka do ubrania", "Domek do zbudowania", "Skrzynia na skarby" };
+            for (int i = 0; i < thingNames.Length; i++)
+            {
+                string kind = Life.PropKinds[i];
+                things.DropDownItems.Add(new ToolStripMenuItem(thingNames[i], null, (s, e) => { social.Life.ToggleProp(kind); save(); }) { Checked = Life.HasProp(kind) });
+            }
+            opt.DropDownItems.Add(things);
             opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki robią potrzeby (siku, kupa)", null, (s, e) => { Life.PottyOn = !Life.PottyOn; save(); }) { Checked = Life.PottyOn });
             opt.DropDownItems.Add(new ToolStripMenuItem("Zwierzaki mogą bawić się lampkami", null, (s, e) => { Lights.PetsPlay = !Lights.PetsPlay; save(); }) { Checked = Lights.PetsPlay });
             opt.DropDownItems.Add(new ToolStripMenuItem("Dźwięk fajerwerków", null, (s, e) => { Fireworks.SoundOn = !Fireworks.SoundOn; save(); }) { Checked = Fireworks.SoundOn });
@@ -1351,6 +1475,8 @@ namespace Owieczka
         public void Quit()
         {
             social.Life.Save(LivePets());
+            social.Life.SoulSave();
+            Life.Quitting = true;
             XmasMusic.Shutdown();
             tray.Visible = false;
             tray.Dispose();
@@ -1367,6 +1493,13 @@ namespace Owieczka
                     t.Name + " (" + Life.Kind(p) + ")", MessageBoxButtons.OK, MessageBoxIcon.Information);
             });
             m.Items.Add(who);
+            if (Life.SoulOn)
+            {
+                m.Items.Add("Dusza…", null, (s, e) => SoulWindow.Open(social.Life, p));
+                var talk = new ToolStripMenuItem("Zapytaj");
+                foreach (var it in Life.AskItems) { string key = it[0]; talk.DropDownItems.Add(it[1], null, (s, e) => social.Life.AskPet(p, key)); }
+                m.Items.Add(talk);
+            }
             m.Opening += (s, e) => { var t = social.Life.Of(p); who.Text = "O mnie: " + t.Name + " – " + t.Label + ", " + t.Mood; };
             m.Items.Add("Daj jabłko", null, (s, e) => social.Life.DropApple(p.CX + p.Facing * p.BodyWidth));
             m.Items.Add(new ToolStripSeparator());

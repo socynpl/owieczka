@@ -15,8 +15,13 @@ namespace Owieczka
     class Traits
     {
         public string Name;
+        public string Id = ""; public int Gender;                         // staly identyfikator i plec (1 on, 2 ona) - dla "Duszy"
         public double Energy, Social, Brave, Playful, Curious, Greedy;   // 0..1, stale
         public double Tired, Happy = 0.6;                                // 0..1, zmienne
+        public double Hunger, Bored, Cold, Dirty;                        // potrzeby 0..1 (0 = zaspokojona)
+        public double UserBond;                                          // przywiazanie do czlowieka 0..1
+        public string Trick = ""; public double TrickSkill;              // wyuczona sztuczka i jak dobrze ja umie
+        public string FavSong = ""; public double FavSpot = -1;          // ulubiony utwor i miejsce na ekranie (0..1 szerokosci)
         public int Born = Environment.TickCount;
         public string Adopted = DateTime.Today.ToString("yyyy-MM-dd");   // data adopcji (urodziny co miesiac)
         public int PetsGiven, ApplesEaten;
@@ -101,6 +106,14 @@ namespace Owieczka
                    "Łakomstwo     " + Bar(Greedy) + "\r\n\r\n" +
                    "Humor: " + Mood + "  " + Bar(Happy) + "\r\n" +
                    "Zmęczenie     " + Bar(Tired) + "\r\n" +
+                   (Life.NeedsOn ? "Głód          " + Bar(Hunger) + "\r\n" +
+                                   "Nuda          " + Bar(Bored) + "\r\n" +
+                                   "Zimno         " + Bar(Cold) + "\r\n" +
+                                   "Brud          " + Bar(Dirty) + "\r\n" : "") +
+                   "Przywiązanie do Ciebie  " + Bar(UserBond) + "\r\n" +
+                   (Life.TrickName(Trick) != null ? "Sztuczka: " + Life.TrickName(Trick) + "  " + Bar(TrickSkill) + "\r\n" : "") +
+                   (string.IsNullOrEmpty(FavSong) ? "" : "Ulubiony utwór: " + FavSong + "\r\n") +
+                   (FavSpot >= 0 ? "Ulubione miejsce: " + Life.SpotName(FavSpot) + "\r\n" : "") +
                    "Pogłaskany: " + PetsGiven + " razy,  zjedzone jabłka: " + ApplesEaten;
         }
     }
@@ -306,6 +319,7 @@ namespace Owieczka
         {
             int now = Environment.TickCount;
             if (GrudgeBlocks(p)) return;
+            if (SoulRefuses(p)) return;
             List<int> l;
             if (!clicks.TryGetValue(p, out l)) clicks[p] = l = new List<int>();
             l.Add(now);
@@ -320,6 +334,8 @@ namespace Owieczka
                 return;
             }
             tr.PetsGiven++;
+            Fun(p, 0.1);
+            if (PraiseTrick(p, now)) { Cheer(p, 0.1); return; }      // klikniecie tuz po sztuczce = pochwala
             Cheer(p, 0.08);
             EmoteBubble.Show(p, tr.Happy > 0.85 ? "star" : "heart");
             Social.Log("glaskanie: " + tr.Name);
@@ -359,6 +375,7 @@ namespace Owieczka
             Balls(all, now, busy);
             Music(all, now, busy);
             Extras(all, now, busy);
+            SoulTick(all, now, busy);
             ApplesBelow(all, now, busy);
             Growing(all);
             AutoSave(all, now);
@@ -373,7 +390,7 @@ namespace Owieczka
         {
             if (traits.Count <= all.Count) return;
             foreach (var p in traits.Keys.ToList())
-                if (!p.Alive) { traits.Remove(p); following.Remove(p); lonely.Remove(p); reactCd.Remove(p); }
+                if (!p.Alive) { SoulDeparted(p, traits[p]); traits.Remove(p); following.Remove(p); lonely.Remove(p); reactCd.Remove(p); }
         }
 
         // zmeczenie, sen, humor
@@ -390,12 +407,13 @@ namespace Owieczka
                     continue;
                 }
                 // pelne zmeczenie po ok. 4-12 minutach czuwania, w nocy dwa razy szybciej
-                double rate = (0.3 + (1 - t.Energy) * 0.9) / 400 * (Night ? 2 : 1);
+                double rate = (0.3 + (1 - t.Energy) * 0.9) / 400 * TiredMul(p);
                 t.Tired = Math.Min(1, t.Tired + dt * rate);
-                t.Happy += (0.55 - t.Happy) * dt / 300;        // humor powoli wraca do normy
+                t.Happy += (MoodTarget(t) - t.Happy) * dt / 300;        // humor powoli wraca do poziomu, na jaki pozwalaja potrzeby
                 if (t.Tired >= 1 && p.Free && !busy(p) && rnd.Next(100) < 8)
                 {
                     if (GoToSleepNearFriend(p, all, now)) continue;
+                    if (GoToFavSpot(p, t, now)) continue;
                     p.Doze();
                     if (p.Sleeping) { EmoteBubble.Show(p, "zzz"); Social.Log("zmeczony, zasypia: " + t.Name); }
                     else t.Tired = 0.5;      // zwierzak bez animacji snu - po prostu odpoczal
@@ -520,6 +538,8 @@ namespace Owieczka
                         {
                             AteApple(e);
                             var t = Of(e);
+                            if (!TryStash(e, t.Hunger)) Feed(e, 0.7);      // najedzony lis zakopuje jablko na pozniej
+                            Fun(e, 0.1);
                             t.ApplesEaten++;
                             Cheer(e, 0.2);
                             t.Tired = Math.Max(0, t.Tired - 0.15);

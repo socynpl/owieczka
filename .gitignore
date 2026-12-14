@@ -9,3 +9,7 @@ pets/esheep/
 installer/out/
 installer/stage/
 installer/OwieczkaSetup.exe
+
+# dusze i dzienniki zwierzakow (prywatne)
+owieczka-dusze*.txt
+owieczka-dzienniki.txt

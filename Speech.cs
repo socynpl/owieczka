@@ -1,0 +1,516 @@
+// "Dusza" 6/9: jezyk - intencje, dobor tresci, etapy mowy, osiem glosow, odmiana imion,
+// zasada prawdy, limity mowienia, pytania do czlowieka, rozmowa na zyczenie.
+// Projekt: projekt-dusza.md, rozdzial 4 i 6.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Windows.Forms;
+
+namespace Owieczka
+{
+    partial class Life
+    {
+        // ------------------------------------------------- szablony
+        static readonly Dictionary<string, List<string>> templates = new Dictionary<string, List<string>>();
+        public static int TemplateCount;
+        static void Tp(string intent, int stage, int mood, params string[] variants)
+        {
+            string key = intent + "|" + stage + "|" + mood;
+            List<string> l;
+            if (!templates.TryGetValue(key, out l)) templates[key] = l = new List<string>();
+            l.AddRange(variants); TemplateCount += variants.Length;
+        }
+
+        static readonly string[][] VoiceWords =
+        {
+            new[] { "kochanie", "miło", "ciepło" }, new[] { "ha", "no proszę", "phi" }, new[] { "ciekawe", "hm", "kto wie" }, new[] { "mniam", "pycha", "smakowicie" },
+            new[] { "ojej", "chyba", "może" }, new[] { "ech", "też coś", "no tak" }, new[] { "hop", "juhu", "patrz" }, new[] { "spokojnie", "w porządku", "czuwam" }
+        };
+        // cegielki glosu: [glos][0 = poczatek zdania, 1 = koniec zdania]; odmiana A bierze parzyste, B nieparzyste
+        static readonly string[][][] VoiceBricks =
+        {
+            new[] { new[] { "Wiesz, ", "Posłuchaj, ", "Och, ", "Mój drogi świecie, ", "Dobrze, że mówię: ", "Powiem Ci: " }, new[] { " Miło, prawda?", " Tak mi dobrze.", " Lubię to.", " Ciepło mi od tego.", " Dobrze nam tu.", " Tulę." } },
+            new[] { new[] { "No, ", "Ha! ", "Słuchaj, ", "A co! ", "No proszę, ", "Phi, " }, new[] { " I co Ty na to?", " Ha!", " Tak właśnie.", " Nie ma mocnych.", " Kto jak nie ja?", " I już." } },
+            new[] { new[] { "Hm… ", "Ciekawe… ", "Tak sobie myślę: ", "Wiesz… ", "Zastanawiam się… ", "Kto wie… " }, new[] { " Ciekawe dlaczego.", " Tak mi się wydaje.", " Pomyślę o tym.", " Świat jest dziwny.", " Hm.", " Kto to wie." } },
+            new[] { new[] { "Mniam… ", "O, ", "Wiesz co? ", "Pycha: ", "Słuchaj, ", "Mmm, " }, new[] { " A teraz coś na ząb.", " Zgłodnia[łem|łam] od tego.", " Pycha.", " Przydałoby się jabłko.", " Mniam.", " I przekąska." } },
+            new[] { new[] { "…", "Ojej, ", "Em… ", "Chyba… ", "Przepraszam, ", "Może… " }, new[] { " …chyba.", " Tak myślę.", " Jeśli można.", " …no.", " Przepraszam.", " Tak cichutko mówię." } },
+            new[] { new[] { "Ech, ", "No tak. ", "Też coś… ", "Wiadomo: ", "Ech… ", "No i proszę. " }, new[] { " Ech.", " Jak zwykle.", " No trudno.", " Mogło być gorzej.", " Też mi nowina.", " I tyle." } },
+            new[] { new[] { "Hop! ", "Patrz! ", "Juhu! ", "Ej, ej! ", "Hej! ", "Raz, dwa: " }, new[] { " Hop!", " Jeszcze raz!", " Juhu!", " Ale jazda!", " Szybko, szybko!", " I skok!" } },
+            new[] { new[] { "Melduję: ", "Spokojnie. ", "Sprawdził[em|am]: ", "W porządku. ", "Uwaga: ", "Czuwam. " }, new[] { " Wszystko pod kontrolą.", " Pilnuję.", " Możesz być spokojnie.", " Czuwam.", " Stado bezpieczne.", " Tak ma być." } },
+        };
+
+        static void SoulDataInit()
+        {
+            // etap 1: same dzwieki (nastroj 0 dowolny, 1 pogodny, 2 przygaszony)
+            Tp("dzwiek", 1, 0, "Pi!", "Mrr.", "Mi?", "Pip.", "Uu.", "Ha!", "Mm.", "Pi, pi.");
+            Tp("dzwiek", 1, 1, "Pi! Pi!", "Mrrr!", "Juu!", "Hi hi!", "Pip pip!", "Aa!");
+            Tp("dzwiek", 1, 2, "Mi…", "Uuu…", "Pi…", "Hm…", "Chlip.", "Mm…");
+            // intencje, ktorych uzywa tylko silnik
+            Tp("przeprosiny", 2, 0, "Przepraszam.", "Zgoda?", "{Kto}… przepraszam.", "Już dobrze?", "Sorki.");
+            Tp("przeprosiny", 3, 0, "Przepraszam, {kto}.", "Nie chcę się kłócić.", "Zgoda, {kto}?", "Głupio wyszło. Przepraszam.", "Już się nie gniewam.", "Pogódźmy się, {kto}.", "Chodź, przytulę Cię na zgodę.");
+            Tp("przeprosiny", 4, 0, "Przepraszam, {kto}, bo nie lubię, kiedy się kłócimy.", "Głupio mi, więc przysz[edłem|łam] się pogodzić.", "Nie warto się gniewać, kiedy można się przytulić.", "Przepraszam, {kto}. Kłótnia jest gorsza niż zimno.", "Zgoda? Bo bez Ciebie jest tu jakoś pusto.");
+            Tp("przeprosiny", 5, 0, "Wiesz, {kto}, gniew stygnie szybciej niż ognisko. Przepraszam.", "Przysz[edłem|łam], bo kłótnia to za mało, żeby stracić przyjaciela.", "Pokłóciliśmy się o drobiazg, a ja pamiętam ważniejsze rzeczy. Zgoda?", "Z każdej kłótni zostaje mi tylko to, że potem się godzimy. Chodź.");
+            Tp("roslina_patrzy", 2, 0, "Rośnie!", "Listek!", "Oo, roślinka.", "Większa!", "Zielone.");
+            Tp("roslina_patrzy", 3, 0, "Urosła. Jest większa.", "Ma nowy listek.", "Rośnie powoli, ale rośnie.", "Pilnuję jej.", "Lubię na nią patrzeć.", "Jeszcze trochę i będzie duża.");
+            Tp("roslina_patrzy", 4, 0, "Urosła, chociaż wcale nie widać, kiedy to robi.", "Przychodzę tu, bo lubię patrzeć, jak rośnie.", "Jest większa niż ostatnio, więc dobrze jej tutaj.", "Pilnuję jej, bo kiedyś będzie z niej drzewo.");
+            Tp("roslina_patrzy", 5, 0, "Rośnie tak wolno, że trzeba pamiętać, jaka była, żeby to zobaczyć. Ja pamiętam.", "Roślina nigdzie się nie spieszy. Uczę się tego od niej.", "Kiedyś była nasionkiem w ziemi. Lubię rzeczy, które mają swoją historię.");
+            Tp("praca_dlugo", 3, 0, "Długo dziś pracujesz.", "Dużo dziś pracy.", "Może mała przerwa?", "Pracujesz i pracujesz.");
+            Tp("praca_dlugo", 4, 0, "Długo dziś pracujesz, więc może chwila przerwy?", "Pracujesz od dawna, a ja tu jestem, gdyby co.", "Dużo dziś pracy, ale zrobisz to. Wiem.");
+            Tp("praca_dlugo", 5, 0, "Długo dziś pracujesz. Ja też mam swoje sprawy, ale chętnie popatrzę, jak odpoczywasz.", "Od rana praca. Nawet ognisko czasem musi przygasnąć, żeby potem lepiej grzać.");
+            Tp("odp_user", 2, 1, "Tak!", "Juhu!", "Dobrze!", "Mhm!", "Aha!");
+            Tp("odp_user", 2, 2, "Aha.", "Och.", "Hm.", "No tak.", "Mhm.");
+            Tp("odp_user", 3, 1, "To dobrze!", "Cieszę się.", "Tak myśl[ałem|ałam]!", "Zapamiętam to.", "Miło to słyszeć.");
+            Tp("odp_user", 3, 2, "Aha. Zapamiętam.", "Och. No dobrze.", "Rozumiem.", "Szkoda. Ale dziękuję.", "Hm. Pomyślę o tym.");
+            Tp("odp_user", 4, 1, "To dobrze, bo właśnie tak myśl[ałem|ałam].", "Cieszę się i zapamiętam to na długo.", "Dziękuję, że mi mówisz.");
+            Tp("odp_user", 4, 2, "Rozumiem, chociaż liczy[łem|łam] na coś innego.", "Dobrze, że mówisz prawdę, nawet jeśli trochę kłuje.", "Zapamiętam, ale dalej Cię lubię.");
+            Tp("odp_user_cisza", 3, 0, "Nie musisz odpowiadać.", "To może innym razem.", "Cisza też jest odpowiedzią.", "Dobrze, zapytam kiedy indziej.");
+            Tp("przypomnienie_snieg", 3, 0, "Podobno nie lubisz śniegu. A pada!", "Śnieg! A Ty za nim nie przepadasz.", "Pada. Pamiętam, że to nie Twoja pogoda.");
+            Tp("przypomnienie_snieg", 4, 0, "Pamiętam, że nie lubisz śniegu, a jednak znowu pada.", "Mówisz, że śnieg to nie Twoja pogoda, ale ja się cieszę za nas dwoje.");
+            Tp("odp_plotka", 2, 0, "Naprawdę?", "Oo!", "Coś takiego!", "Serio?", "No, no!", "Aha!");
+            Tp("odp_plotka", 3, 0, "Naprawdę? Nie wiedzia[łem|łam].", "Coś takiego!", "No proszę, kto by pomyślał.", "Oo, dobrze wiedzieć.", "Serio? Opowiedz jeszcze.", "Zapamiętam to.", "Ciekawe rzeczy opowiadasz.");
+            Tp("odp_plotka", 4, 0, "Naprawdę? Nie wiedzia[łem|łam], ale teraz już wiem.", "Coś takiego, a ja nic nie zauważy[łem|łam]!", "Dobrze, że mówisz, bo lubię wiedzieć, co się dzieje.", "Serio? To zapamiętam, chociaż wiem to tylko od Ciebie.", "No proszę, a myśl[ałem|ałam], że nic mnie już dziś nie zdziwi.");
+            Tp("odp_wspomnienie", 2, 0, "Pamiętam!", "Tak, tak!", "Oj, pamiętam.", "No pewnie!", "Mhm!");
+            Tp("odp_wspomnienie", 3, 0, "Pamiętam! To było dobre.", "Jak mogł[bym|abym] zapomnieć.", "Pewnie, że pamiętam.", "Oj tak. Lubię to wspomnienie.", "Pamiętam, jakby to było dziś.", "Tak! Powtórzmy to kiedyś.");
+            Tp("odp_wspomnienie", 4, 0, "Pamiętam, bo to jedno z moich lepszych wspomnień.", "Jak mogł[bym|abym] zapomnieć, skoro by[łem|łam] tam z Tobą.", "Pewnie, że pamiętam, i chętnie bym to powtórzy[ł|ła].", "Pamiętam, a kiedy o tym mówisz, robi mi się cieplej.", "Tak, i dobrze, że pamiętamy to we dwoje.");
+            SoulDataA();
+            SoulDataB();
+            SoulDataC(); SoulDataD(); SoulDataE(); SoulDataF(); SoulDataG(); SoulDataH();
+        }
+
+        // ------------------------------------------------- etap mowy
+        public static int StageForce;              // tylko do testow: --dusza-etap N
+        public int Stage(Mind m)
+        {
+            var t = m.T;
+            if (t.Baby) return 1;
+            if (StageForce > 0) return StageForce;
+            DateTime adopted; if (!DateTime.TryParse(t.Adopted, out adopted)) adopted = DateTime.Today;
+            double days = (SoulNow - adopted).TotalDays;
+            if (days < 3 && m.Said < 15) return 2;
+            if (m.Said < 50) return 3;
+            if (days < 30 || m.Auto.Count < 12) return 4;
+            return 5;
+        }
+        public static readonly string[] StageNames = { "", "dźwięki", "słowa", "proste zdania", "pełne zdania", "opowieść" };
+
+        // ------------------------------------------------- polska odmiana imion: 0 mianownik, 1 dopelniacz, 2 celownik, 3 biernik, 4 narzednik
+        public static string NameCase(string name, int c)
+        {
+            if (c == 0 || string.IsNullOrEmpty(name) || name.Length < 3 || name.Contains(" ") || name == "Ty") return name;
+            string stem = name.Substring(0, name.Length - 1);
+            char last = stem[stem.Length - 1];
+            if (name.EndsWith("a"))
+            {
+                switch (c)
+                {
+                    case 1: return last == 'i' ? stem : last == 'k' || last == 'g' || last == 'l' ? stem + "i" : stem + "y";
+                    case 2:
+                        if (last == 'i') return stem;
+                        string s2 = stem.Substring(0, stem.Length - 1);
+                        switch (last) { case 'k': return s2 + "ce"; case 'g': return s2 + "dze"; case 'r': return stem + "ze"; case 'l': return stem + "i"; case 'ł': return s2 + "le"; case 't': return s2 + "cie"; case 'd': return stem + "zie"; default: return stem + "ie"; }
+                    case 3: return stem + "ę";
+                    default: return stem + "ą";
+                }
+            }
+            string ms = name.EndsWith("ek") ? name.Substring(0, name.Length - 2) + "k" : name.EndsWith("el") ? name.Substring(0, name.Length - 2) + "l" : name.EndsWith("o") ? stem : name;
+            char ml = ms[ms.Length - 1];
+            if ("aeiouyąęó".IndexOf(ml) >= 0 && !name.EndsWith("io")) return name;         // nietypowe imie: zostaje w mianowniku
+            switch (c)
+            {
+                case 1: case 3: return ms + "a";
+                case 2: return ms + "owi";
+                default: return ms + (ml == 'k' || ml == 'g' ? "iem" : "em");
+            }
+        }
+
+        public int GenderOf(string name)
+        {
+            foreach (var t in traits.Values) if (t.Name == name && t.Gender != 0) return t.Gender;
+            return (name ?? "").Split(' ')[0].EndsWith("a") ? 2 : 1;
+        }
+
+        static readonly Regex rxMe = new Regex(@"\[([^\[\]|]*)\|([^\[\]|]*)\]"), rxOther = new Regex(@"<([^<>|]*)\|([^<>|]*)>"), rxSlot = new Regex(@"\{(\w+)\}");
+
+        // wstawia imie drugiego zwierzaka we wlasciwym przypadku i wybiera formy zalezne od plci
+        public string Resolve(Mind m, string text, string other)
+        {
+            if (text == null) return "";
+            if (other != null && other != "")
+                text = text.Replace("{kto}", other).Replace("{Kto}", other).Replace("{kogo_d}", NameCase(other, 1)).Replace("{komu}", NameCase(other, 2))
+                           .Replace("{kogo}", NameCase(other, 3)).Replace("{z_kim}", NameCase(other, 4)).Replace("{kim}", NameCase(other, 4));
+            else text = text.Replace("{kto}", "ktoś").Replace("{kogo_d}", "kogoś").Replace("{komu}", "komuś").Replace("{kogo}", "kogoś").Replace("{z_kim}", "kimś").Replace("{kim}", "kimś");
+            bool fem = m.T.Gender == 2, ofem = other != null && other != "" && GenderOf(other) == 2;
+            text = rxMe.Replace(text, x => x.Groups[fem ? 2 : 1].Value);
+            return rxOther.Replace(text, x => x.Groups[ofem ? 2 : 1].Value);
+        }
+
+        static readonly HashSet<string> symmetric = new HashSet<string> { "spotkanie", "przytulenie", "klotnia", "berek", "zgoda", "przyjazn" };
+
+        // zdanie o zdarzeniu z perspektywy tego zwierzaka (czas przeszly, mala litera)
+        public string PhraseOf(Mind m, Episode ep)
+        {
+            var info = TypeInfo(ep.Type);
+            if (info == null) return ep.Extra ?? "";
+            string me = m.T.Name, s, other;
+            if (ep.Who == me && info.Me != null) { s = info.Me; other = ep.Whom; }
+            else if (ep.Whom == me && ep.Who == "Ty" && info.Me != null) { s = info.Me; other = ""; }
+            else if (ep.Whom == me && symmetric.Contains(ep.Type) && info.Me != null) { s = info.Me; other = ep.Who; }
+            else if (info.Other != null)
+            {
+                s = info.Other; other = ep.Who == "Ty" ? ep.Whom : ep.Who;
+                if (ep.Whom == me) s = s.Replace("{kogo}", "mnie").Replace("{z_kim}", "mną").Replace("{kim}", "mną").Replace("{komu}", "mi");
+                else if (ep.Who != "Ty" && ep.Whom != "" && ep.Who != "")
+                    s = s.Replace("{kogo}", NameCase(ep.Whom, 3)).Replace("{z_kim}", NameCase(ep.Whom, 4)).Replace("{kim}", NameCase(ep.Whom, 4)).Replace("{komu}", NameCase(ep.Whom, 2));
+            }
+            else { s = info.Me ?? ""; other = ep.Whom; }
+            s = Resolve(m, s, other);
+            if (ep.Extra == "cały dzień") s = "cały dzień " + s;
+            else if (ep.Where.StartsWith("przy ") && !s.Contains(ep.Where.Substring(5, Math.Min(4, ep.Where.Length - 5))) && ep.Type != "marzenie" && rnd.Next(3) == 0) s += " " + ep.Where;
+            return s;
+        }
+
+        public static string WhenText(DateTime d)
+        {
+            int days = (int)(SoulNow.Date - d.Date).TotalDays;
+            if (days <= 0) return "dziś";
+            if (days == 1) return "wczoraj";
+            if (days < 7) return Num(days, "dzień", "dni", "dni") + " temu";
+            if (days < 21) return "jakiś czas temu";
+            if (days < 90) return "kilka tygodni temu";
+            return "dawno temu";
+        }
+
+        // ------------------------------------------------- skladanie zdania
+        string Compose(Mind m, string intent, Dictionary<string, string> slots, bool thought)
+        {
+            int st = Stage(m);
+            double val = m.Valence + (m.T.Happy - 0.5);
+            int mood = val > 0.3 ? 1 : val < -0.3 ? 2 : 0;
+            if (forceMood != 0) mood = forceMood;
+            if (st == 1) { intent = "dzwiek"; }
+            var cands = new List<string>();
+            for (int s = st; s >= (st == 1 ? 1 : 2) && cands.Count == 0; s--)
+            {
+                List<string> l;
+                if (mood != 0 && templates.TryGetValue(intent + "|" + s + "|" + mood, out l)) cands.AddRange(l);
+                if (templates.TryGetValue(intent + "|" + s + "|0", out l) && (cands.Count == 0 || rnd.Next(2) == 0)) cands.AddRange(l);
+                cands.RemoveAll(c => !Fillable(c, slots));          // zasada prawdy: szablon z luka bez pokrycia w danych odpada
+            }
+            if (cands.Count == 0) return null;
+            DateTime now = DateTime.Now;
+            var fresh = cands.Where(c => { DateTime u; return !m.Used.TryGetValue(c, out u) || (now - u).TotalHours >= 24; }).ToList();
+            string pick;
+            if (fresh.Count == 0) pick = cands.OrderBy(c => m.Used[c]).First();
+            else
+            {
+                pick = fresh[rnd.Next(fresh.Count)];
+                if (fresh.Count > 2)
+                {
+                    string alt = fresh[rnd.Next(fresh.Count)];
+                    if (m.Stress > 0.7 && alt.Length < pick.Length) pick = alt;                 // zestresowany mowi krocej
+                    else if (m.Vigor > 0.75 && st >= 4 && alt.Length > pick.Length) pick = alt;    // pelen wigoru - dluzej
+                }
+            }
+            m.Used[pick] = now;
+            if (m.Used.Count > 600) foreach (var k in m.Used.OrderBy(x => x.Value).Take(200).Select(x => x.Key).ToList()) m.Used.Remove(k);
+            string other = slots != null && slots.ContainsKey("kto") ? slots["kto"] : null;
+            string text = rxSlot.Replace(pick, x =>
+            {
+                string name = x.Groups[1].Value, low = name.ToLowerInvariant(), v;
+                if (low == "kto" || low == "kogo" || low == "kogo_d" || low == "komu" || low == "kim" || low == "z_kim")
+                    v = NameCase(other, low == "kto" ? 0 : low == "kogo_d" ? 1 : low == "komu" ? 2 : low == "kogo" ? 3 : 4);
+                else v = slots[low];
+                return char.IsUpper(name[0]) ? Cap(v) : v;
+            });
+            text = Resolve(m, text, other);
+            // glos: wtracenia i ulubione slowo
+            bool grim = mood == 2 && forceMood == 0 || intent == "boje_sie" || intent == "bol" || intent == "cierpienie" || intent == "zaloba" || intent == "pociesza" || intent == "ulga" || intent == "odmowa_reka" || intent.StartsWith("ekran_") || intent == "strach" || intent == "smutek" || intent == "wstyd" || intent.StartsWith("zlosc") || intent.StartsWith("odp_") || intent.StartsWith("prosba");
+            if (grim) { }
+            else if (st >= 3 && intent != "dzwiek" && text.Length < 110 && rnd.Next(100) < 38)
+            {
+                var br = VoiceBricks[Math.Max(0, m.Voice)];
+                int i = rnd.Next(3) * 2 + (m.Variant & 1);
+                if (rnd.Next(2) == 0 && !text.StartsWith("…") && char.IsUpper(text[0]) && !StartsWithName(text) && text.IndexOfAny(new[] { ' ', ',', '!' }) > 3 && text.IndexOf(',') != text.IndexOf(' ') - 1)
+                    text = Resolve(m, br[0][i], null) + (KeepCap(text) || br[0][i].EndsWith("? ") || br[0][i].EndsWith("! ") || br[0][i].EndsWith(". ") ? text : char.ToLower(text[0]) + text.Substring(1));
+                else if (text.EndsWith(".") || text.EndsWith("!")) text += Resolve(m, br[1][i], null);
+            }
+            else if (st >= 3 && rnd.Next(100) < 8 && m.FavWord != "" && text.EndsWith(".")) text = text.Substring(0, text.Length - 1) + ", " + m.FavWord + ".";
+            return text;
+        }
+
+        bool StartsWithName(string text) { foreach (var t in traits.Values) if (text.StartsWith(t.Name)) return true; return false; }
+        static bool KeepCap(string text) { return text.StartsWith("Ty") || text.StartsWith("Ci") || text.StartsWith("Twoj") || text.StartsWith("Twó") || text.StartsWith("Tob"); }
+
+        static bool Fillable(string tpl, Dictionary<string, string> slots)
+        {
+            foreach (Match x in rxSlot.Matches(tpl))
+            {
+                string low = x.Groups[1].Value.ToLowerInvariant();
+                if (low == "kogo" || low == "kogo_d" || low == "komu" || low == "kim" || low == "z_kim") low = "kto";
+                string v;
+                if (slots == null || !slots.TryGetValue(low, out v) || string.IsNullOrEmpty(v)) return false;
+            }
+            return true;
+        }
+
+        // ------------------------------------------------- kiedy zwierzak mowi
+        class Pending { public IPet P; public Mind M; public string Intent; public double Prio; public Dictionary<string, string> Slots; public bool Thought; public int Expire; }
+        readonly List<Pending> pending = new List<Pending>();
+        int globalSpeechUntil, questionCd = Environment.TickCount + rnd.Next(5, 21) * 60000;
+
+        int forceMood, askHold; string lastSaid = ""; bool questionFast;
+        bool GlobalSpeechFree(int now) { return now - globalSpeechUntil >= 0; }
+        void MarkGlobalSpeech(int until) { globalSpeechUntil = until + (Talk >= 3 ? 20000 : Talk == 1 ? 120000 : 45000); }
+
+        void QueueSay(IPet p, Mind m, string intent, double prio, string slotKey, string slotVal, bool thought)
+        {
+            if (!SoulOn || Talk == 0 || p == null || !p.Alive) return;
+            if (pending.Any(x => x.P == p && x.Intent == intent)) return;
+            if (thought && prio < 0.5 && Environment.TickCount - m.LastThought < 25000) return;       // drobne mysli nie czesciej niz co 25 s
+            pending.Add(new Pending { P = p, M = m, Intent = intent, Prio = prio, Slots = slotKey == null ? null : Sl(slotKey, slotVal), Thought = thought, Expire = Environment.TickCount + (prio >= 0.9 ? 90000 : 30000) });
+        }
+        void QueueSay(IPet p, Mind m, string intent, double prio, Dictionary<string, string> slots, bool thought)
+        {
+            if (!SoulOn || Talk == 0 || p == null || !p.Alive || pending.Any(x => x.P == p && x.Intent == intent)) return;
+            pending.Add(new Pending { P = p, M = m, Intent = intent, Prio = prio, Slots = slots, Thought = thought, Expire = Environment.TickCount + 30000 });
+        }
+
+        void SpeechTick(List<IPet> all, int now)
+        {
+            // rozmowa dwoch zwierzakow liczy sie jako jedna wypowiedz: jej kwestie ida bez limitu
+            foreach (var c in conv.Where(x => now - x.At >= 0).ToList())
+            {
+                conv.Remove(c);
+                if (!c.P.Alive || c.P.Sleeping) { conv.Clear(); break; }
+                if (c.IfQuestion && !lastSaid.EndsWith("?")) continue;
+                var hearer = conv.FirstOrDefault(x => x.P != c.P);           // rozmowca nadstawia ucha
+                if (hearer != null && hearer.P.Alive && hearer.P.Free && !hearer.P.Sleeping) hearer.P.Play("listen");
+                Say(c.P, MindOf(c.P), c.Intent, c.Slots, false, true);
+                if (c.After != null) c.After();
+            }
+            pending.RemoveAll(x => now - x.Expire >= 0 || !x.P.Alive);
+            if (pending.Count > 0 && Talk > 0 && !Fullscreen)
+            {
+                bool night = Night;
+                foreach (var x in pending.OrderByDescending(q => q.Prio).ToList())
+                {
+                    if (x.P.Sleeping && x.Prio < 0.9) continue;
+                    if (Talk == 1 && x.Prio < 0.8) { pending.Remove(x); continue; }
+                    bool th = x.Thought || night && x.Prio < 0.8;                       // noca tylko mysli
+                    if (!th && !GlobalSpeechFree(now) && x.Prio < 1) continue;
+                    if (!th && now - x.M.LastSaidTick < (Talk >= 3 ? 60000 : 180000) && x.Prio < 0.85) continue;
+                    pending.Remove(x);
+                    if (Say(x.P, x.M, x.Intent, x.Slots, th, false)) break;
+                }
+            }
+            QuestionTick(all, now);
+        }
+
+        // Wypowiedz albo mysl. Mysl widac tylko wtedy, gdy kursor jest blisko zwierzaka.
+        bool sayNoGesture;                                    // gdy gest wybral juz wolajacy (np. kiwniecie po odpowiedzi)
+        bool Say(IPet p, Mind m, string intent, Dictionary<string, string> slots, bool thought, bool force)
+        {
+            if (!SoulOn || Talk == 0 && !force) return false;
+            string text = Compose(m, intent, slots, thought);
+            int now = Environment.TickCount;
+            if (text == null)
+            {
+                // za mlody albo brak danych: zostaje spojrzenie (zachowanie bez slow)
+                if (p.Free) p.FaceTo(Math.Sign(Cursor.Position.X - p.CX) == 0 ? p.Facing : Math.Sign(Cursor.Position.X - p.CX));
+                return false;
+            }
+            var c = Cursor.Position;
+            bool near = Math.Abs(c.X - p.CX) < 420 && Math.Abs(c.Y - p.Feet) < 420;
+            if (!thought || near) SpeechBubble.Show(p, text, thought, null, null);
+            if (thought) m.LastThought = now; else lastSaid = text;
+            // gest do slow (animacje zlozone z czesci; kto ich nie ma, po prostu mowi bez gestu)
+            if (!sayNoGesture && p.Free && !p.Sleeping && !SpeechBubble.Asking(p))
+            {
+                string g = intent == "bol" || intent == "cierpienie" || intent == "zaloba" || intent.StartsWith("smut") ? "sad"
+                    : intent == "odmowa" || intent == "odmowa_reka" ? "huff"
+                    : intent.IndexOf("duma") >= 0 ? "proud"
+                    : intent.StartsWith("tesk") ? "gaze"
+                    : intent == "plotka" ? "whisper"
+                    : thought ? "think" : "talk";
+                if (!p.Play(g) && g != "talk" && g != "think") p.Play(thought ? "think" : "talk");
+            }
+            if (!thought) { m.Said++; m.LastSaidTick = now; if (!force) MarkGlobalSpeech(now); }
+            Social.Log("dusza: " + (thought ? "MYSLI " : "MOWI ") + m.T.Name + " [" + intent + ", etap " + Stage(m) + "]: " + text);
+            return true;
+        }
+
+        // ------------------------------------------------- co zdarzenie daje do powiedzenia
+        void SpeechPercept(IPet p, Mind m, Percept pc, bool self, bool target, int e, double inten, double sal, int now)
+        {
+            string ty = pc.Type;
+            if (ty == "potrzasanie" && target)
+            {
+                QueueSay(p, m, "zlosc_na_ciebie", 0.9, null, null, false);
+                Later(SoulSpeed > 1 ? 40000 : 300000, () => { if (p.Alive && m.Trust > 0.2) QueueSay(p, m, "przebaczenie", 0.6, null, null, false); });
+            }
+            else if (e == EPain) QueueSay(p, m, "bol", 0.95, null, null, false);
+            else if (ty == "za_duzo" && target) QueueSay(p, m, "glaskanie_dosc", 0.7, null, null, false);
+            else if (ty == "pochwala" && target) QueueSay(p, m, "nauka_pochwala", 0.8, "sztuczka", (TrickName(m.T.Trick) ?? "sztuczkę").ToLowerInvariant(), false);   // czytelna nauka
+            else if (ty == "prosba" && self)
+                QueueSay(p, m, pc.Extra == "hunger" ? "prosba_glod" : pc.Extra == "cold" ? "prosba_zimno" : pc.Extra == "dirty" ? "prosba_brud" : "prosba_nuda", 0.85, null, null, false);
+            else if (ty == "prosba_ok" && target) QueueSay(p, m, "podziekowanie", 0.8, null, null, false);
+            else if ((ty == "glaskanie" || ty == "drapanie") && target) { if (rnd.Next(100) < 25) QueueSay(p, m, "glaskanie_dobre", 0.3, null, null, false); }
+            else if (ty == "snieg")
+            {
+                string a; if (m.Answers.TryGetValue("snieg", out a) && a == "Nie") QueueSay(p, m, "przypomnienie_snieg", 0.6, null, null, false);
+                else if (rnd.Next(100) < 40) QueueSay(p, m, "snieg", 0.5, null, null, false);
+            }
+            else if (ty == "muzyka") { if (rnd.Next(100) < 25) QueueSay(p, m, "muzyka", 0.3, null, null, false); }
+            else if (e == EEnvy && pc.Info.Has('U') && pc.Whom != "") QueueSay(p, m, "zazdrosc", 0.5, "kto", pc.Whom, false);
+            else if (e >= 0 && inten > 0.5)
+            {
+                var ep = new Episode { Type = ty, Who = pc.Who, Whom = pc.Whom, Where = pc.Where, Extra = "" };
+                if ((self || target) && rnd.Next(100) < 45) QueueSay(p, m, "komentarz_ja", 0.35 + inten * 0.2, "fraza", PhraseOf(m, ep), false);
+                else if (!self && !target && pc.Who != "" && pc.Who != "Ty" && rnd.Next(100) < 35) QueueSay(p, m, "komentarz_widz", 0.35, "fraza", PhraseOf(m, ep), false);
+                else
+                {
+                    string em = e == EJoy || e == EContent || e == EThanks ? "radosc" : e == ESad ? "smutek" : e == EFear ? "strach" : e == EPride ? "duma" : e == EShame ? "wstyd" : null;
+                    if (em != null) QueueSay(p, m, em, 0.3, null, null, true);
+                }
+            }
+        }
+
+        void SayMemory(IPet p, Mind m, Episode ep, bool thought)
+        {
+            string intent; Dictionary<string, string> sl;
+            if (ep.Type == "wniosek") { intent = "wniosek"; sl = Sl("wniosek", Resolve(m, ep.Extra, null)); }
+            else if (ep.Misty) { intent = "wspomnienie_mgla"; sl = Sl("kiedy", WhenText(ep.When), "gdzie", ep.Where == "" ? "gdzieś tutaj" : ep.Where); }
+            else if (ep.Source.StartsWith("slysz:")) { intent = "wspomnienie_slysz"; sl = Sl("fraza", PhraseOf(m, ep), "kto", ep.Source.Substring(6)); }
+            else if (ep.Source == "widz") { intent = "wspomnienie_widz"; sl = Sl("fraza", PhraseOf(m, ep), "kiedy", WhenText(ep.When)); }
+            else if (ep.Type == "dawne_czasy") { intent = "dawne_czasy"; sl = null; }
+            else { intent = "wspomnienie_ja"; sl = Sl("fraza", PhraseOf(m, ep), "kiedy", WhenText(ep.When)); }
+            QueueSay(p, m, intent, thought ? 0.4 : 0.9, sl, thought);
+        }
+
+        // ------------------------------------------------- rozmowa na zyczenie (menu zwierzaka)
+        public static readonly string[][] AskItems =
+        {
+            new[] { "slychac", "Co słychać?" }, new[] { "pamietasz", "Co pamiętasz?" }, new[] { "marzysz", "O czym marzysz?" },
+            new[] { "o_mnie", "Co o mnie myślisz?" }, new[] { "lubisz", "Kogo lubisz?" }, new[] { "boisz", "Czego się boisz?" }
+        };
+
+        public void AskPet(IPet p, string q)
+        {
+            if (!SoulOn) return;
+            var m = MindOf(p);
+            string intent = null; Dictionary<string, string> sl = null;
+            bool closed = m.Trust < 0.3;                         // nieufny zbywa, ufny mowi prawde, takze niewygodna
+            switch (q)
+            {
+                case "slychac": intent = m.T.Happy + m.Valence * 0.3 > 0.5 ? "co_slychac_dobrze" : "co_slychac_zle"; break;
+                case "pamietasz":
+                {
+                    if (closed) { intent = "zbywa"; break; }
+                    var ep = Recall(m, null, PlaceOf(p), null, m.TopEmo, x => x.Importance > 0.3) ?? m.Auto.OrderBy(x => rnd.Next()).FirstOrDefault(x => !x.Chapter);
+                    if (ep == null) { intent = "nie_pamietam"; break; }
+                    SayMemory(p, m, ep, false); return;
+                }
+                case "marzysz": if (closed) intent = "zbywa"; else if (m.Dream == "") intent = "marzenie_spelnione"; else { intent = "marzenie_mowi"; sl = Sl("marzenie", DreamText(m.Dream)); } break;
+                case "o_mnie": intent = closed ? "zbywa" : m.Rough >= 2 && m.Trust < 0.55 ? "co_o_mnie_zle" : "co_o_mnie_dobrze"; break;
+                case "lubisz":
+                {
+                    if (closed) { intent = "zbywa"; break; }
+                    var f = BestFriend(p);
+                    if (f == null) intent = "nikogo_nie_lubie"; else { intent = "kogo_lubie"; sl = Sl("kto", Of(f).Name); }
+                    break;
+                }
+                case "boisz":
+                    if (closed) intent = "zbywa"; else if (m.Fears.Count == 0) intent = "niczego_sie_nie_boje"; else { intent = "boje_sie"; sl = Sl("lek", FearGen(m.Fears[rnd.Next(m.Fears.Count)])); }
+                    break;
+            }
+            if (intent != null) { pending.RemoveAll(x => x.P == p); Say(p, m, intent, sl, false, true); }
+        }
+
+        // ------------------------------------------------- pytania do czlowieka
+        void QuestionTick(List<IPet> all, int now)
+        {
+            // pytajacy stoi i patrzy na kursor, dopoki dymek z przyciskami jest na ekranie
+            foreach (var q in all)
+                if (SpeechBubble.Asking(q))
+                {
+                    int d = Math.Sign(Cursor.Position.X - q.CX);
+                    if (d != 0) q.FaceTo(d);
+                    if (SoulSpeed > 1) Social.Log("dusza: STOI " + Of(q).Name + " x=" + q.CX);
+                    if (q.Free && now - askHold >= 0) { if (q.Play("ask")) askHold = now + 30000; else { q.Play("wait"); askHold = now + 2500; } }
+                }
+            if (SoulSpeed > 1 && !questionFast) { questionFast = true; questionCd = now + 25000; }
+            if (Talk < 2 || now - questionCd < 0 || soulAway || Fullscreen || IdleSeconds() > 90 || !GlobalSpeechFree(now) || rnd.Next(SoulSpeed > 1 ? 4 : 40) != 0) return;
+            foreach (var p in all.OrderBy(x => rnd.Next()))
+            {
+                var m = MindOf(p);
+                if (p.Sleeping || !p.Free || Stage(m) < 3 || m.Trust < 0.35 || (SoulNow - m.LastQuestion).TotalHours < 1.5) continue;
+                var keys = new List<string> { "snieg", "praca", "odwazny", "mysli", "krawedz", "smutek", "zapomnisz", "sen", "wolisz", "zmeczenie", "muzyka", "dobry" };
+                if (m.Suffer > 0.3 || m.Emo[EPain] > 0.2) keys.Add("boli");
+                if (scrTopic != "") keys.Add("ekran");
+                foreach (var k2 in new[] { "praca", "zmeczenie", "smutek", "ekran", "boli" })          // te pytania wracaja po kilku dniach
+                { DateTime ad; if (m.AnswerAt.TryGetValue(k2, out ad) && (SoulNow - ad).TotalDays > 3) m.Answers.Remove(k2); }
+                if (all.Count >= 3) keys.Add("ulubieniec");
+                keys.RemoveAll(k => m.Answers.ContainsKey(k));
+                if (keys.Count == 0) continue;
+                string key = keys[rnd.Next(keys.Count)], text; string[] btn;
+                switch (key)
+                {
+                    case "snieg": text = "Lubisz śnieg?"; btn = new[] { "Tak", "Nie" }; break;
+                    case "praca": text = "Dużo dziś pracy?"; btn = new[] { "Tak", "Nie" }; break;
+                    case "odwazny": text = Resolve(m, "Jestem odważn[y|a]?", null); btn = new[] { "Tak", "Nie" }; break;
+                    case "mysli": text = "Myślisz o mnie czasem?"; btn = new[] { "Tak", "Nie" }; break;
+                    case "krawedz": text = "Co jest za krawędzią ekranu?"; btn = new[] { "Więcej świata", "Nic", "Nie wiem" }; break;
+                    case "smutek": text = "Czy Tobie też bywa smutno?"; btn = new[] { "Tak", "Nie" }; break;
+                    case "zapomnisz": text = "Zapomnisz o mnie kiedyś?"; btn = new[] { "Nigdy", "Nie wiem" }; break;
+                    case "sen": text = "Śni Ci się coś czasem?"; btn = new[] { "Tak", "Nie" }; break;
+                    case "wolisz": text = "Wolisz dzień czy noc?"; btn = new[] { "Dzień", "Noc" }; break;
+                    case "zmeczenie": text = "Masz dziś siłę?"; btn = new[] { "Tak", "Nie bardzo" }; break;
+                    case "muzyka": text = "Lubisz, kiedy gra muzyka?"; btn = new[] { "Tak", "Nie" }; break;
+                    case "dobry": text = Resolve(m, "Jestem dobr[ym|ą] przyjaci[elem|ółką]?", null); btn = new[] { "Tak", "Nie" }; break;
+                    case "boli": text = "Boli mnie. Posiedzisz ze mną?"; btn = new[] { "Tak", "Nie teraz" }; break;
+                    case "ekran": text = "To, co czytasz, jest ciekawe?"; btn = new[] { "Tak", "Nie" }; break;
+                    default:
+                        text = "Kogo lubisz najbardziej?";
+                        btn = new[] { m.T.Name }.Concat(all.Where(o => o != p).OrderBy(x => rnd.Next()).Take(2).Select(o => Of(o).Name)).ToArray();
+                        break;
+                }
+                m.LastQuestion = SoulNow; questionCd = now + (SoulSpeed > 1 ? 60000 : rnd.Next(10, 61) * 60000);       // nastepne pytanie za 10-60 minut MarkGlobalSpeech(now + 20000);
+                m.Said++; m.LastSaidTick = now;
+                p.FaceTo(Math.Sign(Cursor.Position.X - p.CX) == 0 ? p.Facing : Math.Sign(Cursor.Position.X - p.CX));
+                Social.Log("dusza: PYTA " + m.T.Name + " [" + key + "]: " + text);
+                SpeechBubble.Show(p, text, false, btn, ans => Answered(p, m, key, ans));
+                if (p.Play("ask")) askHold = now + 30000; else { p.Play("wait"); askHold = now + 2500; }
+                return;
+            }
+        }
+
+        void Answered(IPet p, Mind m, string key, string ans)
+        {
+            if (!p.Alive) return;
+            if (ans == null) { m.Answers[key] = "(cisza)"; if (!p.Play("sad")) p.Play("look"); sayNoGesture = true; Say(p, m, "odp_user_cisza", null, false, true); sayNoGesture = false; return; }       // brak odpowiedzi tez jest odpowiedzia
+            m.Answers[key] = ans; m.AnswerAt[key] = SoulNow;
+            Trust(m, 0.02);
+            bool good = ans == "Tak" || ans == m.T.Name || ans == "Więcej świata" || ans == "Nigdy" || ans == "Dzień" || ans == "Noc";
+            if (key == "boli") { if (good) { m.Suffer = Math.Max(0, m.Suffer - 0.2); m.Warmth = Math.Min(1, m.Warmth + 0.15); } else m.Suffer = Math.Min(1, m.Suffer + 0.05); }
+            if (key == "zapomnisz") { if (good) { m.Warmth = Math.Min(1, m.Warmth + 0.2); Trust(m, 0.05); } else m.Suffer = Math.Min(1, m.Suffer + 0.15); }
+            if (key == "smutek" && good) m.Warmth = Math.Min(1, m.Warmth + 0.1);        // wspolny smutek zbliza
+            if (key == "praca") good = ans == "Nie";
+            if (key == "odwazny") m.Self[2] = Math.Max(0, Math.Min(1, m.Self[2] + (good ? 0.15 : -0.15)));
+            if (key == "mysli") m.Warmth = Math.Max(0, Math.Min(1, m.Warmth + (good ? 0.1 : -0.05)));
+            if (key == "ulubieniec")
+            {
+                // odpowiedz ma skutki: wybrany sie cieszy, pytajacy pominiety troche zazdrosci
+                if (good) { m.Warmth = Math.Min(1, m.Warmth + 0.15); m.Emo[EPride] = 0.7; }
+                else { m.Emo[EEnvy] = 0.5; Opinion(m, ans, "ulubieniec", 1); var o = PetByName(ans); if (o != null) { MindOf(o).Warmth = Math.Min(1, MindOf(o).Warmth + 0.05); } }
+            }
+            Personal(p, m, "odpowiedz", "Ty", m.T.Name, key + ": " + ans);
+            forceMood = good ? 1 : 2;                                    // tresc odpowiedzi wybiera zestaw kwestii
+            if (!p.Play(good ? "nod" : "headshake")) p.Play("look");     // kiwa glowa albo kreci nia
+            sayNoGesture = true; Say(p, m, "odp_user", null, false, true); sayNoGesture = false;
+            forceMood = 0;
+            Social.Log("dusza: ODPOWIEDZ dla " + m.T.Name + " [" + key + "] = " + ans);
+        }
+    }
+}

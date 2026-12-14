@@ -23,7 +23,7 @@ namespace Owieczka
         bool dragging; Point dragOff;
         int kind;
 
-        const int BW = 330, BH = 532;
+        const int BW = 330, BH = 566;
 
         public PetsController(SheepApp app)
         {
@@ -121,6 +121,7 @@ namespace Owieczka
             btns.Add(new Btn { Id = "wake", R = R(117, 384, 96, 30), Do = () => app.AllWake() });
             btns.Add(new Btn { Id = "snowless", R = R(84, 498, 22, 22), Do = () => { SnowOverlay.Set(SnowOverlay.Level - 1); Changed(); } });
             btns.Add(new Btn { Id = "snowmore", R = R(294, 498, 22, 22), Do = () => { SnowOverlay.Set(SnowOverlay.Level + 1); Changed(); } });
+            btns.Add(new Btn { Id = "needs", R = R(14, 528, 302, 28), Do = () => { NeedsPanel.Saved = app.SaveAll; NeedsPanel.Toggle(); Changed(); } });
             btns.Add(new Btn { Id = "fw", R = R(14, 422, 96, 30), Do = () => app.FireworksShow() });
             btns.Add(new Btn { Id = "laser", R = R(117, 422, 96, 30), Do = () => { Life.SetLaser(!Life.LaserOn); Changed(); } });
             btns.Add(new Btn { Id = "rain", R = R(220, 422, 96, 30), Do = () => app.AppleRain() });
@@ -311,6 +312,7 @@ namespace Owieczka
                 Button(g, "music", XmasMusic.Playing, Color.FromArgb(255, 40, 150, 80)); Label(g, XmasMusic.Playing ? "♪ Gra muzyka" : "♪ Muzyka", Find("music").R, fBtn, white, StringAlignment.Center);
                 Button(g, "sleep", false, Color.Empty); Label(g, "Spać", Find("sleep").R, fBtn, white, StringAlignment.Center);
                 Button(g, "wake", false, Color.Empty); Label(g, "Pobudka!", Find("wake").R, fBtn, white, StringAlignment.Center);
+                Button(g, "needs", NeedsPanel.IsOpen, Color.FromArgb(255, 40, 150, 80)); Label(g, "Potrzeby zwierzaków…", Find("needs").R, fBtn, white, StringAlignment.Center);
                 Label(g, "Śnieg", new RectangleF(14 * u, 498 * u, 70 * u, 22 * u), fBtn, dim, StringAlignment.Near);
                 foreach (var id in new[] { "snowless", "snowmore" })
                 {

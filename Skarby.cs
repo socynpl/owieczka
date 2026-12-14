@@ -1,0 +1,847 @@
+// Skarby i gospodarstwo: zwierzaki kopia w ziemi i znajduja rzeczy, odkladaja je do skrzyni,
+// z zapasow buduja ognisko, kocyk i domek, sadza nasiona, a czasem przylatuje ptak albo przychodzi kret handlarz.
+
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace Owieczka
+{
+    // ------------------------------------------------- rysunki rzeczy z zapasow
+    static class ItemArt
+    {
+        public static void Draw(Graphics g, string kind, RectangleF r)
+        {
+            var st = g.Save();
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TranslateTransform(r.X, r.Y); g.ScaleTransform(r.Width / 16f, r.Height / 16f);
+            switch (kind)
+            {
+                case "patyk":
+                    using (var p = new Pen(Color.FromArgb(125, 80, 40), 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) { g.DrawLine(p, 2, 13, 14, 3); g.DrawLine(p, 8, 8, 12, 10); }
+                    break;
+                case "kamień":
+                    using (var b = new LinearGradientBrush(new RectangleF(1, 4, 14, 10), Color.FromArgb(175, 175, 185), Color.FromArgb(90, 90, 100), 90f)) g.FillEllipse(b, 1.5f, 5, 13, 9);
+                    break;
+                case "moneta":
+                    using (var b = new SolidBrush(Color.FromArgb(240, 190, 40))) g.FillEllipse(b, 2, 2, 12, 12);
+                    using (var p = new Pen(Color.FromArgb(180, 125, 15), 1.2f)) { g.DrawEllipse(p, 2, 2, 12, 12); g.DrawLine(p, 8, 5, 8, 11); }
+                    break;
+                case "kość":
+                    using (var p = new Pen(Color.FromArgb(240, 235, 220), 2.4f)) g.DrawLine(p, 4, 12, 12, 4);
+                    using (var b = new SolidBrush(Color.FromArgb(240, 235, 220))) { g.FillEllipse(b, 1, 10, 4, 4); g.FillEllipse(b, 3, 12, 4, 3.5f); g.FillEllipse(b, 10, 1, 4, 4); g.FillEllipse(b, 12, 3, 3.5f, 4); }
+                    break;
+                case "nasiono":
+                    using (var b = new SolidBrush(Color.FromArgb(140, 90, 45))) g.FillEllipse(b, 4, 7, 8, 7);
+                    using (var p = new Pen(Color.FromArgb(70, 160, 60), 1.6f)) { g.DrawLine(p, 8, 8, 8, 3); g.DrawLine(p, 8, 4, 11, 2); }
+                    break;
+                case "wełna":
+                    using (var b = new SolidBrush(Color.FromArgb(245, 245, 240))) { g.FillEllipse(b, 2, 5, 7, 7); g.FillEllipse(b, 7, 4, 7, 7); g.FillEllipse(b, 4, 8, 8, 6); }
+                    using (var p = new Pen(Color.FromArgb(190, 190, 185), 0.8f)) g.DrawArc(p, 5, 6, 6, 6, 200, 200);
+                    break;
+                default:    // kryształ
+                    using (var b = new LinearGradientBrush(new RectangleF(3, 1, 10, 14), Color.FromArgb(170, 240, 255), Color.FromArgb(40, 130, 220), 60f))
+                        g.FillPolygon(b, new[] { new PointF(8, 1), new PointF(13, 6), new PointF(8, 15), new PointF(3, 6) });
+                    using (var p = new Pen(Color.FromArgb(220, 255, 255, 255), 0.8f)) { g.DrawLine(p, 3, 6, 13, 6); g.DrawLine(p, 8, 1, 8, 15); }
+                    break;
+            }
+            g.Restore(st);
+        }
+    }
+
+    // ------------------------------------------------- kopczyk ziemi po kopaniu (znika po chwili)
+    class DirtMound : AlphaForm
+    {
+        readonly Bitmap bmp; readonly Timer timer; readonly int left, top; int age;
+        DirtMound(int cx, int floor, int k)
+        {
+            Text = "kopczyk"; CacheBitmap = true;
+            int w = 18 * k, h = 7 * k;
+            bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias; g.ScaleTransform(k, k);
+                using (var b = new LinearGradientBrush(new RectangleF(0, 0, 18, 8), Color.FromArgb(135, 90, 50), Color.FromArgb(70, 45, 25), 90f)) g.FillPie(b, 1, 1, 16, 12, 180, 180);
+                using (var b = new SolidBrush(Color.FromArgb(90, 55, 30))) { g.FillEllipse(b, 4, 3, 2, 1.5f); g.FillEllipse(b, 10, 2, 2.5f, 1.5f); g.FillEllipse(b, 13, 4.5f, 2, 1.3f); }
+            }
+            left = cx - w / 2; top = floor - h;
+            timer = new Timer { Interval = 100 };
+            timer.Tick += (s, e) => { age += 100; if (age > 25000) { timer.Stop(); Close(); return; } Draw(bmp, (byte)(age > 20000 ? 255 * (25000 - age) / 5000 : 255), left, top); };
+        }
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
+        public static void Put(int cx, int floor, int k) { var m = new DirtMound(cx, floor, k); m.Show(); m.Draw(m.bmp, 255, m.left, m.top); m.timer.Start(); }
+    }
+
+    // ------------------------------------------------- skrzynia na skarby
+    class Chest : Prop
+    {
+        public int Flash;
+        public Chest(int cx, int k) : base("skrzynia", cx, 26, 22, k) { }
+        public override int State { get { return 0; } set { } }
+        protected override bool Animated { get { return Flash > 0; } }
+        protected override bool Smooth { get { return true; } }
+        protected override void Step() { if (Flash > 0 && --Flash == 0) Redraw(); }
+        protected override void Used() { ChestWindow.Toggle(); }
+        protected override void Render(Graphics g)
+        {
+            bool open = Flash > 0;
+            g.TranslateTransform(0, 1.6f);            // skrzynia stoi na ziemi
+            var wood = Color.FromArgb(150, 98, 50); var dark = Color.FromArgb(92, 58, 30); var metal = Color.FromArgb(215, 180, 70);
+            using (var sh = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(sh, 1, 19, 24, 3);
+            if (open)
+            {
+                using (var b = new SolidBrush(dark)) g.FillPolygon(b, new[] { new PointF(3, 10), new PointF(5, 1), new PointF(21, 1), new PointF(23, 10) });
+                using (var b = new SolidBrush(Color.FromArgb(120 + (frame % 2) * 60, 255, 225, 110))) g.FillEllipse(b, 6, 6, 14, 6);
+                using (var p = new Pen(metal, 0.8f)) g.DrawLine(p, 5, 1, 21, 1);
+            }
+            else
+            {
+                using (var b = new LinearGradientBrush(new RectangleF(2, 3, 22, 8), Color.FromArgb(175, 118, 62), wood, 90f)) g.FillPie(b, 3, 4, 20, 14, 180, 180);
+                using (var p = new Pen(metal, 1)) g.DrawArc(p, 3, 4, 20, 14, 180, 180);
+            }
+            using (var b = new LinearGradientBrush(new RectangleF(2, 10, 22, 11), wood, dark, 90f)) g.FillRectangle(b, 3, 10.5f, 20, 10);
+            using (var b = new SolidBrush(metal)) { g.FillRectangle(b, 3, 10.5f, 20, 1.2f); g.FillRectangle(b, 5, 10.5f, 1.4f, 10); g.FillRectangle(b, 19.6f, 10.5f, 1.4f, 10); g.FillRectangle(b, 11.5f, 12, 3, 3.5f); }
+            using (var b = new SolidBrush(Color.FromArgb(60, 40, 20))) g.FillEllipse(b, 12.4f, 13, 1.2f, 1.4f);
+        }
+    }
+
+    class ChestWindow : Form
+    {
+        static ChestWindow inst;
+        public static void Toggle()
+        {
+            if (inst != null && !inst.IsDisposed) { inst.Close(); return; }
+            inst = new ChestWindow(); inst.Show();
+        }
+        readonly Timer refresh; readonly float u;
+        ChestWindow()
+        {
+            u = Lights.Scale;
+            Text = "Skrzynia ze skarbami";
+            FormBorderStyle = FormBorderStyle.FixedToolWindow; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
+            StartPosition = FormStartPosition.Manual;
+            ClientSize = new Size((int)(250 * u), (int)((16 + Life.StockKinds.Length * 26 + 44) * u));
+            var c = Cursor.Position;
+            var wa = Screen.FromPoint(c).WorkingArea;
+            Location = new Point(Math.Max(wa.Left, Math.Min(wa.Right - Width, c.X - Width / 2)), Math.Max(wa.Top, c.Y - Height - (int)(90 * u)));
+            refresh = new Timer { Interval = 1000 };
+            refresh.Tick += (s, e) => Invalidate();
+            refresh.Start();
+        }
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
+        protected override void OnFormClosed(FormClosedEventArgs e) { refresh.Stop(); base.OnFormClosed(e); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics; bool xp = Theme.XP;
+            g.Clear(xp ? Theme.Face : Color.FromArgb(34, 26, 40));
+            var life = Social.Instance != null ? Social.Instance.Life : null;
+            if (life == null) return;
+            using (var f = new Font(xp ? "Tahoma" : "Segoe UI", 9f))
+            using (var fb = new Font(f, FontStyle.Bold))
+            using (var bt = new SolidBrush(xp ? Color.Black : Color.FromArgb(245, 236, 250)))
+            using (var bd = new SolidBrush(xp ? Theme.Dim : Color.FromArgb(170, 155, 185)))
+            {
+                float y = 8 * u;
+                foreach (var kind in Life.StockKinds)
+                {
+                    ItemArt.Draw(g, kind, new RectangleF(12 * u, y, 22 * u, 22 * u));
+                    int n = life.Have(kind);
+                    g.DrawString(kind, f, n > 0 ? bt : bd, 44 * u, y + 3 * u);
+                    g.DrawString(n.ToString(), fb, n > 0 ? bt : bd, 200 * u, y + 3 * u);
+                    y += 26 * u;
+                }
+                g.DrawString("Zwierzaki wykopują rzeczy z ziemi.\nPatyki i kamienie idą na ognisko i domek.", f, bd, new RectangleF(10 * u, y + 4 * u, ClientSize.Width - 16 * u, 40 * u));
+            }
+        }
+    }
+
+    // ------------------------------------------------- domek budowany krok po kroku
+    class Hut : Prop
+    {
+        public static readonly string[] Steps = { "fundament", "lewa ściana", "prawa ściana", "belka nad wejściem", "szczyt", "lewa połać dachu", "prawa połać dachu", "komin", "okienko" };
+        static readonly string[] Mats = { "kamień", "patyk", "patyk", "patyk", "patyk", "patyk", "patyk", "kamień", "patyk" };
+        public int Stage; public bool Hurry; public int Inside;
+        public bool Done { get { return Stage >= Steps.Length; } }
+        public string NeedMaterial { get { return Done ? "" : Mats[Stage]; } }
+        public Hut(int cx, int k) : base("domek", cx, 74, 64, k) { }
+        public override int State { get { return Stage; } set { Stage = Math.Max(0, Math.Min(Steps.Length, value)); } }
+        protected override bool Animated { get { return Done && Inside > 0; } }
+        protected override bool Smooth { get { return true; } }
+        public int DoorHalf { get { return 21 * k; } }
+        protected override void Used()
+        {
+            if (Done) return;
+            var life = Social.Instance != null ? Social.Instance.Life : null;
+            if (life != null) life.Give(NeedMaterial, 1);
+            Hurry = true;
+            Social.Log("czlowiek podaje material na domek: " + NeedMaterial);
+        }
+
+        static readonly Color Wood = Color.FromArgb(168, 116, 62), WoodD = Color.FromArgb(104, 68, 36);
+
+        static void Planks(Graphics g, RectangleF r, bool vertical)
+        {
+            using (var b = new LinearGradientBrush(new RectangleF(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2), Wood, WoodD, vertical ? 0f : 90f)) g.FillRectangle(b, r);
+            using (var p = new Pen(Color.FromArgb(110, 60, 35, 15), 0.4f))
+            {
+                if (vertical) for (float x = r.X + 2.6f; x < r.Right - 0.5f; x += 2.6f) g.DrawLine(p, x, r.Y, x, r.Bottom);
+                else for (float y = r.Y + 2.6f; y < r.Bottom - 0.5f; y += 2.6f) g.DrawLine(p, r.X, y, r.Right, y);
+            }
+        }
+
+        void Roof(Graphics g, bool left)
+        {
+            PointF[] pts = left ? new[] { new PointF(0, 26), new PointF(37, 0), new PointF(37, 6.5f), new PointF(3.5f, 29) }
+                                : new[] { new PointF(74, 26), new PointF(37, 0), new PointF(37, 6.5f), new PointF(70.5f, 29) };
+            using (var b = new LinearGradientBrush(new RectangleF(0, -1, 74, 31), Color.FromArgb(200, 70, 50), Color.FromArgb(120, 30, 25), 90f)) g.FillPolygon(b, pts);
+            using (var p = new Pen(Color.FromArgb(120, 70, 15, 10), 0.4f))
+                for (int i = 1; i < 7; i++)
+                {
+                    float t = i / 7f, x = left ? 37 - 37 * t : 37 + 37 * t, y = 26 * t;
+                    g.DrawLine(p, x, y, x + (left ? 2.4f : -2.4f), y + 5.5f);
+                }
+            // snieg na dachu
+            using (var b = new SolidBrush(Color.FromArgb(215, 250, 252, 255)))
+                g.FillPolygon(b, left ? new[] { new PointF(6, 21.8f), new PointF(37, 0), new PointF(37, 2.2f), new PointF(9, 22.2f) } : new[] { new PointF(68, 21.8f), new PointF(37, 0), new PointF(37, 2.2f), new PointF(65, 22.2f) });
+        }
+
+        protected override void Render(Graphics g)
+        {
+            using (var sh = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(sh, 3, 60, 68, 5);
+            if (Stage < 2)
+            {
+                // plac budowy: paliki i sznurek
+                using (var p = new Pen(Color.FromArgb(210, 240, 230, 200), 0.4f)) g.DrawLine(p, 8, 55, 66, 55);
+                using (var b = new SolidBrush(Wood)) { g.FillRectangle(b, 7, 52, 1.8f, 12); g.FillRectangle(b, 65, 52, 1.8f, 12); }
+                using (var b = new SolidBrush(Color.FromArgb(220, 60, 50))) { g.FillRectangle(b, 30, 53.5f, 3, 3); g.FillRectangle(b, 44, 53.5f, 3, 3); }
+            }
+            if (Stage >= 4) using (var b = new SolidBrush(Color.FromArgb(Inside > 0 ? 60 : 105, 30, 18, 10))) g.FillRectangle(b, 16, 27, 42, 33);     // wnetrze: zwierzak jest widoczny w cieniu
+            if (Stage >= 2) Planks(g, new RectangleF(8, 27, 8, 33), true);
+            if (Stage >= 3) Planks(g, new RectangleF(58, 27, 8, 33), true);
+            if (Stage >= 1)
+                for (int i = 0; i < 10; i++)
+                    using (var b = new LinearGradientBrush(new RectangleF(4 + i * 6.6f, 58, 8, 7), Color.FromArgb(180, 180, 190), Color.FromArgb(95, 95, 105), 90f))
+                        if (i < 2 || i > 7 || Stage < 4) g.FillEllipse(b, 4.5f + i * 6.6f, 59 + (i % 2) * 0.5f, 7, 5);
+            if (Stage >= 4) Planks(g, new RectangleF(6, 22, 62, 5.5f), false);
+            if (Stage >= 5)
+            {
+                var st = g.Save();
+                using (var clip = new GraphicsPath()) { clip.AddPolygon(new[] { new PointF(7, 22.5f), new PointF(37, 3.5f), new PointF(67, 22.5f) }); g.SetClip(clip, CombineMode.Intersect); }
+                Planks(g, new RectangleF(6, 2, 62, 21), false);
+                g.Restore(st);
+            }
+            if (Stage >= 8)
+            {
+                using (var b = new LinearGradientBrush(new RectangleF(50, 1, 9, 15), Color.FromArgb(170, 170, 178), Color.FromArgb(100, 100, 110), 0f)) g.FillRectangle(b, 51, 2, 7, 13);
+                using (var b = new SolidBrush(Color.FromArgb(120, 120, 130))) g.FillRectangle(b, 50, 1, 9, 2.2f);
+                using (var b = new SolidBrush(Color.FromArgb(230, 250, 252, 255))) g.FillRectangle(b, 50, 0.2f, 9, 1.2f);
+            }
+            if (Stage >= 6) Roof(g, true);
+            if (Stage >= 7) Roof(g, false);
+            if (Stage >= 9)
+            {
+                bool lit = Inside > 0;
+                using (var b = new SolidBrush(lit ? Color.FromArgb(255, 220, 110) : Color.FromArgb(50, 70, 110))) g.FillEllipse(b, 33, 11.5f, 8, 8);
+                if (lit) using (var b = new SolidBrush(Color.FromArgb(60, 255, 220, 110))) g.FillEllipse(b, 30, 8.5f, 14, 14);
+                using (var p = new Pen(WoodD, 0.8f)) { g.DrawEllipse(p, 33, 11.5f, 8, 8); g.DrawLine(p, 37, 11.5f, 37, 19.5f); g.DrawLine(p, 33, 15.5f, 41, 15.5f); }
+            }
+            if (Done && Inside > 0)
+                for (int i = 0; i < 3; i++)
+                {
+                    float t = ((frame * 0.03f) + i / 3f) % 1f;
+                    float sx = 54.5f + (float)Math.Sin(t * 5 + i * 2) * 2.5f * t, sy = 1 - t * 6, sr = 1.5f + t * 2.5f;
+                    using (var sm = new SolidBrush(Color.FromArgb((int)(110 * (1 - t)), 225, 225, 230))) g.FillEllipse(sm, sx - sr, Math.Max(0, sy) , sr * 2, sr * 1.4f);
+                }
+        }
+    }
+
+    // ------------------------------------------------- roslina z nasiona: rosnie przez kilka dni, na koncu daje jablka
+    class Plant : Prop
+    {
+        int planted; double boost; double fruitTimer; int wateredAt, drops, lastStage = -1;
+        public int Fruit;
+        public static int NowMin { get { return (int)(DateTime.Now - new DateTime(2026, 1, 1)).TotalMinutes; } }
+        public Plant(int cx, int k) : base("roślina", cx, 44, 60, k) { planted = NowMin; }
+        public override bool Unique { get { return false; } }
+        public override int State { get { return planted - (int)boost; } set { planted = value; boost = 0; } }
+        public int AgeMin { get { return NowMin - planted + (int)boost; } }
+        public int Growth { get { int a = AgeMin; return a < 360 ? 0 : a < 1080 ? 1 : a < 2160 ? 2 : 3; } }      // 6 h, 18 h, 36 h
+        public bool Mature { get { return Growth == 3; } }
+        protected override bool Animated { get { return drops > 0; } }
+        protected override bool Smooth { get { return true; } }
+        public static readonly string[] GrowthNames = { "kiełek", "sadzonka", "młode drzewko", "jabłonka" };
+
+        protected override void Step()
+        {
+            double mins = 250 / 60000.0 * (Life.NeedsFast ? 1900 : 1);
+            if (Life.NeedsFast) boost += mins;
+            if (drops > 0) drops--;
+            if (Mature && Fruit < 3) { fruitTimer += mins; if (fruitTimer >= 120) { fruitTimer = 0; Fruit++; Redraw(); } }
+            int s = Growth;
+            if (s != lastStage) { if (lastStage >= 0) Social.Log("roslina urosla: " + GrowthNames[s]); lastStage = s; if (s == 3 && Fruit == 0) Fruit = 1; Redraw(); }
+        }
+
+        protected override void Used()
+        {
+            if (Mature) return;
+            if (wateredAt != 0 && NowMin - wateredAt < 60) { drops = 6; return; }
+            wateredAt = NowMin; boost += 180; drops = 10;
+            Social.Log("czlowiek podlal rosline (rosnie o 3 godziny szybciej)");
+        }
+
+        static void Leaf(Graphics g, float x, float y, float w, float h, float angle, Color c)
+        {
+            var st = g.Save(); g.TranslateTransform(x, y); g.RotateTransform(angle);
+            using (var b = new SolidBrush(c)) g.FillEllipse(b, 0, -h / 2, w, h);
+            using (var p = new Pen(Color.FromArgb(90, 10, 60, 20), 0.3f)) g.DrawLine(p, 0, 0, w, 0);
+            g.Restore(st);
+        }
+
+        protected override void Render(Graphics g)
+        {
+            float cx = 22, gy = 60;
+            using (var b = new LinearGradientBrush(new RectangleF(11, 55, 22, 6), Color.FromArgb(130, 86, 48), Color.FromArgb(72, 46, 26), 90f)) g.FillPie(b, 12, 55.5f, 20, 9, 180, 180);
+            int s = Growth;
+            Color l1 = Color.FromArgb(80, 175, 70), l2 = Color.FromArgb(45, 135, 55), bark = Color.FromArgb(118, 78, 42);
+            if (s == 0)
+            {
+                using (var p = new Pen(l2, 0.8f)) g.DrawLine(p, cx, gy - 4, cx, gy - 8);
+                Leaf(g, cx, gy - 8, 4, 2.2f, -35, l1); Leaf(g, cx, gy - 8, 4, 2.2f, 215, l1);
+            }
+            else if (s == 1)
+            {
+                using (var p = new Pen(l2, 1.1f)) g.DrawLine(p, cx, gy - 4, cx, gy - 18);
+                for (int i = 0; i < 3; i++) { Leaf(g, cx, gy - 9 - i * 4, 6, 3, -25, i % 2 == 0 ? l1 : l2); Leaf(g, cx, gy - 9 - i * 4, 6, 3, 205, i % 2 == 0 ? l2 : l1); }
+                Leaf(g, cx, gy - 18, 5, 2.6f, -90, l1);
+            }
+            else
+            {
+                float th = s == 2 ? 18 : 28, cr = s == 2 ? 9 : 15;
+                using (var b = new LinearGradientBrush(new RectangleF(cx - 3, gy - th - 5, 6, th + 2), Color.FromArgb(150, 100, 55), bark, 0f))
+                    g.FillPolygon(b, new[] { new PointF(cx - (s == 2 ? 1.2f : 2.4f), gy - 4), new PointF(cx - (s == 2 ? 0.8f : 1.5f), gy - th - 4), new PointF(cx + (s == 2 ? 0.8f : 1.5f), gy - th - 4), new PointF(cx + (s == 2 ? 1.2f : 2.4f), gy - 4) });
+                float cy = gy - th - 4 - cr * 0.55f;
+                float[][] blobs = { new[] { -0.55f, 0.25f, 0.75f }, new[] { 0.55f, 0.25f, 0.75f }, new[] { 0, -0.3f, 0.9f }, new[] { -0.2f, 0.35f, 0.7f }, new[] { 0.25f, 0.3f, 0.7f } };
+                foreach (var bl in blobs)
+                {
+                    float bx = cx + bl[0] * cr, by = cy + bl[1] * cr, br = bl[2] * cr;
+                    using (var path = new GraphicsPath())
+                    {
+                        path.AddEllipse(bx - br, by - br * 0.85f, br * 2, br * 1.7f);
+                        using (var pb = new PathGradientBrush(path)) { pb.CenterPoint = new PointF(bx - br * 0.3f, by - br * 0.4f); pb.CenterColor = Color.FromArgb(105, 195, 85); pb.SurroundColors = new[] { Color.FromArgb(30, 110, 50) }; g.FillPath(pb, path); }
+                    }
+                }
+                float[][] spots = { new[] { -0.5f, 0.35f }, new[] { 0.45f, 0.1f }, new[] { 0.05f, 0.55f } };
+                for (int i = 0; i < Fruit && i < 3; i++)
+                {
+                    float ax = cx + spots[i][0] * cr, ay = cy + spots[i][1] * cr;
+                    using (var b = new SolidBrush(Color.FromArgb(215, 35, 45))) g.FillEllipse(b, ax - 1.9f, ay - 1.9f, 3.8f, 3.8f);
+                    using (var b = new SolidBrush(Color.FromArgb(200, 255, 255, 255))) g.FillEllipse(b, ax - 1.2f, ay - 1.3f, 1.1f, 1);
+                }
+            }
+            for (int i = 0; i < 4 && drops > 0; i++)
+                using (var b = new SolidBrush(Color.FromArgb(220, 110, 180, 245))) g.FillEllipse(b, 14 + i * 5, gy - 8 - ((drops + i * 2) % 5) * 2.2f, 1.2f, 2);
+        }
+    }
+
+    // ------------------------------------------------- baczek: zabawka od handlarza
+    class SpinTop : Prop
+    {
+        public int Spin;
+        public SpinTop(int cx, int k) : base("bączek", cx, 24, 20, k) { }
+        public override int State { get { return 0; } set { } }
+        protected override bool Animated { get { return Spin > 0; } }
+        protected override bool Smooth { get { return true; } }
+        protected override int Interval { get { return 60; } }
+        protected override void Step() { if (Spin > 0 && --Spin == 0) Redraw(); }
+        protected override void Used() { Twirl(); }
+        public void Twirl() { Spin = 650; }
+        protected override void Render(Graphics g)
+        {
+            // bryla baczka: kopulka u gory, stozek zwezajacy sie do czubka; paski sa przyciete do tej bryly
+            var st = g.Save();
+            if (Spin == 0) { g.TranslateTransform(12, 13.2f); g.RotateTransform(97); g.TranslateTransform(-12, -10.5f); }      // lezy na boku, caly w kadrze
+            else { g.TranslateTransform((float)Math.Sin(frame * 0.5) * (Spin < 120 ? 1.2f : 0.4f), 0); }
+            using (var b = new SolidBrush(Color.FromArgb(150, 100, 50))) g.FillRectangle(b, 11.2f, 1, 1.6f, 5);
+            using (var b = new SolidBrush(Color.FromArgb(190, 140, 80))) g.FillEllipse(b, 10.6f, 0.4f, 2.8f, 1.8f);
+            Color[] cs = { Color.FromArgb(225, 50, 60), Color.FromArgb(245, 200, 50), Color.FromArgb(60, 130, 230), Color.FromArgb(70, 190, 100) };
+            using (var body = new System.Drawing.Drawing2D.GraphicsPath())
+            {
+                body.AddPolygon(new[] { new PointF(5, 8.2f), new PointF(6.6f, 5.6f), new PointF(17.4f, 5.6f), new PointF(19, 8.2f), new PointF(19, 10.2f), new PointF(12.9f, 19.2f), new PointF(11.1f, 19.2f), new PointF(5, 10.2f) });
+                var st2 = g.Save();
+                g.SetClip(body, System.Drawing.Drawing2D.CombineMode.Intersect);
+                float[] ys = { 5, 8.2f, 11, 14, 17, 20 };
+                for (int i = 0; i < 4; i++)
+                    using (var b = new SolidBrush(cs[(i + (Spin > 0 ? frame / 2 : 0)) % 4])) g.FillRectangle(b, 4, ys[i], 16, ys[i + 1] - ys[i] + 0.2f);
+                using (var b = new SolidBrush(Color.FromArgb(190, 190, 200))) g.FillRectangle(b, 4, 17, 16, 3);
+                using (var b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillRectangle(b, 14.5f, 5, 5, 15);          // cien z prawej
+                if (Spin > 0) using (var b = new SolidBrush(Color.FromArgb(90, 255, 255, 255))) g.FillEllipse(b, 6, 6.3f, 5, 1.5f);
+                g.Restore(st2);
+                using (var pen = new Pen(Color.FromArgb(200, 70, 45, 30), 0.6f)) g.DrawPath(pen, body);
+            }
+            g.Restore(st);
+            if (Spin == 0) using (var sh = new SolidBrush(Color.FromArgb(55, 0, 0, 0))) g.FillEllipse(sh, 3, 18.6f, 18, 1.6f);
+        }
+    }
+
+    // ------------------------------------------------- kret handlarz: wychodzi z kopca, sprzedaje jedna rzecz za monety
+    class Mole : Prop
+    {
+        public string Offer; public int Price; public bool Sold;
+        int age;
+        readonly int life;
+        public int Age { get { return age; } }
+        public Mole(int cx, int k, string offer, int price) : base("handlarz", cx, 38, 36, k) { Offer = offer; Price = price; life = Life.NeedsFast ? 500 : 1500; }
+        public override bool Persist { get { return false; } }
+        public override int State { get { return 0; } set { } }
+        protected override bool Animated { get { return true; } }
+        protected override bool Smooth { get { return true; } }
+        protected override int Interval { get { return 100; } }
+        protected override void Step()
+        {
+            age++;
+            if (Sold && age < life - 25) age = life - 25;
+            if (age >= life) { Social.Log("kret handlarz odszedl"); Close(); }
+        }
+        protected override void Used() { var l = Social.Instance != null ? Social.Instance.Life : null; if (l != null) l.Buy(this, null); }
+        protected override void Render(Graphics g)
+        {
+            float up = Math.Min(1, age / 10f) * Math.Min(1, (life - age) / 10f);       // wynurza sie i chowa
+            float my = 31 - 19 * up;
+            var fur = Color.FromArgb(78, 66, 62);
+            var st = g.Save();
+            g.SetClip(new RectangleF(0, 0, 38, 31.5f));
+            // worek na plecach
+            using (var b = new SolidBrush(Color.FromArgb(185, 150, 95))) g.FillEllipse(b, 21, my + 6, 11, 13);
+            using (var p = new Pen(Color.FromArgb(120, 90, 50), 0.6f)) g.DrawLine(p, 24, my + 7, 28, my + 5);
+            // tulow i glowa
+            using (var b = new LinearGradientBrush(new RectangleF(7, my - 1, 20, 26), Color.FromArgb(105, 90, 85), fur, 0f)) g.FillEllipse(b, 8, my, 18, 28);
+            using (var b = new SolidBrush(Color.FromArgb(225, 200, 190))) g.FillEllipse(b, 12.5f, my + 13, 9, 12);
+            using (var b = new SolidBrush(Color.FromArgb(245, 150, 165))) g.FillEllipse(b, 15, my + 6.6f, 4, 3);
+            using (var b = new SolidBrush(Color.Black)) { g.FillEllipse(b, 12.6f, my + 4, 1.5f, 1.5f); g.FillEllipse(b, 19.9f, my + 4, 1.5f, 1.5f); }
+            using (var p = new Pen(Color.FromArgb(200, 230, 230, 230), 0.3f)) { g.DrawLine(p, 14.5f, my + 8, 9, my + 7); g.DrawLine(p, 14.5f, my + 8.8f, 9, my + 10); g.DrawLine(p, 19.5f, my + 8, 25, my + 7); g.DrawLine(p, 19.5f, my + 8.8f, 25, my + 10); }
+            // slomkowy kapelusz
+            using (var b = new SolidBrush(Color.FromArgb(225, 195, 110))) { g.FillEllipse(b, 6.5f, my + 0.4f, 21, 4); g.FillPie(b, 11, my - 4.5f, 12, 11, 180, 180); }
+            using (var b = new SolidBrush(Color.FromArgb(200, 50, 55))) g.FillRectangle(b, 11.4f, my - 0.4f, 11.2f, 1.3f);
+            // lapki
+            using (var b = new SolidBrush(Color.FromArgb(240, 185, 180))) { g.FillEllipse(b, 6, my + 14, 5, 3.4f); g.FillEllipse(b, 23, my + 14, 5, 3.4f); }
+            g.Restore(st);
+            // kopiec
+            using (var b = new LinearGradientBrush(new RectangleF(1, 27, 36, 10), Color.FromArgb(135, 90, 50), Color.FromArgb(66, 42, 24), 90f)) g.FillPie(b, 2, 28, 34, 16, 180, 180);
+            // tabliczka z cena
+            if (up > 0.9f && !Sold)
+            {
+                using (var b = new SolidBrush(Color.FromArgb(240, 235, 215, 170))) g.FillRectangle(b, 26, 16, 12, 8);
+                using (var p = new Pen(Color.FromArgb(120, 80, 40), 0.5f)) { g.DrawRectangle(p, 26, 16, 12, 8); g.DrawLine(p, 32, 24, 32, 30); }
+                ItemArt.Draw(g, "moneta", new RectangleF(26.6f, 17, 5.6f, 5.6f));
+                using (var f = new Font("Segoe UI", 5.2f, FontStyle.Bold, GraphicsUnit.Pixel)) using (var b = new SolidBrush(Color.FromArgb(60, 35, 15))) g.DrawString(Price.ToString(), f, b, 31.2f, 16.2f);
+            }
+        }
+    }
+
+    // ------------------------------------------------- ptak: przylatuje, dziobie i odlatuje
+    class Bird : AlphaForm
+    {
+        public static Bird Current;
+        readonly int k, floor; readonly Bitmap bmp; readonly Timer timer;
+        double x, y; readonly int target, dir; int state, frame, peck;      // 0 leci, 1 dziobie, 2 odlatuje
+        public bool Reward;
+        public bool Landed { get { return state == 1; } }
+        public int CX { get { return (int)x; } }
+        public int Floor { get { return floor; } }
+
+        public Bird(int k, Random r)
+        {
+            this.k = k; Text = "ptak";
+            var wa = Screen.PrimaryScreen.WorkingArea;
+            floor = wa.Bottom;
+            dir = r.Next(2) == 0 ? 1 : -1;
+            target = wa.Left + wa.Width / 5 + r.Next(wa.Width * 3 / 5);
+            x = dir > 0 ? wa.Left - 30 * k : wa.Right + 30 * k; y = wa.Bottom - wa.Height * 0.45;
+            bmp = new Bitmap(22 * k, 16 * k, PixelFormat.Format32bppArgb);
+            timer = new Timer { Interval = 50 };
+            timer.Tick += (s, e) => Step();
+            Current = this;
+            FormClosed += (s, e) => { timer.Stop(); if (Current == this) Current = null; };
+        }
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
+        public void Start() { Show(); PaintBird(); timer.Start(); }
+        public void Scare() { if (state == 1) state = 2; }
+
+        void Step()
+        {
+            frame++;
+            if (state == 0)
+            {
+                double dx = target - x, dy = floor - y, d = Math.Sqrt(dx * dx + dy * dy), sp = 3.2 * k;
+                if (d < sp) { x = target; y = floor; state = 1; peck = 0; }
+                else { x += dx / d * sp; y += dy / d * sp; }
+            }
+            else if (state == 1) { if (++peck > 280) { Reward = true; state = 2; } }
+            else
+            {
+                x += dir * 3.4 * k; y -= 1.7 * k;
+                var vs = SystemInformation.VirtualScreen;
+                if (y < vs.Top - 20 * k || x < vs.Left - 40 * k || x > vs.Right + 40 * k) { Close(); return; }
+            }
+            PaintBird();
+        }
+
+        void PaintBird()
+        {
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.Transparent);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.ScaleTransform(k, k);
+                if (dir < 0) { g.TranslateTransform(22, 0); g.ScaleTransform(-1, 1); }
+                bool fly = state != 1;
+                bool down = !fly && (peck / 6) % 3 == 0;                       // dziobie
+                var back = Color.FromArgb(120, 88, 60); var breast = Color.FromArgb(232, 110, 50);
+                if (!fly) using (var p = new Pen(Color.FromArgb(90, 60, 40), 0.5f)) { g.DrawLine(p, 10, 12, 9.5f, 15.6f); g.DrawLine(p, 12, 12, 12.5f, 15.6f); }
+                using (var b = new SolidBrush(back)) g.FillPolygon(b, new[] { new PointF(1, fly ? 8 : 6), new PointF(7, 8), new PointF(7, 10.5f) });     // ogon
+                using (var b = new SolidBrush(back)) g.FillEllipse(b, 5, 6, 11, 7.5f);
+                using (var b = new SolidBrush(breast)) g.FillEllipse(b, 9.5f, 8, 6.5f, 5.2f);
+                float hx = down ? 15 : 14, hy = down ? 8.5f : 3.5f;
+                using (var b = new SolidBrush(back)) g.FillEllipse(b, hx, hy, 5.5f, 5.2f);
+                using (var b = new SolidBrush(breast)) g.FillEllipse(b, hx + 1.6f, hy + 2.6f, 3.4f, 2.6f);
+                using (var b = new SolidBrush(Color.Black)) g.FillEllipse(b, hx + 3.2f, hy + 1.4f, 1.1f, 1.1f);
+                using (var b = new SolidBrush(Color.FromArgb(240, 190, 50))) g.FillPolygon(b, down ? new[] { new PointF(hx + 4, hy + 4), new PointF(hx + 5.5f, hy + 4), new PointF(hx + 5.6f, hy + 7) } : new[] { new PointF(hx + 5, hy + 2), new PointF(hx + 7.6f, hy + 3), new PointF(hx + 5, hy + 3.8f) });
+                using (var b = new SolidBrush(Color.FromArgb(92, 66, 44)))
+                {
+                    if (fly) { bool upw = (frame / 2) % 2 == 0; g.FillPolygon(b, upw ? new[] { new PointF(7, 8), new PointF(13, 8), new PointF(9, 0.5f) } : new[] { new PointF(7, 9), new PointF(13, 9), new PointF(8, 15.5f) }); }
+                    else g.FillEllipse(b, 6.5f, 7, 7, 4);
+                }
+            }
+            Draw(bmp, 255, (int)x - 11 * k, (int)y - 16 * k);
+        }
+    }
+
+    partial class Life
+    {
+        public static readonly string[] StockKinds = { "patyk", "kamień", "moneta", "kość", "nasiono", "wełna", "kryształ" };
+        public readonly Dictionary<string, int> Stock = new Dictionary<string, int>();
+        readonly Dictionary<IPet, string> carry = new Dictionary<IPet, string>();
+        readonly Dictionary<IPet, int> nextDig = new Dictionary<IPet, int>();
+        string wanted; int wantedUntil, forceDigAt, hutAt, plantAt, birdAt, moleAt, woolAt, quilAt;
+        bool worldStarted;
+        public bool TestEvents;           // test: ptak i handlarz od razu
+
+        public int Have(string kind) { int n; Stock.TryGetValue(kind, out n); return n; }
+        public void Give(string kind, int n) { Stock[kind] = Have(kind) + n; }
+        public bool Take(string kind, int n) { if (Have(kind) < n) return false; Stock[kind] = Have(kind) - n; return true; }
+        void Want(string kind, int now) { if (wanted != kind || now - wantedUntil > 0) Social.Log("potrzebny material: " + kind); wanted = kind; wantedUntil = now + 60000; }
+
+        IEnumerable<string> StockLines() { foreach (var kv in Stock) yield return "stock\t" + kv.Key + "\t" + kv.Value; }
+        public string StockText() { return string.Join("  ·  ", StockKinds.Where(s => Have(s) > 0).Select(s => s + " " + Have(s)).ToArray()); }
+
+        static bool OnFloor(IPet p)
+        {
+            var wa = Screen.FromPoint(new Point(p.CX, Math.Max(0, p.Feet - 1))).WorkingArea;
+            return Math.Abs(p.Feet - wa.Bottom) <= 8;
+        }
+
+        static readonly Dictionary<string, string> FindEmote = new Dictionary<string, string>
+            { { "patyk", "stick" }, { "kamień", "stone" }, { "moneta", "coin" }, { "kość", "bone" }, { "nasiono", "seed" }, { "kryształ", "gem" }, { "wełna", "star" } };
+
+        // ------------------------------------------------- kopanie
+        bool Dig(IPet p, int now)
+        {
+            if (!p.Free || !OnFloor(p)) return false;
+            if (!p.Play("bury")) { if (!p.Play("sniff")) p.Bop(); }
+            DirtMound.Put(p.CX + p.Facing * p.BodyWidth / 3, p.Feet, ScaleK);
+            Fun(p, 0.1);
+            string item;
+            int r = rnd.Next(100);
+            if (wanted != null && now - wantedUntil < 0 && rnd.Next(100) < 60) item = wanted;
+            else item = r < 28 ? "patyk" : r < 52 ? "kamień" : r < 72 ? "moneta" : r < 80 ? "kość" : r < 94 ? "nasiono" : "kryształ";
+            Later(1800, () =>
+            {
+                if (!p.Alive) { Give(item, 1); return; }
+                EmoteBubble.Show(p, FindEmote[item]);
+                if (item == "kryształ" || item == "kość") { p.Bop(); Cheer(p, 0.1); }
+                Social.Log("wykopal: " + Of(p).Name + " - " + item);
+                var chest = Find<Chest>();
+                if (chest != null && SameFloor(p, chest) && !errands.ContainsKey(p)) { carry[p] = item; GoTo(p, chest, Environment.TickCount); }      // zajety czyms innym odklada od razu
+                else Give(item, 1);
+            });
+            return true;
+        }
+
+        // zamiast kopac, zwierzak sadzi nasiono z zapasow (najwyzej trzy rosliny naraz)
+        bool TryPlant(IPet p, int now)
+        {
+            if (Have("nasiono") <= 0 || now - plantAt < 0 || !p.Free || !OnFloor(p)) return false;
+            if (Prop.All.Count(o => o is Plant && !o.IsDisposed) >= 3) return false;
+            // szuka wolnego kawalka ziemi: najpierw tuz przed soba, potem coraz dalej
+            var wa = Screen.FromPoint(new Point(p.CX, Math.Max(0, p.Feet - 1))).WorkingArea;
+            int x = 0; bool found = false;
+            for (int tries = 0; tries < 25 && !found; tries++)
+            {
+                x = tries == 0 ? p.CX + p.Facing * p.BodyWidth / 2 : p.CX + rnd.Next(-40 * tries, 40 * tries + 1);
+                x = Math.Max(wa.Left + 30 * ScaleK, Math.Min(wa.Right - 30 * ScaleK, x));
+                found = true;
+                foreach (var o in Prop.All) if (Math.Abs(o.CX - x) < o.PixW / 2 + 24 * ScaleK) { found = false; break; }
+            }
+            if (!found) return false;
+            Take("nasiono", 1);
+            plantAt = now + (NeedsFast ? 15000 : 3 * 60000);
+            if (!p.Play("bury")) p.Bop();
+            EmoteBubble.Show(p, "seed");
+            Later(1500, () => PlaceProp("roślina", x));
+            Social.Log("posadzil nasiono: " + Of(p).Name);
+            return true;
+        }
+
+        IPet FreePet(List<IPet> all, Func<IPet, bool> busy, int nearX)
+        {
+            IPet who = null; int best = int.MaxValue;
+            foreach (var p in all)
+            {
+                if (!p.Free || p.Sleeping || busy(p) || errands.ContainsKey(p) || !OnFloor(p)) continue;
+                int d = (nearX == int.MinValue ? 0 : Math.Abs(p.CX - nearX)) + rnd.Next(300);
+                if (d < best) { best = d; who = p; }
+            }
+            return who;
+        }
+
+        // ------------------------------------------------- rzeczy z tego pliku: co robi zwierzak, gdy do nich dojdzie
+        bool UseWorldProp(IPet p, Traits t, Prop o, int now)
+        {
+            var chest = o as Chest; var hut = o as Hut; var plant = o as Plant; var top = o as SpinTop; var mole = o as Mole;
+            if (chest != null)
+            {
+                string item;
+                if (!carry.TryGetValue(p, out item)) return true;
+                carry.Remove(p); Give(item, 1);
+                chest.Flash = 6; chest.Redraw();
+                Social.Log("wklada do skrzyni: " + t.Name + " - " + item + " (razem " + Have(item) + ")");
+            }
+            else if (hut != null)
+            {
+                if (hut.Done) { if (t.Tired > 0.25) { p.Doze(); EmoteBubble.Show(p, "zzz"); } return true; }
+                if (!Take(hut.NeedMaterial, 1)) return true;
+                string what = Hut.Steps[hut.Stage];
+                hut.Stage++; hut.Redraw();
+                if (!p.Play("bury")) p.Bop();
+                EmoteBubble.Show(p, "star");
+                Fun(p, 0.2); Cheer(p, 0.04);
+                Social.Log("domek: " + t.Name + " buduje: " + what + " (" + hut.Stage + "/" + Hut.Steps.Length + ")");
+                if (hut.Done)
+                {
+                    Tray("Domek gotowy! Zwierzaki będą w nim spać.");
+                    foreach (var q0 in World.Pets()) { var q = q0; if (q.Sleeping) continue; Cheer(q, 0.15); Later(500 + rnd.Next(900), () => { if (q.Alive && q.Free) { q.Bop(); EmoteBubble.Show(q, "heart"); } }); }
+                }
+            }
+            else if (plant != null)
+            {
+                if (plant.Fruit <= 0) return true;
+                plant.Fruit--; plant.Redraw();
+                p.Eat(); Feed(p, 0.6); Cheer(p, 0.05);
+                EmoteBubble.Show(p, "apple");
+                Social.Log("zrywa jablko z jablonki: " + t.Name);
+            }
+            else if (top != null)
+            {
+                top.Twirl(); p.Bop(); Fun(p, 0.4);
+                EmoteBubble.Show(p, "note");
+                Social.Log("kreci baczkiem: " + t.Name);
+            }
+            else if (mole != null) Buy(mole, p);
+            else return false;
+            return true;
+        }
+
+        // ------------------------------------------------- handlarz
+        public bool Buy(Mole m, IPet buyer)
+        {
+            if (m.Sold || m.IsDisposed) return false;
+            if (Have("moneta") < m.Price)
+            {
+                if (buyer == null) Tray("Za mało monet: " + m.Offer + " kosztuje " + m.Price + ", w skrzyni jest " + Have("moneta") + ".");
+                return false;
+            }
+            Take("moneta", m.Price); m.Sold = true;
+            switch (m.Offer)
+            {
+                case "nasiona": Give("nasiono", 2); break;
+                case "wełna": Give("wełna", 2); break;
+                case "bączek": var t = PlaceProp("bączek", m.CX + (m.CX > Screen.PrimaryScreen.WorkingArea.Left + 300 ? -1 : 1) * 40 * ScaleK) as SpinTop; if (t != null) t.Twirl(); break;
+                default:
+                    foreach (var p in World.Pets()) { Feed(p, 0.5); Cheer(p, 0.1); if (!p.Sleeping) EmoteBubble.Show(p, "heart"); }
+                    break;
+            }
+            if (buyer != null) { buyer.Bop(); EmoteBubble.Show(buyer, "coin"); }
+            Tray("Kupiono u kreta: " + m.Offer + " za " + m.Price + " monet.");
+            return true;
+        }
+
+        void SpawnMole(List<IPet> all)
+        {
+            var offers = new List<KeyValuePair<string, int>> { new KeyValuePair<string, int>("nasiona", 3), new KeyValuePair<string, int>("smakołyki", 4), new KeyValuePair<string, int>("wełna", 3) };
+            if (!HasProp("bączek")) { offers.Add(new KeyValuePair<string, int>("bączek", 6)); offers.Add(new KeyValuePair<string, int>("bączek", 6)); }
+            var o = offers[rnd.Next(offers.Count)];
+            var wa = Screen.PrimaryScreen.WorkingArea;
+            int cx = wa.Left + wa.Width / 2;
+            for (int tries = 0; tries < 30; tries++)
+            {
+                cx = wa.Left + 100 + rnd.Next(Math.Max(1, wa.Width - 200));
+                bool free = true;
+                foreach (var p in Prop.All) if (Math.Abs(p.CX - cx) < p.PixW / 2 + 70 * ScaleK) { free = false; break; }
+                if (free) break;
+            }
+            var m = new Mole(cx, ScaleK, o.Key, o.Value);
+            m.Start();
+            Tray("Przyszedł kret handlarz: " + o.Key + " za " + o.Value + " monet (macie " + Have("moneta") + "). Kliknij go, żeby kupić.");
+            foreach (var p in all) if (!p.Sleeping && p.Free && Math.Abs(p.CX - cx) < 900) { EmoteBubble.Show(p, "?"); p.FaceTo(Math.Sign(cx - p.CX)); }
+        }
+
+        // ------------------------------------------------- co sekunde
+        void WorldTick(List<IPet> all, int now, Func<IPet, bool> busy, double dt)
+        {
+            if (!worldStarted)
+            {
+                worldStarted = true;
+                if (Stock.Count == 0) { Give("patyk", 4); Give("kamień", 3); Give("moneta", 2); Give("nasiono", 1); }       // na dobry poczatek
+                birdAt = now + (TestEvents ? 12000 : (3 + rnd.Next(4)) * 60000);
+                moleAt = now + (TestEvents ? 25000 : (8 + rnd.Next(8)) * 60000);
+                woolAt = now + (NeedsFast ? 15000 : 6 * 60000);
+                plantAt = now + (NeedsFast ? 8000 : 60000);
+            }
+            // niesione rzeczy, ktore nie dotarly do skrzyni, i tak nie przepadaja
+            foreach (var kv in carry.ToList()) if (!errands.ContainsKey(kv.Key) || !kv.Key.Alive) { carry.Remove(kv.Key); Give(kv.Value, 1); }
+
+            // kopanie: z ciekawosci co kilka minut, a gdy brakuje materialu - od razu
+            foreach (var p in all)
+            {
+                int at;
+                var t = Of(p);
+                if (!nextDig.TryGetValue(p, out at)) { nextDig[p] = now + (NeedsFast ? 6000 + rnd.Next(10000) : 60000 + rnd.Next(180000)); continue; }
+                if (now - at < 0 || p.Sleeping || busy(p) || errands.ContainsKey(p)) continue;
+                if (TryPlant(p, now)) { nextDig[p] = now + (NeedsFast ? 10000 : 120000); continue; }
+                if (!Dig(p, now)) { nextDig[p] = now + 20000; continue; }
+                nextDig[p] = now + (NeedsFast ? 12000 + rnd.Next(10000) : (int)((180000 + rnd.Next(240000)) * (1.5 - t.Curious)));
+            }
+            if (wanted != null && now - wantedUntil < 0 && now - forceDigAt >= 0)
+            {
+                var p = FreePet(all, busy, int.MinValue);
+                if (p != null && Dig(p, now)) forceDigAt = now + (NeedsFast ? 5000 : 25000);
+            }
+
+            // welna od owcy, kocyk z welny
+            if (now - woolAt >= 0)
+            {
+                woolAt = now + (NeedsFast ? 20000 : 8 * 60000);
+                var sheep = all.FirstOrDefault(p => p.IsSheep && !p.Sleeping);
+                if (sheep != null) { Give("wełna", 1); EmoteBubble.Show(sheep, "star"); Social.Log("owca dala klebek welny (razem " + Have("wełna") + ")"); }
+            }
+            if (SelfCare[NCold] && Have("wełna") >= 3 && Find<Blanket>() == null && now - quilAt >= 0)
+            {
+                quilAt = now + 30000;
+                var p = FreePet(all, busy, int.MinValue);
+                if (p != null)
+                {
+                    Take("wełna", 3);
+                    if (!p.Play("bury")) p.Bop();
+                    PlaceProp("kocyk", p.CX + p.Facing * (p.BodyWidth / 2 + 24 * ScaleK));
+                    EmoteBubble.Show(p, "star");
+                    Social.Log("uszyl kocyk z welny: " + Of(p).Name);
+                }
+            }
+
+            HutTick(all, now, busy);
+
+            // baczek: kto patrzy, ten sie nie nudzi
+            var top = Find<SpinTop>();
+            if (top != null && top.Spin > 0)
+                foreach (var p in all) if (!p.Sleeping && SameFloor(p, top) && Math.Abs(p.CX - top.CX) < 500) Fun(p, dt / 60.0);
+
+            BirdTick(all, now, busy);
+
+            // kret handlarz
+            var mole = Find<Mole>();
+            if (mole == null && now - moleAt >= 0) { moleAt = now + (TestEvents ? 90000 : (30 + rnd.Next(25)) * 60000); SpawnMole(all); }
+            else if (mole != null && !mole.Sold && mole.Age > 200 && SelfCare[NBored] && Have("moneta") >= mole.Price && !errands.Values.Any(e => e.Target == mole))
+            {
+                // zwierzaki, ktore radza sobie same, same tez robia zakupy
+                var p = FreePet(all, busy, mole.CX);
+                if (p != null && SameFloor(p, mole)) GoTo(p, mole, now);
+            }
+        }
+
+        void HutTick(List<IPet> all, int now, Func<IPet, bool> busy)
+        {
+            var hut = Find<Hut>();
+            if (hut == null) return;
+            if (hut.Done)
+            {
+                int inside = 0;
+                foreach (var p in all) if (p.Sleeping && Math.Abs(p.Feet - hut.Bottom) <= 10 && Math.Abs(p.CX - hut.CX) < hut.DoorHalf) inside++;
+                if (inside != hut.Inside)
+                {
+                    if (inside > hut.Inside) { hut.ToTop(); Social.Log("spi w domku (zwierzakow: " + inside + ")"); }
+                    hut.Inside = inside; hut.Redraw();
+                }
+                return;
+            }
+            if (hut.Hurry) { hut.Hurry = false; hutAt = now; }
+            if (now - hutAt < 0 || errands.Values.Any(e => e.Target == hut)) return;
+            string mat = hut.NeedMaterial;
+            if (Have(mat) <= 0) { Want(mat, now); return; }
+            IPet who = null; int best = int.MaxValue;
+            foreach (var p in all)
+            {
+                if (!p.Free || p.Sleeping || busy(p) || errands.ContainsKey(p) || !SameFloor(p, hut)) continue;
+                int d = Math.Abs(p.CX - hut.CX) + rnd.Next(300);
+                if (d < best) { best = d; who = p; }
+            }
+            if (who == null) return;
+            hutAt = now + (NeedsFast ? 2000 : 8000 + rnd.Next(8000));
+            GoTo(who, hut, now);
+            EmoteBubble.Show(who, mat == "kamień" ? "stone" : "stick");
+        }
+
+        // cieplo w domku
+        bool InHut(IPet p)
+        {
+            var hut = Find<Hut>();
+            return hut != null && hut.Done && Math.Abs(p.Feet - hut.Bottom) <= 10 && Math.Abs(p.CX - hut.CX) < hut.DoorHalf;
+        }
+
+        void BirdTick(List<IPet> all, int now, Func<IPet, bool> busy)
+        {
+            var b = Bird.Current;
+            if (b == null)
+            {
+                if (now - birdAt < 0) return;
+                birdAt = now + (TestEvents ? 60000 : (12 + rnd.Next(14)) * 60000);
+                new Bird(ScaleK, rnd).Start();
+                Social.Log("przylecial ptak");
+                return;
+            }
+            if (b.Reward) { b.Reward = false; Give("nasiono", 1); Social.Log("ptak zostawil nasionko (razem " + Have("nasiono") + ")"); }
+            if (!b.Landed) return;
+            foreach (var p in all)
+            {
+                if (p.Sleeping || Math.Abs(p.Feet - b.Floor) > 10) continue;
+                int dx = b.CX - p.CX, d = Math.Abs(dx);
+                if (d < p.BodyWidth / 2 + 45 * ScaleK)
+                {
+                    b.Scare(); Fun(p, 0.25);
+                    EmoteBubble.Show(p, "!");
+                    Social.Log("sploszyl ptaka: " + Of(p).Name);
+                    return;
+                }
+                var t = Of(p);
+                if (d < 1000 && p.Free && !busy(p) && !errands.ContainsKey(p) && (t.Curious > 0.45 || IsCat(p)) && Cd(p, "ptak", now, 3000))
+                {
+                    if (IsCat(p)) p.WalkTowards(Math.Sign(dx)); else p.RunTowards(Math.Sign(dx));       // kot sie skrada, reszta biegnie
+                    if (Cd(p, "ptak-dymek", now, 30000)) EmoteBubble.Show(p, IsCat(p) ? "!" : "?");
+                }
+            }
+        }
+    }
+}
