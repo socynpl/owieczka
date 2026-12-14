@@ -938,7 +938,7 @@ namespace Owieczka
 
         void Birthdays(List<IPet> all, int now)
         {
-            if (now % 5000 > 200 || IdleSeconds() > 60) return;
+            if (!worldTimers.Due("birthday", now, 5000) || IdleSeconds() > 60) return;
             foreach (var p in all)
             {
                 var t = Of(p);

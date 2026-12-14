@@ -371,8 +371,14 @@ namespace Owieczka
         int globalSpeechUntil, questionCd = Environment.TickCount + rnd.Next(5, 21) * 60000;
 
         int forceMood, askHold; bool questionFast;
-        bool GlobalSpeechFree(int now) { return now - globalSpeechUntil >= 0; }
-        void MarkGlobalSpeech(int until) { globalSpeechUntil = until + (Talk >= 3 ? 20000 : Talk == 1 ? 120000 : 45000); }
+        bool haveSpeechDeadline;
+        bool GlobalSpeechFree(int now)
+        {
+            if (haveSpeechDeadline && unchecked(now-globalSpeechUntil)<0) return false;
+            haveSpeechDeadline=false;
+            return true;
+        }
+        void MarkGlobalSpeech(int until) { haveSpeechDeadline=true; globalSpeechUntil = until + (Talk >= 3 ? 20000 : Talk == 1 ? 120000 : 45000); }
 
         void QueueSay(IPet p, Mind m, string intent, double prio, string slotKey, string slotVal, bool thought)
         {
@@ -425,7 +431,7 @@ namespace Owieczka
         static bool MowAnim(IPet p, int ms) { var x = p as XmlPet; return x != null ? x.PlayFor("talk", ms) : p.Play("talk"); }
         bool Say(IPet p, Mind m, string intent, Dictionary<string, string> slots, bool thought, bool force)
         {
-            if (!SoulOn || Talk == 0 || Fullscreen || (!force && Quiet())) return false;
+            if (!SoulOn || Talk == 0 || IsFullNow() || (!force && Quiet())) return false;
             if (Supporting)
             {
                 if (!force && !Urgent(intent)) return false;
@@ -616,7 +622,9 @@ namespace Owieczka
                         btn = new[] { m.T.Name }.Concat(all.Where(o => o != p).OrderBy(x => rnd.Next()).Take(2).Select(o => Of(o).Name)).ToArray();
                         break;
                 }
-                m.LastQuestion = SoulNow; questionCd = now + (SoulSpeed > 1 ? 60000 : rnd.Next(10, 61) * 60000);       // nastepne pytanie za 10-60 minut MarkGlobalSpeech(now + 20000);
+                if (IsFullNow()) return;
+                m.LastQuestion = SoulNow; questionCd = now + (SoulSpeed > 1 ? 60000 : rnd.Next(10, 61) * 60000);
+                MarkGlobalSpeech(now + 20000);
                 m.Said++; m.LastSaidTick = now;
                 p.FaceTo(Math.Sign(Cursor.Position.X - p.CX) == 0 ? p.Facing : Math.Sign(Cursor.Position.X - p.CX));
                 Social.Log("dusza: PYTA " + m.T.Name + " [" + key + "]");

@@ -55,6 +55,28 @@ namespace Owieczka
                 page.Controls.Add(new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BackColor = Color.FromArgb(252, 250, 244), BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 10f) });
                 tabs.TabPages.Add(page);
             }
+            var inbox = new FlowLayoutPanel { Dock=DockStyle.Top, AutoSize=true, WrapContents=true };
+            var letters = new ComboBox { DropDownStyle=ComboBoxStyle.DropDownList, Width=220 };
+            var mark = new Button { Text="Oznacz jako przeczytany", AutoSize=true };
+            var unread = new List<Note2>();
+            Action update = () => {
+                letters.Items.Clear(); unread.Clear();
+                if (pet.Alive)
+                    foreach (var n in life.Unread(pet)) {
+                        unread.Add(n);
+                        letters.Items.Add(n.When.ToString("dd.MM HH:mm")+"  "+new string(n.Text.Take(28).ToArray()));
+                    }
+                mark.Enabled=unread.Count>0 && Life.SoulOn && !life.ProfileBlocked;
+                if (unread.Count>0) letters.SelectedIndex=0;
+            };
+            mark.Click += (s,e) => {
+                int i=letters.SelectedIndex;
+                if(i>=0 && pet.Alive) { life.MarkLetter(life.MindOf(pet),unread[i]); Fill(); update(); }
+            };
+            inbox.Controls.Add(letters); inbox.Controls.Add(mark);
+            tabs.TabPages[5].Controls.Add(inbox);
+            tabs.SelectedIndexChanged += (s,e) => { if(tabs.SelectedIndex==5) { Fill(); update(); } };
+            refresh.Click += (s,e) => update();
             Controls.Add(tabs); Controls.Add(top); Controls.Add(bottom);
             Fill();
         }
@@ -73,6 +95,18 @@ namespace Owieczka
 
     partial class Life
     {
+        internal IEnumerable<Note2> Unread(IPet p)
+        {
+            return MindOf(p).Letters.Where(n=>!n.Read).OrderByDescending(n=>n.When);
+        }
+        internal bool MarkLetter(Mind m, Note2 n)
+        {
+            if (!SoulOn || !soulStarted || ProfileBlocked || n.Read || !m.Letters.Contains(n)) return false;
+            n.Read=true;
+            if (SoulSave()) return true;
+            n.Read=false;
+            return false;
+        }
         static string Bar10(double v) { int n = Math.Max(0, Math.Min(10, (int)Math.Round(v * 10))); return new string('█', n) + new string('░', 10 - n); }
         static string SourceText(Mind m, Episode e)
         {

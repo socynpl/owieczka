@@ -165,7 +165,7 @@ namespace Owieczka
         }
         static void OpenBubble(IPet p,string text,bool thought,string[] buttons,Action<string> onAnswer,bool support)
         {
-            if (p == null || !p.Alive) return;
+            if (p == null || !p.Alive || Life.IsFullNow()) return;
             SpeechBubble old;
             if (active.TryGetValue(p, out old) && !old.IsDisposed)
             {

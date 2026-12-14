@@ -16,3 +16,9 @@ owieczka-dzienniki.txt
 
 # pliki tymczasowe Pythona
 __pycache__/
+# sumy i znacznik zapisu profilu oraz profile testowe (prywatne)
+owieczka-pamiec.txt.*
+owieczka-dusze*.txt.*
+owieczka-dzienniki.txt.*
+profil-test/
+profil-narzedzi/

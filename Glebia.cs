@@ -12,7 +12,7 @@ namespace Owieczka
         public class Strona { public Prop Przedmiot; public bool Za; public int Od; public string Powod; }
         readonly Dictionary<IPet, Strona> strony = new Dictionary<IPet, Strona>();
         readonly Dictionary<string, bool> nawyk = new Dictionary<string, bool>();      // "imie|rodzaj" -> ostatnio za
-        int glebiaAt, strachAt, logGlebiaAt;
+        int glebiaAt = Environment.TickCount, strachAt = unchecked(Environment.TickCount-20000), logGlebiaAt = Environment.TickCount;
         bool glebiaHooked;
 
         // co zwierzak wie o swoim polozeniu

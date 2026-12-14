@@ -74,7 +74,7 @@ namespace Owieczka
         readonly Dictionary<IPet, int> nextTrick = new Dictionary<IPet, int>();
         readonly Dictionary<IPet, Stash> stashes = new Dictionary<IPet, Stash>();
         readonly Dictionary<IPet, int> bedUntil = new Dictionary<IPet, int>();
-        int needsAt, lullabyAt;
+        int needsAt, lullabyAt = Environment.TickCount;
         string favSongSeen = "";
 
         static readonly string[] Tricks = { "bop", "turn", "wave", "stomp" };
@@ -128,13 +128,14 @@ namespace Owieczka
         // ------------------------------------------------- co sekunde
         void NeedsTick(List<IPet> all, int now, Func<IPet, bool> busy)
         {
-            if (now - needsAt < 1000) return;
+            if (!worldTimers.Due("needsAt",now,1000)) return;
             double dt = needsAt == 0 ? 1 : Math.Min(5, (now - needsAt) / 1000.0);
             needsAt = now;
             LullabyTick(all, now, busy);
             FavSongTick(all, now, busy);
             RestoreProps();                  // zapisane rzeczy wracaja zawsze, takze gdy potrzeby sa wylaczone
             if (!NeedsOn) return;
+            ProsbyTick(all, now);            // prosby o brakujace rzeczy (ognisko, miski, lozko...)
             double sp = NeedsFast ? 40 : 1;
             int snow = SnowOverlay.Level;
             foreach (var p in all)

@@ -18,7 +18,7 @@ namespace OwieczkaSetup
     static class Program
     {
         public const string AppName = "Owieczka";
-        public const string Version = "1.5";
+        public const string Version = "1.6";
         public const string UninstKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Owieczka";
         public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -111,10 +111,46 @@ namespace OwieczkaSetup
                 }
             }
         }
+        internal static string ContentHash(string path)
+        {
+            using (var stream=File.OpenRead(path))
+            using (var hash=System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(hash.ComputeHash(stream));
+        }
+        internal static string PutFile(string dir,string rel,Stream src,string previous)
+        {
+            string target=SafeFile(dir,rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            string tmp=target+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try
+            {
+                using (var f=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write)) { src.CopyTo(f); f.Flush(true); }
+                string hash=ContentHash(tmp);
+                if (File.Exists(target))
+                {
+                    string actual=ContentHash(target);
+                    if (actual==hash) return hash;
+                    string root=rel.Replace('\\','/').Split('/')[0].ToLowerInvariant();
+                    if ((root=="muzyka" || root=="dzwieki" || root=="brzmienia") && actual!=previous)
+                    {
+                        string side=SafeFile(dir,rel+".nowa-"+hash.Replace("-","").Substring(0,12));
+                        if (!File.Exists(side)) File.Move(tmp,side);
+                        else if (ContentHash(side)!=hash) throw new IOException("Konflikt kopii nowego utworu.");
+                        return null;
+                    }
+                    File.Replace(tmp,target,null);
+                }
+                else File.Move(tmp,target);
+                return hash;
+            }
+            finally { if (File.Exists(tmp)) File.Delete(tmp); }
+        }
         internal static void CopyProfile(string from, string to)
         {
             if (Same(from, to)) return;
-            var files = new[] { "owieczka-pamiec.txt", "owieczka-dusze.txt", "owieczka-dzienniki.txt" };
+            if (File.Exists(SafeFile(from,"owieczka-pamiec.txt.pending")) || File.Exists(SafeFile(to,"owieczka-pamiec.txt.pending")))
+                throw new IOException("Dokończ odzyskiwanie profilu w Owieczce przed migracją.");
+            var files = new[] { "owieczka-pamiec.txt", "owieczka-dusze.txt", "owieczka-dzienniki.txt", "owieczka-pamiec.txt.sha256" };
             if (files.Any(n => File.Exists(SafeFile(to,n)))) throw new IOException("W miejscu docelowym istnieje już profil.");
             if (!File.Exists(SafeFile(from,files[0]))) throw new IOException("Brak pamięci źródłowej.");
             var stage = SafeFile(to, ".profil-" + Guid.NewGuid().ToString("N"));
@@ -278,17 +314,34 @@ namespace OwieczkaSetup
                     string line;
                     while ((line = rd.ReadLine()) != null) { var f = line.Split('\t'); if (f.Length == 2) list.Add(f); }
                 }
+                string ownership=Program.SafeFile(dir,".owieczka-pakiet.sha256");
+                var previous=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+                if (File.Exists(ownership))
+                    foreach(string line in File.ReadAllLines(ownership))
+                    {
+                        var pair=line.Split('\t');
+                        if(pair.Length==2) previous[pair[1]]=pair[0];
+                    }
+                var current=new List<string>();
+                int conflicts=0;
                 bar.Maximum = list.Count + 3;
                 foreach (var it in list)
                 {
                     string n = it[0], rel = it[1].Replace('/', Path.DirectorySeparatorChar);
-                    string dst = Program.SafeFile(dir, rel);
                     status.Text = "Kopiuję: " + rel; status.Refresh();
-                    Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                    string before; previous.TryGetValue(rel,out before);
                     using (var src = asm.GetManifestResourceStream(n))
-                    using (var f = File.Create(dst)) src.CopyTo(f);
+                    {
+                        string h=Program.PutFile(dir,rel,src,before);
+                        if(h==null) conflicts++;
+                        else current.Add(h+"\t"+rel);
+                    }
                     bar.Value++;
                 }
+                using (var data=new MemoryStream(System.Text.Encoding.UTF8.GetBytes(string.Join("\r\n",current.ToArray()))))
+                    Program.PutFile(dir,".owieczka-pakiet.sha256",data,null);
+                if (conflicts>0 && !quiet)
+                    MessageBox.Show("Zachowano własne pliki audio ("+conflicts+"). Wersje z pakietu mają dopisek .nowa-…");
                 // 4. uninstaller = this exe
                 string uninst = Path.Combine(dir, "Odinstaluj.exe");
                 if (!string.Equals(Application.ExecutablePath, uninst, StringComparison.OrdinalIgnoreCase)) File.Copy(Application.ExecutablePath, uninst, true);

@@ -368,6 +368,16 @@ namespace Owieczka
 
         public bool SoulSave()
         {
+            if (ProfileBlocked) return false;
+            if (Host is SheepApp && soulStarted && SoulOn)
+            {
+                ((SheepApp)Host).SaveAll();
+                return !ProfileBlocked;
+            }
+            return SaveSoulData(null);
+        }
+        bool SaveSoulData(List<string> main)
+        {
             string path = SoulPath("owieczka-dusze");
             if (ProfileBlocked) return false;
             if (path == null || !soulStarted || !SoulOn) return true;
@@ -379,7 +389,7 @@ namespace Owieczka
                 if (speechStartDone) L.Add("user\tmowa_start\t1");          // startowe poziomy mowy juz rozdane
                 foreach (var kv in UserTopics) L.Add("user\ttemat\t" + kv.Key + "\t" + kv.Value);
                 for (int w = 0; w < 2; w++) L.Add("user\thist\t" + w + "\t" + string.Join(";", arriveHist[w].Select(x => x.ToString()).ToArray()));
-                foreach (var m in minds.Values.Concat(loadedMinds.Where(x => x.ArchLine != "" || saved.Any(sv => sv.T.Id == x.Id || sv.T.Name == x.Name))))
+                foreach (var m in minds.Values.Concat(loadedMinds))
                 {
                     if (m.T != null && m.ArchLine == "") m.LastSeen = DateTime.Now;
                     L.Add(string.Join("\t", new[] { "mind", m.Id, Cl(m.T != null ? m.T.Name : m.Name), S(m.Stress), S(m.Warmth), S(m.Vigor), S(m.Focus), S(m.Trust), m.Petted.ToString(), m.Asked.ToString(),
@@ -408,22 +418,108 @@ namespace Owieczka
                     soulBackupDay = today;
                     if (File.GetLastWriteTime(path).Date < DateTime.Today) File.Copy(path, SoulPath("owieczka-dusze-wczoraj"), true);
                 }
-                WriteSafe(path, L);
-                WriteSafe(SoulPath("owieczka-dzienniki"), N);
+                CommitProfile(main, L, N);
             }
             catch (Exception ex) { BlockProfile(path, 0, ex); return false; }
             return true;
         }
 
-        internal static void WriteSafe(string path, List<string> lines)
+        // Dziennik wycofania dla trzech dotychczasowych nazw i sum kontrolnych.
+        static string[] ProfileFiles()
         {
-            string tmp = path + ".tmp";
-            File.WriteAllLines(tmp, lines);
-            if (!File.Exists(path)) File.Move(tmp,path);
-            else {
-                if (!File.Exists(path+".original")) File.Copy(path,path+".original");
-                File.Replace(tmp,path,path+".bak");
+            return new[] { SavePath, SoulPath("owieczka-dusze"), SoulPath("owieczka-dzienniki"), SavePath + ".sha256" };
+        }
+        static string Fingerprint(string file)
+        {
+            if (Directory.Exists(file)) throw new IOException("Folder zamiast pliku profilu");
+            if (!File.Exists(file)) return "-";
+            using (var stream = File.OpenRead(file))
+            using (var hash = System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(hash.ComputeHash(stream)).Replace("-", "");
+        }
+        static void Publish(string from, string to)
+        {
+            if (File.Exists(to)) File.Replace(from,to,null);
+            else File.Move(from,to);
+        }
+        static void Stage(string file, IEnumerable<string> lines)
+        {
+            using (var stream = new FileStream(file,FileMode.Create,FileAccess.Write,FileShare.None))
+            using (var writer = new StreamWriter(stream,new System.Text.UTF8Encoding(false,true)))
+            {
+                foreach (string line in lines) writer.WriteLine(line);
+                writer.Flush();
+                stream.Flush(true);
             }
+        }
+        static void VerifyProfile()
+        {
+            var f=ProfileFiles();
+            if (File.Exists(f[1]) != File.Exists(f[2])) throw new InvalidDataException("Niepełna para dusze/dzienniki");
+            if (File.Exists(f[3]) && !File.ReadAllLines(f[3]).SequenceEqual(f.Take(3).Select(Fingerprint)))
+                throw new InvalidDataException("Niespójny zestaw profilu");
+        }
+        static void RecoverProfile()
+        {
+            string marker=SavePath+".pending";
+            if (!File.Exists(marker)) return;
+            var files=ProfileFiles();
+            string[] info=File.ReadAllLines(marker);
+            if (info.Length!=8) throw new InvalidDataException("Niekompletny dziennik zapisu");
+            // Najpierw sprawdź wszystkie kopie. Możliwa jest też przerwa w trakcie wycofywania.
+            for(int i=0;i<4;i++)
+            {
+                string cur=Fingerprint(files[i]);
+                if (cur!=info[i] && cur!=info[4+i]) throw new InvalidDataException("Plik zmieniony zewnętrznie");
+                if (info[i]!="-" && Fingerprint(files[i]+".bak")!=info[i]) throw new InvalidDataException("Niespójna kopia");
+            }
+            for(int i=0;i<4;i++)
+            {
+                string p=files[i];
+                if (Fingerprint(p)==info[i]) continue;
+                if (info[i]=="-") File.Delete(p); // powstał w niezatwierdzonej transakcji i zgadza się jego SHA
+                else { File.Copy(p+".bak", p+".restore",true); Publish(p+".restore",p); }
+            }
+            if (!files.Select(Fingerprint).SequenceEqual(info.Take(4))) throw new IOException("Wycofanie niepełne");
+            File.Delete(marker);
+        }
+        static void CommitProfile(List<string> main,List<string> mindsData,List<string> notes)
+        {
+            RecoverProfile();
+            VerifyProfile();
+            var files=ProfileFiles();
+            string marker=SavePath+".pending";
+            var old=files.Select(Fingerprint).ToArray();
+            var next=(string[])old.Clone();
+            var data=new List<string>[] { main, mindsData, notes, null };
+            for(int i=0;i<4;i++)
+            {
+                // Bez istniejącego pliku głównego sam eksport dusz zachowuje zgodność ze starszym formatem.
+                if (i==3 && next[0]!="-") data[3]=next.Take(3).ToList();
+                if (data[i]==null) continue;
+                string tmp=files[i]+".tmp";
+                Stage(tmp,data[i]);
+                if (!File.ReadAllLines(tmp).SequenceEqual(data[i])) throw new InvalidDataException("Weryfikacja zapisu");
+                next[i]=Fingerprint(tmp);
+            }
+            for(int i=0;i<4;i++)
+            {
+                if (old[i]=="-") continue;
+                string p=files[i];
+                if (!File.Exists(p+".original")) File.Copy(p,p+".original");
+                File.Copy(p,p+".bak",true);
+                if (Fingerprint(p+".bak")!=old[i]) throw new IOException("Kopia zmieniona");
+            }
+            Stage(marker+".tmp",old.Concat(next));
+            File.Move(marker+".tmp",marker);
+            try
+            {
+                for(int i=0;i<4;i++)
+                    if (data[i]!=null) Publish(files[i]+".tmp",files[i]);
+                if (!files.Select(Fingerprint).SequenceEqual(next)) throw new IOException("Zapis niekompletny");
+                File.Delete(marker);
+            }
+            catch { RecoverProfile(); throw; }
         }
 
         static string EpiLine(Mind m, string list, Episode e)
@@ -444,16 +540,25 @@ namespace Owieczka
             int row = 0;
             try
             {
+                RecoverProfile();
+                VerifyProfile();
                 var by = new Dictionary<string, Mind>();
+                var seenPsy = new HashSet<string>();
                 foreach (string file in new[] { path, SoulPath("owieczka-dzienniki") })
                 {
                     currentFile = file; row = 0;
                     if (!File.Exists(file)) continue;
                     if (new FileInfo(file).Length == 0) throw new InvalidDataException();
-                    foreach (var line in File.ReadAllLines(file))
+                    var rows = File.ReadAllLines(file);
+                    if (rows.Length == 0 || (rows[0].StartsWith("v\t") && !rows.Skip(1).Any(x => !string.IsNullOrWhiteSpace(x)))) throw new InvalidDataException();
+                    foreach (var line in rows)
                     {
                         var f = line.Split('\t');
                         row++;
+                        if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#")) continue;
+                        if (f[0]=="v") { if (f.Length!=2 || (file==path ? !new[]{"1","2","3"}.Contains(f[1]) : !new[]{"1","2"}.Contains(f[1]))) throw new InvalidDataException(); continue; }
+                        if ((file==path)==(f[0]=="note")) throw new InvalidDataException();
+                        if (f[0]=="psy" && (f.Length!=3 || !seenPsy.Add(f[1]))) throw new InvalidDataException();
                         if ((f[0] == "mind" && (f.Length < 38 || f[1].Length == 0 || by.ContainsKey(f[1]))) ||
                             (f[0] == "note" && (f.Length < 6 || !by.ContainsKey(f[1]))))
                             throw new InvalidDataException();
@@ -482,7 +587,7 @@ namespace Owieczka
                             m.Rituals.AddRange(Sp(f[30])); m.UserWords.AddRange(Sp(f[34]));
                             by[m.Id] = m; loadedMinds.Add(m);
                         }
-                        else if (m == null) continue;
+                        else if (m == null) throw new InvalidDataException();
                         else if (f[0]=="psy" && f.Length==3) Psy.Decode(m,f[2]);
                         else if (f[0] == "arch" && f.Length >= 4) m.ArchLine = string.Join("\t", f.Skip(2).ToArray());
                         else if (f[0] == "epi" && f.Length >= 18)
@@ -507,9 +612,11 @@ namespace Owieczka
                         else if (f[0] == "goal" && f.Length >= 6) m.Goals.Add(new Goal { Kind = f[2], Target = f[3], Weight = D(f[4]), Created = PD(f[5]), Tries = f.Length > 6 ? int.Parse(f[6]) : 0 });
                         else if (f[0] == "note" && f.Length >= 6)
                         {
+                            if (!new[]{"D","L","S"}.Contains(f[2]) || (f[4]!="0" && f[4]!="1")) throw new InvalidDataException();
                             var n = new Note2 { When = PD(f[3]), Read = f[4] == "1", Text = f[5] };
                             (f[2] == "D" ? m.Diary : f[2] == "L" ? m.Letters : m.Dreams).Add(n);
                         }
+                        else throw new InvalidDataException();
                     }
                 }
                 soulHadMinds = loadedMinds.Count > 0;

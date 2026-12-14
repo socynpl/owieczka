@@ -121,6 +121,14 @@ namespace Owieczka
             Scarf = Math.Max(0, Math.Min(ScarfNames.Length - 1, idx));
             ScarfPrefs[Title] = Scarf;
             var nb = (Bitmap)origSheet.Clone();
+            RecolorScarf(nb, Scarf);
+            Sheet = nb;
+            ClearFrames();          // stare klatki zostaja u zwierzakow do najblizszej zmiany klatki
+        }
+
+        // maluje turkusowy szalik na bitmapie na wybrany kolor (tez rysunki spoza arkusza, np. sen w lozku)
+        public static void RecolorScarf(Bitmap nb, int Scarf)
+        {
             if (Scarf > 0)
             {
                 var rect = new Rectangle(0, 0, nb.Width, nb.Height);
@@ -144,8 +152,6 @@ namespace Owieczka
                 System.Runtime.InteropServices.Marshal.Copy(px, 0, bd.Scan0, px.Length);
                 nb.UnlockBits(bd);
             }
-            Sheet = nb;
-            ClearFrames();          // stare klatki zostaja u zwierzakow do najblizszej zmiany klatki
         }
         int topInset = -1;
 

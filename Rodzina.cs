@@ -23,7 +23,7 @@ namespace Owieczka
         public static int WaitTestMs;            // scena testowa: krotkie oczekiwanie
         public static int WaitMs { get { return WaitTestMs > 0 ? WaitTestMs : Fast ? 40000 : 12 * 60000; } }
 
-        class Expect { public string Mother, Father; public int Until; public bool Slowed; public int NextSign; }
+        class Expect { public string Mother, Father; public int Until; public bool Slowed; public int NextSign = Environment.TickCount; }
 
         readonly HashSet<string> couples = new HashSet<string>();
         readonly Dictionary<string, int> wooed = new Dictionary<string, int>();      // ile prezentow / serenad przyjeto
@@ -256,7 +256,7 @@ namespace Owieczka
         void FamilyTick(List<IPet> all, int now, Func<IPet, bool> busy)
         {
             GlebiaTick(all, now, busy);                 // przed czy za przedmiotem: co 150 ms
-            if (now - famAt < 1000) return;
+            if (!worldTimers.Due("famAt",now,1000)) return;
             famAt = now;
             foreach (var e in expecting.Values.ToList())
             {

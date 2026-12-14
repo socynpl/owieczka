@@ -131,6 +131,7 @@ namespace Owieczka
             if (Life.SavePath == null) Life.SavePath = Life.ProfilePath(Application.StartupPath, args);
             Neon.Init(k);
             social.Life.Load();
+            if (Life.IsDiagnostic(args)) Life.WatchApps = false;
             if (Array.IndexOf(args, "--dusza-bol") >= 0)
             {
                 // test: po 35 s pierwszy zwierzak "obrywa" (bol), drugi zaczyna cierpiec
@@ -839,7 +840,8 @@ namespace Owieczka
                 if (social.Life.ProfileBlocked) return;
                 try
                 {
-                    string flags = "--po-zmianie" + (Life.SoulSpeed != 1 ? " --dusza-test" : "");
+                    string flags = "--po-zmianie" + (Life.SoulSpeed != 1 ? " --dusza-test" :
+                        !string.Equals(Path.GetDirectoryName(Life.SavePath), Application.StartupPath, StringComparison.OrdinalIgnoreCase) ? " --profil-test" : "");
                     if (System.Diagnostics.Process.Start(Application.ExecutablePath, flags) == null) return;
                 }
                 catch (Exception ex) { MessageBox.Show(ex.Message, "Nie udało się uruchomić ponownie"); return; }
@@ -1031,7 +1033,7 @@ namespace Owieczka
         public void Quit()
         {
             social.Life.Save(LivePets());
-            social.Life.SoulSave();
+            // Save commits both memory and the active soul in a single transaction.
             Life.Quitting = true;
             XmasMusic.Shutdown();
             tray.Visible = false;
@@ -1121,23 +1123,24 @@ namespace Owieczka
             }
             if (Array.IndexOf(args, "--apples") >= 0) Life.DemoApples = true;
             if (Array.IndexOf(args, "--siku") >= 0) Life.PottyFast = true;
+            if (Array.IndexOf(args, "--prosby") >= 0) { Life.ProsbyTest = true; Life.NeedsFast = true; }
             if (Array.IndexOf(args, "--fast") >= 0) { Life.Fast = true; Life.GrowMs = 60000; }
             if (Array.IndexOf(args, "--visual") >= 0) LedgeMap.UseVisual = true;
             if (Array.IndexOf(args, "--elements") >= 0) LedgeMap.UseElements = true;
-            if (Array.IndexOf(args, "--log") >= 0) Social.LogPath = Path.Combine(Application.StartupPath, "owieczka-log.txt");
+            if (Array.IndexOf(args, "--dusza-test") >= 0) Life.SoulSpeed = 720;
             if (args.Length == 2 && args[0] == "--lampki-arkusz") { Lights.Scale = 1; Lights.SaveSheet(args[1]); return; }
             AppDomain.CurrentDomain.UnhandledException += (o, e) => { try { File.AppendAllText(Path.Combine(Application.StartupPath, "owieczka-blad.txt"), DateTime.Now + "\r\n" + e.ExceptionObject + "\r\n\r\n"); } catch (Exception) { } };
             Native.SetProcessDPIAware();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            if (Array.IndexOf(args, "--ukryty") >= 0 || Array.IndexOf(args, "--katalog") >= 0 || Array.IndexOf(args, "--czapki-arkusz") >= 0)
+            if (Array.IndexOf(args, "--ukryty") >= 0 || Array.IndexOf(args, "--cicho") >= 0 || Array.IndexOf(args, "--katalog") >= 0 || Array.IndexOf(args, "--czapki-arkusz") >= 0)
             {
                 SheepApp.Hidden = true;
                 try { waveOutSetVolume(IntPtr.Zero, 0); } catch (Exception) { }     // glosnosc tego programu w mikserze = 0
             }
             Life.SavePath = Life.ProfilePath(Application.StartupPath, args);
             Directory.CreateDirectory(Path.GetDirectoryName(Life.SavePath));
-            if (Social.LogPath != null) Social.LogPath = Path.Combine(Path.GetDirectoryName(Life.SavePath), "owieczka-log.txt");
+            if (Array.IndexOf(args, "--log") >= 0) Social.LogPath = Path.Combine(Path.GetDirectoryName(Life.SavePath), "owieczka-log.txt");
             string key;
             using (var h = System.Security.Cryptography.SHA256.Create())
                 key = BitConverter.ToString(h.ComputeHash(System.Text.Encoding.UTF8.GetBytes(

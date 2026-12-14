@@ -43,7 +43,7 @@ namespace Owieczka
         public static readonly Dictionary<string, int> UserTopics = new Dictionary<string, int>();     // temat -> ile razy widziany (zapisywane)
         string scrTitle = "", scrTopic = "", scrSaidTitle = "";
         volatile string scrPage = ""; volatile bool pageBusy;
-        int scrTopicAt, scrSayAt, pageAt;
+        int scrTopicAt, scrSayAt = Environment.TickCount, pageAt;
 
         static string TopicAbout(string key) { foreach (var t in topics) if (t.Key == key) return t.About; return key; }
 

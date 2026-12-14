@@ -68,12 +68,16 @@ namespace Owieczka
         Func<bool> supportNight=()=>Night;
         Func<int> supportIdle=IdleSeconds;
         Action<IPet,string,string[],Action<string>> supportShow=SpeechBubble.ShowSupport;
-        static bool IsFullNow()
+        internal static bool IsFullNow()
         {
             IntPtr fg=GetForegroundWindow(); RC r;
             if (fg==IntPtr.Zero || IsShell(fg) || !GetWindowRect(fg,out r)) return false;
             var b=Screen.FromHandle(fg).Bounds;
-            return r.L<=b.Left && r.T<=b.Top && r.R>=b.Right && r.B>=b.Bottom;
+            return CoversScreen(b,r.L,r.T,r.R,r.B);
+        }
+        internal static bool CoversScreen(System.Drawing.Rectangle b,int l,int t,int r,int bottom)
+        {
+            return l<=b.Left && t<=b.Top && r>=b.Right && bottom>=b.Bottom;
         }
         bool Allowed(bool auto)
         {

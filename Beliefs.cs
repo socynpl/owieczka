@@ -173,7 +173,7 @@ namespace Owieczka
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RC r);
 
         bool soulAway, soulGreeted, fwSoulHooked;
-        int soulAwaySince, fwSoulAt, fwSoulSeen, appAt, workSince, roleAt;
+        int soulAwaySince, fwSoulAt, fwSoulSeen, appAt, workSince=Environment.TickCount, roleAt=Environment.TickCount;
         public static bool Fullscreen;
         readonly Clock worldTimers=new Clock(); string appCat = "";
         string nightDay = "";
@@ -294,14 +294,13 @@ namespace Owieczka
                 }
 
             // pelny ekran = cisza; rodzaj programu na wierzchu (tylko gdy wlaczone, tylko kategoria)
-            if (now - appAt > 15000)
+            if (worldTimers.Due("active-window",now,15000))
             {
                 appAt = now;
                 try
                 {
-                    IntPtr fg = GetForegroundWindow(); RC r;
-                    var scr = Screen.PrimaryScreen.Bounds;
-                    Fullscreen = fg != IntPtr.Zero && GetWindowRect(fg, out r) && r.L <= scr.Left && r.T <= scr.Top && r.R >= scr.Right && r.B >= scr.Bottom && !IsShell(fg);
+                    IntPtr fg = GetForegroundWindow();
+                    Fullscreen = IsFullNow();
                     string cat = "";
                     if (WatchApps && fg != IntPtr.Zero) cat = WatchScreen(fg, all, now);       // rodzaj programu, tytul okna i tresc strony (Watch.cs)
                     if (cat != appCat) { appCat = cat; workSince = now; }

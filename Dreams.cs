@@ -185,7 +185,7 @@ namespace Owieczka
         // ------------------------------------------------- listy: gdy program dzialal, a Ciebie dlugo nie bylo
         void LetterTick(List<IPet> all, int now)
         {
-            if (now - soulAwaySince < 20 * 60000 || now / 1000 % 30 != 0 || Envelope.Open.Count >= 2) return;
+            if (now - soulAwaySince < 20 * 60000 || !worldTimers.Due("letters", now, 30000) || Envelope.Open.Count >= 2) return;
             foreach (var p in all)
             {
                 var m = MindOf(p);

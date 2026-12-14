@@ -25,12 +25,12 @@ partial class Psy {
         try {
             var p=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Psy>(
                 System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(data)));
-            if(p==null || p.Answers==null || p.Used==null)return;
+            if(p==null || p.Answers==null || p.Used==null)throw new System.IO.InvalidDataException();
             m.Psy=p;
             m.LastQuestion=p.Asked.ToLocalTime();
             foreach(var x in p.Answers)m.AnswerAt[x.Key]=x.Value.ToLocalTime();
             foreach(var x in p.Used)m.Used[x.Key]=x.Value.ToLocalTime();
-        } catch(Exception ex){ Social.Log("Pominięto uszkodzony wpis psy "+ex.GetType().Name); }
+        } catch(Exception ex){ throw new System.IO.InvalidDataException("Uszkodzony wpis psy",ex); }
     }
 }
 }

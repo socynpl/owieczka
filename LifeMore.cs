@@ -15,11 +15,17 @@ namespace Owieczka
         public static IPetHost Host;
         public static string SavePath;
         internal bool ProfileBlocked { get; private set; }
+        internal static bool IsDiagnostic(string[] args)
+        {
+            string[] switches = { "--scena", "--prosby", "--koniec", "--ukryty", "--dusza-bol",
+                "--dusza-okno", "--dusza-etap", "--fast", "--droptest", "--zrzut-okien", "--na-plecy",
+                "--lab-zakladka", "--przejscia", "--pilki", "--deszcz-parasol", "--siku", "--apples",
+                "--katalog", "--czapki-arkusz", "--lab-pasek", "--animacje", "--wydarzenia", "--rakietka" };
+            return args.Any(x => switches.Contains(x) || x.EndsWith("-test", StringComparison.Ordinal));
+        }
         internal static string ProfilePath(string root, string[] args)
         {
-            if (Array.IndexOf(args, "--dusza-test") >= 0) root = Path.Combine(root, "profil-test");
-            else if (Array.IndexOf(args, "--katalog") >= 0 || Array.IndexOf(args, "--czapki-arkusz") >= 0 ||
-                     Array.IndexOf(args, "--lab-pasek") >= 0) root = Path.Combine(root, "profil-narzedzi");
+            if (IsDiagnostic(args)) root = Path.Combine(root, "profil-test", Guid.NewGuid().ToString("N"));
             return Path.Combine(root, "owieczka-pamiec.txt");
         }
         void BlockProfile(string file, int row, Exception ex)
@@ -45,19 +51,33 @@ namespace Owieczka
 
         public void Load()
         {
-            if (SavePath == null || ProfileBlocked || !File.Exists(SavePath)) return;
+            if (SavePath == null || ProfileBlocked) return;
             int row = 0;
             try
             {
+                RecoverProfile();
+                VerifyProfile();
+                if (!File.Exists(SavePath))
+                {
+                    if (File.Exists(SoulPath("owieczka-dusze"))) throw new InvalidDataException();
+                    return;
+                }
+                var seenIds = new HashSet<string>();
+                string[] tags = { "set", "prop", "stock", "bond", "pet", "para", "zaloty", "oczekuje", "lampki", "sznur" };
                 if (new FileInfo(SavePath).Length == 0) throw new InvalidDataException();
                 foreach (var line in File.ReadAllLines(SavePath))
                 {
                     var f = line.Split('\t');
                     row++;
-                    if (f[0] == "pet" && f.Length < 15) throw new InvalidDataException();
+                    if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#")) continue;
+                    if (!tags.Contains(f[0]) || f.Length < 3) throw new InvalidDataException();
+                    if (f[0] == "pet" && !new[]{15,16,17,25,27}.Contains(f.Length)) throw new InvalidDataException();
                     if (f[0] == "pet" && f.Length >= 15)
                     {
                         var t = ParsePet(f);
+                        if (string.IsNullOrWhiteSpace(t.Name) || string.IsNullOrWhiteSpace(t.Kind)) throw new InvalidDataException();
+                        if (string.IsNullOrWhiteSpace(t.Id)) t.Id = Guid.NewGuid().ToString("N").Substring(0,10);
+                        if (!seenIds.Add(t.Id)) throw new InvalidDataException();
                         Traits.Reserve(t.Name);
                         saved.Add(new Saved { T = t });
                     }
@@ -240,6 +260,7 @@ namespace Owieczka
                 var written = new HashSet<Traits>();
                 Action<string, Traits> petLine = (kind, t) =>
                 {
+                    if (string.IsNullOrWhiteSpace(t.Id)) t.Id = Guid.NewGuid().ToString("N").Substring(0,10);
                     written.Add(t);
                     lines.Add("pet\t" + PetLine(kind, t));
                 };
@@ -261,7 +282,8 @@ namespace Owieczka
                     }
                 foreach (var b in pendingBonds)                  // znajomosci, ktore jeszcze czekaja na swoich zwierzakow
                     lines.Add(string.Join("\t", new[] { "bond", b.Item1, b.Item2, S(b.Item3) }));
-                WriteSafe(SavePath, lines);
+                if (soulStarted && SoulOn) SaveSoulData(lines);
+                else CommitProfile(lines, null, null);
             }
             catch (Exception ex) { BlockProfile(SavePath, 0, ex); }
         }

@@ -87,6 +87,26 @@ namespace Owieczka
             catch { bm = null; }
         }
         public static bool Has(string n) { Load(); return bm != null && c.ContainsKey(n); }
+        static readonly Dictionary<string, Bitmap> scarfCache = new Dictionary<string, Bitmap>();
+        // poza zwierzaka w kolorze jego szalika (rysunki lozka maja szalik turkusowy)
+        public static bool DrawPet(Graphics g, string n, IPet p, float fx, float fy, float f)
+        {
+            var xp = p as XmlPet; int sc = xp != null && xp.Def.HasScarf ? xp.Def.Scarf : 0;
+            if (sc <= 0 || !Has(n)) return Draw(g, n, fx, fy, f);
+            var v = c[n]; Bitmap im; string key = n + "|" + sc;
+            if (!scarfCache.TryGetValue(key, out im))
+            {
+                im = new Bitmap((int)v[2], (int)v[3], System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                using (var gg = Graphics.FromImage(im)) gg.DrawImage(bm, new Rectangle(0, 0, im.Width, im.Height), new RectangleF(v[0], v[1], v[2], v[3]), GraphicsUnit.Pixel);
+                PetDef.RecolorScarf(im, sc);
+                scarfCache[key] = im;
+            }
+            var ip = g.InterpolationMode; var po = g.PixelOffsetMode;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.DrawImage(im, new RectangleF(fx + v[4] * f, fy + v[5] * f, v[2] / 2f * f, v[3] / 2f * f));
+            g.InterpolationMode = ip; g.PixelOffsetMode = po;
+            return true;
+        }
         // f = jednostki rysowania na piksel pola 1x; (fx, fy) = lewy gorny rog pola
         public static bool Draw(Graphics g, string n, float fx, float fy, float f)
         {
@@ -150,14 +170,15 @@ namespace Owieczka
     {
         const float FW = 170, FH = 195, OY = 35;          // pole rysowania: lozko 120 x 160 + miejsce na wspinaczke (prawo, gora)
         static readonly float[] creakDx = { -1.85f, 1.35f, 0 };
-        public IPet Top, Bottom, Climber;
+        public new IPet Top, Bottom;
+        public IPet Climber;
         int climbAt, creak;
         public Bunk(int cx, int k) : base("lozko", cx, (int)Math.Ceiling(FW * Blanket.PetScale / k), (int)Math.Ceiling(FH * Blanket.PetScale / k), k) { }
         public override int State { get { return 0; } set { } }
         protected override bool Animated { get { return Top != null || Bottom != null || Climber != null || creak > 0; } }
         protected override bool Smooth { get { return true; } }
         protected override int Interval { get { return 100; } }
-        float F { get { return LW / FW; } }
+        new float F { get { return LW / FW; } }
         int ScreenX(float fieldX) { return CX - PixW / 2 + (int)(fieldX * F * k); }
         public int BedCX { get { return ScreenX(53); } }
         public int LadderX { get { return ScreenX(110); } }
@@ -199,6 +220,7 @@ namespace Owieczka
                 if (top && !p.Sleeping && !p.Dragged) { if (!p.Play("land")) p.Bop(); }
             }
             Social.Log((top ? "zszedl z gornego lozka: " : "wstal z lozka: ") + p);
+            if (!IsDisposed) Redraw();          // bez tego zostaje stary obraz ze spiacym, choc zwierzak juz wyszedl
         }
 
         protected override void Step()
@@ -239,8 +261,8 @@ namespace Owieczka
                 g.MultiplyTransform(new Matrix(1, 0, -dx / 160f, 1, dx * f + dx * oy / 160f, 0));
             }
             Lozkowe.Draw(g, "lozko-tyl", 0, oy, f);
-            if (Top != null) Lozkowe.Draw(g, "poza-gora-" + Lozkowe.Species(Top), 0, oy, f);
-            if (Bottom != null) Lozkowe.Draw(g, "poza-dol-" + Lozkowe.Species(Bottom), 0, oy, f);
+            if (Top != null) Lozkowe.DrawPet(g, "poza-gora-" + Lozkowe.Species(Top), Top, 0, oy, f);
+            if (Bottom != null) Lozkowe.DrawPet(g, "poza-dol-" + Lozkowe.Species(Bottom), Bottom, 0, oy, f);
             string br = "-poruszony-0" + (1 + (frame / 4) % 2);
             Lozkowe.Draw(g, "lozko-kocyk-gora" + (Top != null ? br : "-odkryty"), 0, oy, f);
             Lozkowe.Draw(g, "lozko-kocyk-dol" + (Bottom != null ? br : "-odkryty"), 0, oy, f);
@@ -249,7 +271,7 @@ namespace Owieczka
             {
                 int n = (Environment.TickCount - climbAt) / 110;
                 float y = 58f - 4.25f * Math.Min(n, 19);           // start z lapami na podlodze (pole konczy sie na podlodze)
-                Lozkowe.Draw(g, "wspin-" + Lozkowe.Species(Climber) + "-" + ((n % 8) + 1).ToString("00"), 77.5f * f, oy + y * f, f);
+                Lozkowe.DrawPet(g, "wspin-" + Lozkowe.Species(Climber) + "-" + ((n % 8) + 1).ToString("00"), Climber, 77.5f * f, oy + y * f, f);
             }
             Lozkowe.Draw(g, "lozko-drabinka", 0, oy, f);
         }
@@ -265,8 +287,8 @@ namespace Owieczka
         // pragnienie (rosnie z czasem i po jedzeniu; bez miski z woda nikt nie marudzi), lozko dla zmeczonych
         void DomoweTick(List<IPet> all, int now, Func<IPet, bool> busy)
         {
-            if (now - domoweAt < 1000) return;
-            double dt = domoweAt == 0 ? 1 : (now - domoweAt) / 1000.0;
+            if (!worldTimers.Due("domoweAt",now,1000)) return;
+            double dt = domoweAt == 0 ? 1 : Math.Min(5,unchecked((uint)(now-domoweAt)) / 1000.0);
             domoweAt = now;
             var wb = Find<WaterBowl>(); var bunk = Find<Bunk>();
             int wait = NeedsFast ? 8000 : 60000;

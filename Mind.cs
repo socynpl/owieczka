@@ -78,7 +78,7 @@ namespace Owieczka
 
         // cele
         public readonly List<Goal> Goals = new List<Goal>();
-        public Goal Cur; public int CurUntil, GoalAt, WalkNudge;
+        public Goal Cur; public int CurUntil, GoalAt = Environment.TickCount, WalkNudge = Environment.TickCount;
         public string Side = ""; public int SideUntil;
         public string Dream = ""; public DateTime DreamSince; public readonly List<string> DreamsDone = new List<string>();
         public readonly Dictionary<string, Dictionary<string, double>> Ways = new Dictionary<string, Dictionary<string, double>>();
@@ -93,7 +93,7 @@ namespace Owieczka
 
         // jezyk
         public int Said, Voice = -1, Variant; public string FavWord = "";
-        public int LastSaidTick = -999999;
+        public int LastSaidTick = unchecked(Environment.TickCount-999999);
         public readonly Dictionary<string, DateTime> Used = new Dictionary<string, DateTime>();
         public readonly List<string> UserWords = new List<string>();
         public DateTime LastReflect = DateTime.MinValue, LastQuestion = DateTime.MinValue;
@@ -129,7 +129,7 @@ namespace Owieczka
         readonly List<Mind> loadedMinds = new List<Mind>();
         readonly Queue<string> logQueue = new Queue<string>();
         List<IPet> soulAll = new List<IPet>();
-        int soulTickAt, soulSaveAt = Environment.TickCount + 90000;
+        int soulTickAt;
         int lastSnow = -1; bool soulStarted; int soulStartAt;
 
         const int EThanks = 0, EContent = 1, EJoy = 2, EEnvy = 3, EAnger = 4, ESad = 5, EFear = 6, ECurious = 7, EShame = 8, EPride = 9, EMiss = 10, EPain = 11, ESuffer = 12;
@@ -443,7 +443,7 @@ namespace Owieczka
             SupportTick(all,now,busy);
             HerdTick(all, now, busy);
             SpeechTick(all, now);
-            if (now - soulSaveAt >= 0) { soulSaveAt = now + 180000; SoulSave(); }
+            // AutoSave in TickCore now commits the entire profile.
         }
 
         // ------------------------------------------------- ocena zdarzenia -> emocja
