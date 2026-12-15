@@ -1009,7 +1009,7 @@ namespace Owieczka
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
         public void SnapTo(int cx) { x = cx - W / 2; Render(); }
         public bool Veil;          // schowany (za krzaczkiem, w domku): rysowany przezroczyscie, ale dalej zyje
-        public int BathLift;       // w balii: obniza rysunek, by linia wody wypadla na poziomie wody
+        public int BathLift = 0;   // dawniej: obnizenie rysunku w balii; balia N27 sama rysuje kapiacego sie zwierzaka
         public new double Scale { get { return scale; } }
 
         bool StartAnim(int id, bool spawnChilds)

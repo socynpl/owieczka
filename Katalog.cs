@@ -1,4 +1,4 @@
-// Test: zapisuje do katalogu wszystkie grafiki rysowane w kodzie (przedmioty, lampki, ikonki, drobiazgi),
+﻿// Test: zapisuje do katalogu wszystkie grafiki rysowane w kodzie (przedmioty, lampki, ikonki, drobiazgi),
 // zeby zlozyc z nich katalog grafik (tools\katalog.py). Uruchomienie: Owieczka.exe --katalog KATALOG
 using System;
 using System.Collections.Generic;
@@ -122,6 +122,9 @@ namespace Owieczka
             });
             Try("domek", () => { for (int s = 0; s <= Hut.Steps.Length; s++) { var p = new Hut(0, K); p.State = s; Add("przedmioty", "domek " + s, s == 0 ? "plac budowy" : Hut.Steps[s - 1], p.Snapshot()); Close(p); } });
             Try("skrzynia", () => { var p = new Chest(0, K); Add("przedmioty", "skrzynia", "", p.Snapshot()); Close(p); });
+            Try("krzeslo", () => { var p = new Krzeslo(0, K); Add("przedmioty", "krzeslo", "", p.Snapshot()); Close(p); });
+            Try("stol", () => { var p = new Stol(0, K); Add("przedmioty", "stol", "", p.Snapshot()); Close(p); });
+            Try("kanapa", () => { var p = new Kanapa(0, K); Add("przedmioty", "kanapa", "", p.Snapshot()); Close(p); });
             Try("roslina", () =>
             {
                 int[] age = { 10, 600, 1500, 2600, 2600, 2600 }; int[] fruit = { 0, 0, 0, 1, 2, 3 };

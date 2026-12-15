@@ -1,4 +1,4 @@
-// "Dusza" 7/9: dymki - mowa (z ogonkiem), mysl (chmurka, kursywa), pytanie (z przyciskami), sen (ikonki).
+﻿// "Dusza" 7/9: dymki - mowa (z ogonkiem), mysl (chmurka, kursywa), pytanie (z przyciskami), sen (ikonki).
 // Projekt: projekt-dusza.md, rozdzial 4.1.
 
 using System;
@@ -153,6 +153,8 @@ namespace Owieczka
                 if (b.Key.Contains(e.Location))
                 {
                     answered = true; timer.Stop(); Close();
+                    var life = Social.Instance != null ? Social.Instance.Life : null;
+                    if (life != null) life.Wypowiedzial(pet, "ty", b.Value);
                     try { onAnswer(b.Value); } catch (Exception) { }
                     return;
                 }
@@ -188,6 +190,8 @@ namespace Owieczka
             b.Show();
             b.Follow();
             if (!b.IsDisposed) b.timer.Start();
+            var life = Social.Instance != null ? Social.Instance.Life : null;
+            if (life != null) life.Wypowiedzial(p, onAnswer != null && buttons != null && buttons.Length > 0 ? "pyta" : thought ? "mysli" : "mowi", text);
         }
     }
 

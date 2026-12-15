@@ -1,4 +1,4 @@
-// Skarby i gospodarstwo: zwierzaki kopia w ziemi i znajduja rzeczy, odkladaja je do skrzyni,
+﻿// Skarby i gospodarstwo: zwierzaki kopia w ziemi i znajduja rzeczy, odkladaja je do skrzyni,
 // z zapasow buduja ognisko, kocyk i domek, sadza nasiona, a czasem przylatuje ptak albo przychodzi kret handlarz.
 
 using System;
@@ -93,6 +93,20 @@ namespace Owieczka
                     break;
                 case "kamień":
                     using (var b = new LinearGradientBrush(new RectangleF(1, 4, 14, 10), Color.FromArgb(175, 175, 185), Color.FromArgb(90, 90, 100), 90f)) g.FillEllipse(b, 1.5f, 5, 13, 9);
+                    break;
+                case "piłka":
+                    using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, 2, 2, 12, 12);
+                    using (var b = new SolidBrush(Color.FromArgb(225, 45, 50))) g.FillPie(b, 2, 2, 12, 12, 200, 60);
+                    using (var b = new SolidBrush(Color.FromArgb(40, 110, 220))) g.FillPie(b, 2, 2, 12, 12, 320, 60);
+                    using (var b = new SolidBrush(Color.FromArgb(250, 200, 30))) g.FillPie(b, 2, 2, 12, 12, 80, 60);
+                    using (var p = new Pen(Color.FromArgb(50, 40, 60), 1f)) g.DrawEllipse(p, 2, 2, 12, 12);
+                    break;
+                case "bączek":
+                    using (var b = new SolidBrush(Color.FromArgb(150, 100, 50))) g.FillRectangle(b, 7.3f, 1, 1.4f, 3);
+                    using (var b = new SolidBrush(Color.FromArgb(225, 50, 60))) g.FillPolygon(b, new[] { new PointF(2, 6), new PointF(14, 6), new PointF(14, 8), new PointF(2, 8) });
+                    using (var b = new SolidBrush(Color.FromArgb(245, 200, 50))) g.FillPolygon(b, new[] { new PointF(2, 8), new PointF(14, 8), new PointF(10.5f, 11.5f), new PointF(5.5f, 11.5f) });
+                    using (var b = new SolidBrush(Color.FromArgb(60, 130, 230))) g.FillPolygon(b, new[] { new PointF(5.5f, 11.5f), new PointF(10.5f, 11.5f), new PointF(8, 15) });
+                    using (var b = new SolidBrush(Color.FromArgb(190, 140, 80))) g.FillEllipse(b, 3, 4, 10, 3);
                     break;
                 case "moneta":
                     using (var b = new SolidBrush(Color.FromArgb(240, 190, 40))) g.FillEllipse(b, 2, 2, 12, 12);
@@ -202,7 +216,7 @@ namespace Owieczka
             Text = "Skrzynia ze skarbami";
             FormBorderStyle = FormBorderStyle.FixedToolWindow; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
             StartPosition = FormStartPosition.Manual;
-            ClientSize = new Size((int)(250 * u), (int)((16 + Life.StockKinds.Length * 26 + 44) * u));
+            ClientSize = new Size((int)(250 * u), (int)((16 + (Life.StockKinds.Length + Life.ToyKinds.Length) * 26 + 60) * u));
             var c = Cursor.Position;
             var wa = Screen.FromPoint(c).WorkingArea;
             Location = new Point(Math.Max(wa.Left, Math.Min(wa.Right - Width, c.X - Width / 2)), Math.Max(wa.Top, c.Y - Height - (int)(90 * u)));
@@ -212,6 +226,25 @@ namespace Owieczka
         }
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
         protected override void OnFormClosed(FormClosedEventArgs e) { refresh.Stop(); base.OnFormClosed(e); }
+        int ToyAt(int y)
+        {
+            int i = (int)Math.Floor((y - 8 * u) / (26 * u)) - Life.StockKinds.Length;
+            return i >= 0 && i < Life.ToyKinds.Length ? i : -1;
+        }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            var life = Social.Instance != null ? Social.Instance.Life : null;
+            int i = ToyAt(e.Y);
+            Cursor = i >= 0 && life != null && life.Have(Life.ToyKinds[i]) > 0 ? Cursors.Hand : Cursors.Default;
+        }
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            var life = Social.Instance != null ? Social.Instance.Life : null;
+            int i = ToyAt(e.Y);
+            if (i >= 0 && life != null && life.TakeToyOut(Life.ToyKinds[i])) Invalidate();
+        }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics; bool xp = Theme.XP;
@@ -232,7 +265,15 @@ namespace Owieczka
                     g.DrawString(n.ToString(), fb, n > 0 ? bt : bd, 200 * u, y + 3 * u);
                     y += 26 * u;
                 }
-                g.DrawString("Zwierzaki wykopują rzeczy z ziemi.\nPatyki i kamienie idą na ognisko i domek.", f, bd, new RectangleF(10 * u, y + 4 * u, ClientSize.Width - 16 * u, 40 * u));
+                foreach (var kind in Life.ToyKinds)
+                {
+                    ItemArt.Draw(g, kind, new RectangleF(12 * u, y, 22 * u, 22 * u));
+                    int n = life.Have(kind);
+                    g.DrawString(kind + (n > 0 ? "  (kliknij, aby wyjąć)" : ""), f, n > 0 ? bt : bd, 44 * u, y + 3 * u);
+                    g.DrawString(n.ToString(), fb, n > 0 ? bt : bd, 200 * u, y + 3 * u);
+                    y += 26 * u;
+                }
+                g.DrawString("Zwierzaki wykopują rzeczy z ziemi i sprzątają porzucone zabawki.\nPatyki i kamienie idą na ognisko i domek.", f, bd, new RectangleF(10 * u, y + 4 * u, ClientSize.Width - 16 * u, 56 * u));
             }
         }
     }
@@ -245,14 +286,98 @@ namespace Owieczka
         public int Stage; public bool Hurry; public int Inside;
         public bool Done { get { return Stage >= Steps.Length; } }
         public string NeedMaterial { get { return Done ? "" : Mats[Stage]; } }
-        public Hut(int cx, int k) : base("domek", cx, 74, 64, k) { }
+        public Hut(int cx, int k) : base("domek", cx, 74, 64, k, Air) { }
         public override int State { get { return Stage; } set { Stage = Math.Max(0, Math.Min(Steps.Length, value)); } }
-        protected override bool Animated { get { return Done && (Inside > 0 || Privacy); } }
+// Wizyta przy drzwiach i pobyt w środku mają osobne czasy.
+        const int Air = 21;
+        protected override int Interval { get { return 60; } }
+        protected override bool Animated { get { return Done && (Inside > 0 || Privacy || door > 0 || hold > 0 || heat > 0 || finalFrame); } }
+        int hold;
+        float door, heat;
+        bool finalFrame;
+        public void Passage() { if (Done && !Privacy) hold = 19; }
+        public void Occupants(int count)
+        {
+            if (count != Inside) Passage();
+            Inside = count;
+        }
+        protected override void Step()
+        {
+            if (!Done) { heat = door = 0; hold = 0; finalFrame = false; return; }
+            bool active = door > 0 || heat > 0;
+            if (Privacy) { hold = 0; door = 0; }
+            else if (hold > 0) { hold--; door = Math.Min(1f, door + .125f); }
+            else door = Math.Max(0, door - .1f);
+            heat = Inside > 0 || Privacy ? Math.Min(1f, heat + .085f) : Math.Max(0, heat - .055f);
+            finalFrame = active && heat == 0 && door == 0;
+        }
+        float Swing { get { return Privacy ? 0 : door * door * (3 - 2 * door); } }
+        void Plume(Graphics g, float x, float y)
+        {
+            if (heat <= 0) return;
+            // Ciągłe pasma o miękkich krawędziach. Fala biegnie od wylotu ku górze.
+            const int count = 32;
+            float time = frame * .06f;
+            float height = (y + Air - 1) * (.55f + .45f * heat);
+            var strip = new PointF[2 * (count + 1)];
+            for (int layer = 0; layer < 4; layer++)
+            {
+                for (int i = 0; i <= count; i++)
+                {
+                    float t = (float)i / count;
+                    float wave = (float)Math.Sin(10*t - 2.5*time);
+                    float cx = x + t * (6 + 3*wave + 2*(float)Math.Sin(6*t - time));
+                    float r = (1.45f + t * (3.4f + .7f*wave)) * (1.30f - .28f*layer);
+                    strip[i] = new PointF(cx-r, y-t*height);
+                    strip[strip.Length-1-i] = new PointF(cx+r, y-t*height);
+                }
+                int grey = 76 + layer * 17;
+                using (var b = new LinearGradientBrush(new PointF(x,y+1), new PointF(x,y-height-1),
+                    Color.FromArgb((int)(heat*(49+layer*10)),grey,grey+2,grey+5),
+                    Color.FromArgb(0,grey,grey+2,grey+5))) g.FillPolygon(b,strip);
+            }
+        }
+        void HouseArt(Graphics g, RectangleF field)
+        {
+            Plume(g,51.5f,11.4f);
+            float a = Swing;
+            Przedmioty.Draw(g, a == 0 ? "domek-gotowy" : "domek-otwarty", field);
+            if (a > 0)
+            {
+                // Obrót skrzydła wokół lewej ościeżnicy z widoczną grubością krawędzi.
+                var save = g.Save();
+                float width = (float)Math.Cos(a*1.48);
+                g.TranslateTransform(28.5f, 47.5f);
+                using (var m = new Matrix(width, .14f*a, 0, 1+.08f*a, 0, 0)) g.MultiplyTransform(m);
+                g.TranslateTransform(-28.5f,-47.5f);
+                Przedmioty.Draw(g,"domek-drzwi",field);
+                g.Restore(save);
+                using (var p = new Pen(Color.FromArgb((int)(200*a),108,49,21),.9f*a))
+                    g.DrawLine(p,28.5f+17*width,46+2*a,28.5f+17*width,57+3*a);
+            }
+            if (heat > 0)
+            {
+                // W atlasie światło jest 7 pikseli powyżej środka okna.
+                var light = field; light.Y += 3.5f;
+                Przedmioty.Draw(g,"domek-swiatlo-okna",light,(int)(255*heat));
+                using (var circle = new GraphicsPath())
+                {
+                    circle.AddEllipse(28,19.5f,18,18);
+                    using (var glow = new PathGradientBrush(circle))
+                    {
+                        glow.CenterColor = Color.FromArgb((int)(heat*(135+10*Math.Sin(frame*.14))),255,211,79);
+                        glow.SurroundColors = new[] {Color.FromArgb(0,255,164,45)};
+                        g.FillPath(glow,circle);
+                    }
+                }
+            }
+            if (Privacy) Przedmioty.Draw(g,"zawieszka-0"+(frame/6%2+1),new RectangleF(40,47,9.5f,13));
+        }
         protected override bool Smooth { get { return true; } }
         public int DoorHalf { get { return 21 * k; } }
         protected override void Used()
         {
-            if (Done) return;
+            if (Done) { Passage(); return; }
             var life = Social.Instance != null ? Social.Instance.Life : null;
             if (life != null) life.Give(NeedMaterial, 1);
             Hurry = true;
@@ -292,18 +417,10 @@ namespace Owieczka
         {
             if (Stage >= 1 && Przedmioty.Has("domek-budowa-01"))
             {
-                // rysunkowy domek z czesci: 8 krokow budowy, gotowy (w nocy ze swiatlem), otwarty gdy ktos jest w srodku
                 var field = new RectangleF(7, 8, 60, 56);
                 using (var sh = new SolidBrush(Color.FromArgb(50, 0, 0, 0))) g.FillEllipse(sh, 9, 60.5f, 56, 4);
-                int h = DateTime.Now.Hour; bool night = h >= 20 || h < 6;
-                string n = !Done ? "domek-budowa-0" + Math.Min(9, Stage) : Privacy ? "domek-gotowy" : Inside > 0 ? "domek-otwarty" : night ? "domek-noca" : "domek-gotowy";
-                Przedmioty.Draw(g, n, field);
-                if (Done && Privacy)
-                {
-                    Przedmioty.Draw(g, night ? "drzwi-zamkniete-swiatlo" : "drzwi-zamkniete", field);
-                    float sw = 9.5f, shh = 13;
-                    Przedmioty.Draw(g, "zawieszka-0" + (frame / 6 % 2 + 1), new RectangleF(37 + 7, 31, sw, shh));
-                }
+                if (Done) HouseArt(g,field);
+                else Przedmioty.Draw(g, "domek-budowa-0" + Stage, field);
                 return;
             }
             using (var sh = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(sh, 3, 60, 68, 5);
@@ -339,18 +456,18 @@ namespace Owieczka
             if (Stage >= 7) Roof(g, false);
             if (Stage >= 9)
             {
-                bool lit = Inside > 0;
+                bool lit = heat > 0;
                 using (var b = new SolidBrush(lit ? Color.FromArgb(255, 220, 110) : Color.FromArgb(50, 70, 110))) g.FillEllipse(b, 33, 11.5f, 8, 8);
                 if (lit) using (var b = new SolidBrush(Color.FromArgb(60, 255, 220, 110))) g.FillEllipse(b, 30, 8.5f, 14, 14);
                 using (var p = new Pen(WoodD, 0.8f)) { g.DrawEllipse(p, 33, 11.5f, 8, 8); g.DrawLine(p, 37, 11.5f, 37, 19.5f); g.DrawLine(p, 33, 15.5f, 41, 15.5f); }
             }
-            if (Done && Inside > 0)
-                for (int i = 0; i < 3; i++)
-                {
-                    float t = ((frame * 0.03f) + i / 3f) % 1f;
-                    float sx = 54.5f + (float)Math.Sin(t * 5 + i * 2) * 2.5f * t, sy = 1 - t * 6, sr = 1.5f + t * 2.5f;
-                    using (var sm = new SolidBrush(Color.FromArgb((int)(110 * (1 - t)), 225, 225, 230))) g.FillEllipse(sm, sx - sr, Math.Max(0, sy) , sr * 2, sr * 1.4f);
-                }
+            if (Done)
+            {
+                Plume(g,54.5f,1);
+                float width = 42*(1-.95f*Swing);
+                Planks(g,new RectangleF(16,27,width,33),true);
+                using (var knob = new SolidBrush(Color.Gold)) g.FillEllipse(knob,15+width*.85f,44,2,2);
+            }
         }
     }
 
@@ -919,7 +1036,7 @@ namespace Owieczka
             IPet who = null; int best = int.MaxValue;
             foreach (var p in all)
             {
-                if (!p.Free || p.Sleeping || busy(p) || errands.ContainsKey(p) || !OnFloor(p)) continue;
+                if (!p.Free || p.Sleeping || busy(p) || errands.ContainsKey(p) || fetching.ContainsKey(p) || !OnFloor(p)) continue;
                 int d = (nearX == int.MinValue ? 0 : Math.Abs(p.CX - nearX)) + rnd.Next(300);
                 if (d < best) { best = d; who = p; }
             }
@@ -940,7 +1057,14 @@ namespace Owieczka
             }
             else if (hut != null)
             {
-                if (hut.Done) { if (t.Tired > 0.25) { p.Doze(); EmoteBubble.Show(p, "zzz"); } return true; }
+                if (hut.Done)
+                {
+                    hut.Passage();
+                    var xh = p as XmlPet;
+                    if (xh != null && Math.Abs(p.CX - hut.CX) >= hut.DoorHalf) xh.SnapTo(hut.CX);       // wchodzi do srodka, nie staje obok
+                    if (t.Tired > 0.25 || t.Cold > 0.4) { p.Doze(); EmoteBubble.Show(p, "zzz"); Social.Log("odpoczywa w domku: " + t.Name); }
+                    return true;
+                }
                 if (!Take(hut.NeedMaterial, 1)) return true;
                 string what = Hut.Steps[hut.Stage];
                 hut.Stage++; hut.Redraw(); Dzwieki.Play("mlotek");
@@ -962,6 +1086,7 @@ namespace Owieczka
                 EmoteBubble.Show(p, "apple");
                 Social.Log("zrywa jablko z jablonki: " + t.Name);
             }
+            else if (top != null && tidyTops.Remove(p)) PutTopAway(p, top);
             else if (top != null)
             {
                 if (rnd.Next(100) < 35)
@@ -1042,6 +1167,8 @@ namespace Owieczka
                 woolAt = now + (NeedsFast ? 15000 : 6 * 60000);
                 plantAt = now + (NeedsFast ? 8000 : 60000);
             }
+            ToysTick(all, now, busy);
+            MebleTick(all, now, busy);
             // niesione rzeczy, ktore nie dotarly do skrzyni, i tak nie przepadaja
             foreach (var kv in carry.ToList()) if (!errands.ContainsKey(kv.Key) || !kv.Key.Alive) { carry.Remove(kv.Key); Give(kv.Value, 1); }
 
@@ -1153,7 +1280,7 @@ namespace Owieczka
                 if (inside != hut.Inside)
                 {
                     if (inside > hut.Inside) { hut.ToTop(); Social.Log("spi w domku (zwierzakow: " + inside + ")"); }
-                    hut.Inside = inside; hut.Redraw();
+                    hut.Occupants(inside); hut.Redraw();
                 }
                 return;
             }

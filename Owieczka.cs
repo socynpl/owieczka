@@ -1,4 +1,4 @@
-// Owieczka - mala owieczka, ktora mieszka na pulpicie.
+﻿// Owieczka - mala owieczka, ktora mieszka na pulpicie.
 // Kompilacja (wbudowany kompilator .NET Framework w Windows):
 //   C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /codepage:65001
 //       /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:Owieczka.exe Owieczka.cs
@@ -285,6 +285,19 @@ namespace Owieczka
                     for (int i = 0; i < Life.PropKinds.Length; i++)
                         if (!Life.HasProp(Life.PropKinds[i])) social.Life.PlaceProp(Life.PropKinds[i], twa.Left + twa.Width * (i + 1) / (Life.PropKinds.Length + 1));
                     if (Array.IndexOf(args, "--z-pomoca") >= 0) for (int i = 0; i < 4; i++) Life.SelfCare[i] = false;
+                    if (Array.IndexOf(args, "--meble-zrzuty") >= 0)           // test: obraz zajetego mebla co 2 s (do 40 plikow) obok profilu
+                    {
+                        int mz = 0; var mt = new Timer { Interval = 2000 };
+                        mt.Tick += (s2, e2) =>
+                        {
+                            foreach (var mb in Prop.All.OfType<Mebel>().ToList())
+                                if (!mb.IsDisposed && mb.Zajete != "" && mz < 40)
+                                    using (var bm = mb.Snapshot()) bm.Save(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Life.SavePath), "test-" + mb.Kind + "-" + (mz++).ToString("00") + "-" + mb.Zajete.Replace(",", "+") + ".png"));
+                        };
+                        mt.Start();
+                    }
+                    if (Array.IndexOf(args, "--domek-gotowy") >= 0)          // test: domek od razu zbudowany (wejscie, dym, swiatlo)
+                        foreach (var h in Prop.All.OfType<Hut>()) { h.State = Hut.Steps.Length; h.Redraw(); }
                 }
                 int tiredTicks = 0;
                 var nt = new Timer { Interval = 5000 };
@@ -459,6 +472,7 @@ namespace Owieczka
                 tt.Start();
             }
             if (Array.IndexOf(args, "--n2-test") >= 0) { var pt1 = new Timer { Interval = 4000 }; pt1.Tick += (s1, e1) => { pt1.Stop(); social.Life.TestN2(); }; pt1.Start(); }
+            if (Array.IndexOf(args, "--meble-test") >= 0) { var pt9 = new Timer { Interval = 4000 }; pt9.Tick += (s9, e9) => { pt9.Stop(); social.Life.TestMeble(); }; pt9.Start(); }
             if (Array.IndexOf(args, "--paczki-test") >= 0) { var pt0 = new Timer { Interval = 4000 }; pt0.Tick += (s0, e0) => { pt0.Stop(); social.Life.TestPaczki(); }; pt0.Start(); }
             int kt = Array.IndexOf(args, "--kocyk-test");
             if (kt >= 0 && kt + 1 < args.Length)                // test: kocyk z miska i roslina w tym samym miejscu, jeden spioch pod kocykiem
@@ -751,7 +765,7 @@ namespace Owieczka
         ToolStripMenuItem ThingsMenu()
         {
             var things = new ToolStripMenuItem("Rzeczy dla zwierzaków");
-            string[] thingNames = { "Miska z karmą", "Kocyk", "Ognisko", "Balia z wodą", "Choinka do ubrania", "Domek do zbudowania", "Skrzynia na skarby", "Miska z wodą", "Łóżko piętrowe" };
+            string[] thingNames = { "Miska z karmą", "Kocyk", "Ognisko", "Balia z wodą", "Choinka do ubrania", "Domek do zbudowania", "Skrzynia na skarby", "Miska z wodą", "Łóżko piętrowe", "Krzesło", "Stół z krzesłami", "Kanapa" };
             for (int i = 0; i < thingNames.Length; i++)
             {
                 string kind = Life.PropKinds[i];

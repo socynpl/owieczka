@@ -1,4 +1,4 @@
-// Druga czesc "zycia": dzieci i dorastanie, pamiec miedzy uruchomieniami,
+﻿// Druga czesc "zycia": dzieci i dorastanie, pamiec miedzy uruchomieniami,
 // gra w pilke, taniec do muzyki z komputera, wspolne spanie noca.
 
 using System;
@@ -375,18 +375,19 @@ namespace Owieczka
             Social.Log("pilka w grze");
         }
 
-        public void HideBalls() { foreach (var b in Ball.All.ToList()) b.Close(); }
+        public void HideBalls() { bool chest = Find<Chest>() != null; foreach (var b in Ball.All.ToList()) { if (chest) Give("piłka", 1); b.Close(); } }
 
         readonly Dictionary<IPet, int> ballHitCd = new Dictionary<IPet, int>();
 
         void Balls(List<IPet> all, int now, Func<IPet, bool> busy)
         {
+            FetchTick(now);
             foreach (var b in Ball.All.ToList())
             {
                 if (b.IsDisposed || b.Held) continue;
                 foreach (var p in all)
                 {
-                    if (!p.Alive || p.Dragged) continue;
+                    if (!p.Alive || p.Dragged || fetching.ContainsKey(p)) continue;
                     var t = Of(p);
                     int dx = b.CX - p.CX;
                     bool touch = Math.Abs(dx) < p.BodyWidth / 2 + b.Radius / 2 && b.Bottom > p.TopY && b.Bottom - 2 * b.Radius < p.Feet;
@@ -492,6 +493,8 @@ namespace Owieczka
         bool GoToSleepNearFriend(IPet p, List<IPet> all, int now)
         {
             if (!Night) return false;
+            var home = Find<Hut>();
+            if (home != null && home.Done && SameFloor(p, home)) return false;      // jest domek: wszyscy spia w nim razem (GoToFavSpot)
             IPet best = null; double ba = 0.2;
             foreach (var o in all)
             {

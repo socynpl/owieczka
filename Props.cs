@@ -1,4 +1,4 @@
-// Rzeczy dla zwierzakow: miska (glod), kocyk i ognisko (zimno), balia (czystosc), choinka ubierana krok po kroku.
+﻿// Rzeczy dla zwierzakow: miska (glod), kocyk i ognisko (zimno), balia (czystosc), choinka ubierana krok po kroku.
 // Kazda potrzebe mozna ustawic: zwierzaki radza sobie same albo potrzebuja pomocy czlowieka.
 // Rzeczy przesuwa sie lewym przyciskiem, klikniecie = uzupelnienie (karma, drewno, woda, ozdoba), prawy przycisk = sprzatniecie.
 
@@ -20,6 +20,7 @@ namespace Owieczka
         protected readonly int LW, LH;        // rozmiar w pikselach logicznych
         int px, floorY;
         readonly Bitmap bmp;
+        readonly int airAbove;
         readonly Timer timer;
         protected int frame;
         bool down, moved; int grabX; Point downAt;
@@ -36,11 +37,12 @@ namespace Owieczka
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
         public void ToTop() { if (IsHandleCreated) SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13); }      // nad zwierzaka: bez ruchu, rozmiaru i aktywacji
 
-        protected Prop(string kind, int cx, int lw, int lh, int k)
+        protected Prop(string kind, int cx, int lw, int lh, int k, int airAbove = 0)
         {
             Kind = kind; this.k = k; LW = lw; LH = lh;
             Text = kind;
-            bmp = new Bitmap(lw * k, lh * k, PixelFormat.Format32bppArgb);
+            this.airAbove = airAbove;
+            bmp = new Bitmap(lw * k, (lh + airAbove) * k, PixelFormat.Format32bppArgb);
             MoveTo(cx, Cursor.Position.Y);
             sup = Ground2.FloorSupport(floorY);
             timer = new Timer { Interval = Interval };
@@ -99,9 +101,10 @@ namespace Owieczka
                 g.PixelOffsetMode = PixelOffsetMode.Half;
                 if (Smooth) g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.ScaleTransform(k, k);
+                if (airAbove > 0) g.TranslateTransform(0, airAbove);
                 Render(g);
             }
-            Draw(bmp, 255, px, floorY - LH * k);
+            Draw(bmp, 255, px, floorY - (LH + airAbove) * k);
         }
 
         protected abstract void Render(Graphics g);
@@ -109,12 +112,13 @@ namespace Owieczka
         // test: obraz przedmiotu w biezacym stanie (katalog grafik)
         public Bitmap Snapshot()
         {
-            var b = new Bitmap(LW * k, LH * k, PixelFormat.Format32bppArgb);
+            var b = new Bitmap(LW * k, (LH + airAbove) * k, PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(b))
             {
                 g.PixelOffsetMode = PixelOffsetMode.Half;
                 if (Smooth) g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.ScaleTransform(k, k);
+                if (airAbove > 0) g.TranslateTransform(0, airAbove);
                 Render(g);
             }
             return b;
@@ -736,153 +740,123 @@ namespace Owieczka
         }
     }
 
-    // ------------------------------------------------- balia z woda: drewniane klepki, obrecze, piana, para i kaczuszka
+    // Balia z paczki N27 (grafika/balia.png, tools/paczki_n27.py): warstwy tyl, woda, przod, piana, efekty.
+    // Kapiel (N28): balia sama rysuje zwierzaka miedzy tylem a przodem, potem otrzepywanie i mokra siersc; sam zwierzak jest wtedy schowany (Veil).
     class Tub : Prop
     {
         public const int Full = 3;
         public int Water = Full;
         public int EmptyAt;
-        int splash;
-        public Tub(int cx, int k) : base("balia", cx, 38, 30, k) { }
-        public override int State { get { return Water; } set { Water = Math.Max(0, Math.Min(Full, value)); } }
-        protected override bool Animated { get { return splash > 0 || Water > 0; } }
-        protected override bool Smooth { get { return true; } }
-        protected override int Interval { get { return 110; } }
-        protected override void Used() { Water = Full; Social.Log("balia napelniona przez czlowieka"); }
-        public void Splash() { splash = 22; Dzwieki.Play("plusk"); }
+        // pole rysowania 160 x 114 (piksele 1x paczki): balia 110 x 80 w (25, 34), postac 88 x 101 w (36, 0), rozprysk 160 x 110 w (0, 4)
+        const float FW = 160, FH = 114, TX = 25, TY = 34, PX = 36;
+        const int ShakeMs = 2 * 8 * 70, WetMs = 2000;
+        int splashAt = int.MinValue / 2, fillAt = int.MinValue / 2;
+        public XmlPet Bather; XmlPet wet;
+        int bathEnd, level, actAt, wetAt; string act = "bath";
+        static readonly Random rnd = new Random();
 
-        // kapiel: zwierzak siedzi w wodzie (animacja "bath" ucieta na linii wody), przedni rant balii w osobnym oknie nad nim
-        public XmlPet Bather; int bathEnd; BathFront front;
-        class BathFront : AlphaForm
-        {
-            public BathFront() { Text = "balia - przod"; }
-            protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x20; return cp; } }
-            protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
-            public void Put(Bitmap b, int x, int y) { if (!Visible) Show(); Draw(b, 255, x, y); }
-        }
+        public Tub(int cx, int k) : base("balia", cx, (int)Math.Ceiling(FW * Blanket.PetScale / k), (int)Math.Ceiling(FH * Blanket.PetScale / k), k) { }
+        public override int State { get { return Water; } set { Water = Math.Max(0, Math.Min(Full, value)); } }
+        static int Now { get { return Environment.TickCount; } }
+        protected override bool Animated { get { return Water > 0 || Bather != null || wet != null || Now - splashAt < 600 || Now - fillAt < 700; } }
+        protected override bool Smooth { get { return true; } }
+        protected override int Interval { get { return 60; } }
+        new float F { get { return LW / FW; } }
+        protected override void Used() { Water = Full; fillAt = Now; Dzwieki.Play("plusk"); Social.Log("balia napelniona przez czlowieka"); }
+        public void Splash() { splashAt = Now; Dzwieki.Play("plusk"); }
+
+        // zwierzak wchodzi do balii na ms milisekund; potem otrzepuje sie przed balia
         public bool Bathe(XmlPet p, int ms)
         {
-            if (Bather != null || !p.Has("bath")) return false;
-            Bather = p; bathEnd = Environment.TickCount + ms;
-            p.SnapTo(CX);
-            double lvl = 12.2 - Math.Max(1, Water) * 0.5 + 3 + 2.2;
-            int want = Bottom - LH * k + (int)Math.Round(lvl * k);
-            int cur = p.Feet - (int)Math.Round(101 * p.Scale) + (int)Math.Round(77 * p.Scale);
-            p.BathLift = want - cur;
-            p.PlayFor("bath", ms); p.Hold(ms);
+            if (Bather != null || wet != null || Lozkowe.Species(p) == null || !Baliowe.Has("balia-tyl")) return false;
+            Bather = p; level = Math.Max(1, Math.Min(Full, Water + 1));          // wode juz odjeto - w trakcie kapieli widac jeszcze poprzedni poziom
+            bathEnd = Now + ms; act = "bath"; actAt = Now;
+            p.SnapTo(CX); p.Veil = true; p.Hold(ms + ShakeMs + WetMs); p.Repaint();
+            Redraw();
             return true;
         }
+
+        void Release(XmlPet p)
+        {
+            if (p == Bather) Bather = null; if (p == wet) wet = null;
+            if (p.Alive)
+            {
+                if (!p.Dragged) p.SnapTo(CX);
+                p.Veil = false; p.Hold(0); p.Repaint();
+                if (!p.Dragged) p.Play("idle");
+            }
+            if (!IsDisposed) Redraw();
+        }
+
         protected override void Step()
         {
-            if (splash > 0) splash--;
-            if (Bather == null) return;
-            if (!Bather.Alive || Bather.Dragged || Environment.TickCount - bathEnd >= 0 || Math.Abs(((IPet)Bather).CX - CX) > PixW)
+            int now = Now;
+            var b = Bather;
+            if (b != null)
             {
-                Bather.BathLift = 0; var b = Bather; Bather = null;
-                if (front != null && !front.IsDisposed) front.Hide();
-                if (b.Alive && !b.Dragged) { b.Repaint(); if (!b.Play("shake")) b.Play("idle"); }
-                return;
+                if (!b.Alive || b.Dragged) Release(b);
+                else if (now - bathEnd >= 0) { Bather = null; wet = b; wetAt = now; splashAt = now; Dzwieki.Play("plusk"); }
+                else
+                {
+                    int len = act == "bath_splash" ? 540 : 1600 + rnd.Next(1400);
+                    if (now - actAt >= len)
+                    {
+                        int r = rnd.Next(100);
+                        act = r < 35 ? "bath" : r < 60 ? "bath_scrub" : r < 82 ? "bath_splash" : "bath_duck";
+                        actAt = now;
+                        if (act == "bath_splash") { splashAt = now; Dzwieki.Play("plusk"); }
+                    }
+                }
             }
-            if (front == null || front.IsDisposed) front = new BathFront();
-            using (var full = Snapshot())
-            {
-                int cut = (int)Math.Round((14 + 2.2) * k);
-                var part = new Bitmap(full.Width, full.Height, PixelFormat.Format32bppArgb);
-                using (var g = Graphics.FromImage(part)) g.DrawImage(full, new Rectangle(0, cut, full.Width, full.Height - cut), new Rectangle(0, cut, full.Width, full.Height - cut), GraphicsUnit.Pixel);
-                front.Put(part, CX - PixW / 2, Bottom - LH * k);
-                part.Dispose();
-            }
-            SetWindowPos(front.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13);
+            var w = wet;
+            if (w != null && (!w.Alive || w.Dragged || now - wetAt >= ShakeMs + WetMs)) Release(w);
         }
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
-        protected override void OnFormClosed(FormClosedEventArgs e) { base.OnFormClosed(e); if (front != null && !front.IsDisposed) front.Close(); if (Bather != null) Bather.BathLift = 0; }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            foreach (var p in new[] { Bather, wet }) if (p != null) Release(p);
+            base.OnFormClosed(e);
+        }
+
+        static string Fr(int now, int ms, int n) { return ((now / ms) % n + 1).ToString("00"); }
 
         protected override void Render(Graphics g)
         {
-            Color woodL = Color.FromArgb(196, 140, 78), wood = Color.FromArgb(160, 106, 56), woodD = Color.FromArgb(92, 58, 30);
-            float t = frame * 0.11f;
-            g.TranslateTransform(0, 2.2f);            // dno balii stoi na ziemi
-            using (var sh = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(sh, 3, 26.5f, 32, 3.5f);
-            // uchwyty: dwie dluzsze klepki z otworem
-            foreach (float hx in new[] { 2.2f, 32.6f })
+            float f = F, tx = TX * f, ty = TY * f;
+            int now = Now;
+            if (!Baliowe.Has("balia-tyl"))
             {
-                using (var b = new LinearGradientBrush(new RectangleF(hx - 1, 5, 5, 10), woodL, wood, 0f)) g.FillRectangle(b, hx, 6, 3.2f, 9);
-                using (var b = new SolidBrush(woodD)) g.FillEllipse(b, hx + 0.9f, 7.4f, 1.4f, 2.2f);
+                using (var b = new SolidBrush(Color.FromArgb(240, 228, 205))) g.FillRectangle(b, tx + 8 * f, ty + 42 * f, 94 * f, 32 * f);
+                return;
             }
-            // wnetrze i tylna scianka
-            using (var b = new SolidBrush(Color.FromArgb(70, 42, 22))) g.FillEllipse(b, 3, 10, 32, 8);
-            if (Water > 0)
+            if (now - fillAt < 540) { Baliowe.Draw(g, "balia-napelnianie-" + ((now - fillAt) / 90 + 1).ToString("00"), tx, ty, f); return; }
+            int lv = Bather != null ? level : Water;
+            Baliowe.Draw(g, "balia-tyl", tx, ty, f);
+            if (lv > 0)
             {
-                float lvl = 12.2f - Water * 0.5f;
-                using (var b = new LinearGradientBrush(new RectangleF(4, lvl - 1, 30, 8), Color.FromArgb(235, 150, 215, 250), Color.FromArgb(235, 60, 140, 215), 90f)) g.FillEllipse(b, 4.5f, lvl, 29, 6.2f);
-                using (var p = new Pen(Color.FromArgb(170, 255, 255, 255), 0.5f))
-                {
-                    g.DrawArc(p, 8 + (float)Math.Sin(t) * 1.5f, lvl + 1.2f, 8, 2.4f, 200, 140);
-                    g.DrawArc(p, 20 - (float)Math.Sin(t * 0.8f) * 1.5f, lvl + 2.4f, 9, 2.2f, 200, 140);
-                }
-                // kaczuszka
-                float dx = 23.5f + (float)Math.Sin(t * 0.6f) * 2.2f, dy = lvl + 0.6f + (float)Math.Sin(t * 1.7f) * 0.35f;
-                using (var b = new SolidBrush(Color.FromArgb(250, 210, 50))) { g.FillEllipse(b, dx, dy, 5.6f, 3.4f); g.FillEllipse(b, dx + 3.2f, dy - 2.3f, 3, 3); g.FillPolygon(b, new[] { new PointF(dx, dy + 1.2f), new PointF(dx - 1.1f, dy), new PointF(dx + 1.2f, dy + 0.4f) }); }
-                using (var b = new SolidBrush(Color.FromArgb(240, 130, 30))) g.FillPolygon(b, new[] { new PointF(dx + 6, dy - 1.2f), new PointF(dx + 7.6f, dy - 0.7f), new PointF(dx + 6, dy - 0.2f) });
-                using (var b = new SolidBrush(Color.Black)) g.FillEllipse(b, dx + 4.9f, dy - 1.7f, 0.7f, 0.7f);
-                // piana: babelki przy brzegu, kolysza sie
-                var r = new Random(3);
-                for (int i = 0; i < Water * 5; i++)
-                {
-                    float bx = 6 + (float)r.NextDouble() * 15, br = 0.9f + (float)r.NextDouble() * 1.5f;
-                    float by = lvl + 0.4f + (float)r.NextDouble() * 2.6f + (float)Math.Sin(t * 1.3f + i) * 0.35f;
-                    using (var b = new SolidBrush(Color.FromArgb(240, 255, 255, 255))) g.FillEllipse(b, bx - br, by - br, br * 2, br * 2);
-                    using (var p = new Pen(Color.FromArgb(120, 150, 200, 240), 0.3f)) g.DrawEllipse(p, bx - br, by - br, br * 2, br * 2);
-                    using (var b = new SolidBrush(Color.FromArgb(160, 190, 225, 250))) g.FillEllipse(b, bx - br * 0.1f, by - br * 0.1f, br * 0.7f, br * 0.7f);
-                }
-                // babelki unoszace sie w powietrzu
-                for (int i = 0; i < 3; i++)
-                {
-                    float u = (t * 0.22f + i / 3f) % 1f, ax = 9 + i * 6 + (float)Math.Sin(u * 6 + i) * 1.5f, ay = lvl - u * 11, ar = 0.7f + i * 0.25f;
-                    using (var p = new Pen(Color.FromArgb((int)(200 * (1 - u)), 235, 245, 255), 0.35f)) g.DrawEllipse(p, ax - ar, ay - ar, ar * 2, ar * 2);
-                }
-                // para
-                for (int i = 0; i < 2; i++)
-                {
-                    float u = (t * 0.12f + i * 0.5f) % 1f, sx = 15 + i * 9, sy = lvl - 1 - u * 9;
-                    using (var p = new Pen(Color.FromArgb((int)(75 * (1 - u)), 255, 255, 255), 0.9f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                        g.DrawBezier(p, sx, sy, sx + 1.6f, sy - 1.6f, sx - 1.6f, sy - 3.2f, sx + 0.4f, sy - 5);
-                }
+                if (!Baliowe.Draw(g, "balia-woda-faluje-" + lv + "-" + Fr(now, 120, 6), tx, ty, f)) Baliowe.Draw(g, "balia-woda-" + lv, tx, ty, f);
+                Baliowe.Draw(g, "balia-para-" + lv + "-" + Fr(now, 150, 6), tx, ty, f);
             }
-            // przod z klepek
-            using (var path = new GraphicsPath())
+            if (Bather != null)
             {
-                path.AddArc(3, 10, 32, 8, 0, 180);
-                path.AddLine(3, 14, 6.5f, 25.5f);
-                path.AddArc(6.5f, 23, 25, 5, 180, -180);
-                path.CloseFigure();
-                using (var b = new LinearGradientBrush(new RectangleF(2, 9, 34, 20), wood, woodD, 0f))
-                {
-                    b.InterpolationColors = new ColorBlend { Colors = new[] { woodD, wood, woodL, wood, woodD }, Positions = new[] { 0f, 0.18f, 0.42f, 0.75f, 1f } };
-                    g.FillPath(b, path);
-                }
-                var st = g.Save();
-                g.SetClip(path, CombineMode.Intersect);
-                using (var p = new Pen(Color.FromArgb(120, 50, 28, 12), 0.4f))
-                    for (int i = 1; i < 9; i++) { float f = i / 9f; g.DrawLine(p, 3 + 32 * f, 10, 6.5f + 25 * f, 29); }
-                using (var sh2 = new LinearGradientBrush(new RectangleF(0, 13, 38, 16), Color.FromArgb(0, 0, 0, 0), Color.FromArgb(70, 20, 8, 0), 90f)) g.FillRectangle(sh2, 0, 13, 38, 16);
-                // metalowe obrecze
-                using (var p = new Pen(Color.FromArgb(120, 125, 135), 1.5f)) { g.DrawArc(p, 3.7f, 12.2f, 30.6f, 7.6f, 0, 180); g.DrawArc(p, 5.6f, 18.6f, 26.8f, 6, 0, 180); }
-                using (var p = new Pen(Color.FromArgb(200, 225, 228, 235), 0.4f)) { g.DrawArc(p, 3.7f, 11.8f, 30.6f, 7.6f, 60, 70); g.DrawArc(p, 5.6f, 18.2f, 26.8f, 6, 60, 70); }
-                g.Restore(st);
+                int e = now - actAt;
+                string n = act == "bath_splash" ? Math.Min(6, e / 90 + 1).ToString("00") : act == "bath_scrub" ? Fr(e, 150, 6) : act == "bath_duck" ? Fr(e, 180, 6) : Fr(e, 220, 6);
+                Baliowe.DrawPet(g, "kapiel-" + Lozkowe.Species(Bather) + "-" + act + "-" + n, Bather, PX * f, 0, f);
             }
-            // jasna krawedz
-            using (var p = new Pen(woodL, 0.9f)) g.DrawArc(p, 3, 10, 32, 8, 0, 180);
-            using (var p = new Pen(woodD, 0.6f)) g.DrawArc(p, 3, 10, 32, 8, 180, 180);
-            // chlapanie przy kapieli
-            if (splash > 0)
-                for (int i = 0; i < 9; i++)
-                {
-                    float u = ((22 - splash) * 0.09f + i * 0.13f) % 1f;
-                    float ang = -2.6f + i * 0.26f;
-                    float px = 19 + (float)Math.Cos(ang) * 17 * u, py = 12 + (float)Math.Sin(ang) * 15 * u + 14 * u * u;
-                    using (var b = new SolidBrush(Color.FromArgb((int)(235 * (1 - u * 0.6f)), 140, 205, 250))) g.FillEllipse(b, px - 0.8f, py - 1.1f, 1.6f, 2.2f);
-                }
+            Baliowe.Draw(g, "balia-przod", tx, ty, f);
+            if (lv > 0)
+            {
+                if (!Baliowe.Draw(g, "balia-piana-faluje-" + lv + "-" + Fr(now, 120, 6), tx, ty, f)) Baliowe.Draw(g, "balia-piana-" + lv, tx, ty, f);
+                if (Bather == null || act != "bath_duck") Baliowe.Draw(g, "balia-kaczuszka-" + lv + "-" + Fr(now, 200, 4), tx, ty, f);
+                Baliowe.Draw(g, "balia-babelki-" + lv + "-" + Fr(now, 110, 8), tx, ty, f);
+            }
+            if (now - splashAt < 420) Baliowe.Draw(g, "balia-chlap-" + Math.Max(1, lv) + "-" + ((now - splashAt) / 70 + 1).ToString("00"), 0, 4 * f, f);
+            if (wet != null)
+            {
+                int e = now - wetAt;
+                string n = e < ShakeMs ? "shake_wet-" + ((e / 70) % 8 + 1).ToString("00") : "wet_idle-" + Fr(e - ShakeMs, 250, 4);
+                Baliowe.DrawPet(g, "kapiel-" + Lozkowe.Species(wet) + "-" + n, wet, PX * f, 13 * f, f);
+            }
         }
     }
 
@@ -1244,7 +1218,7 @@ namespace Owieczka
         // kto zaspokaja potrzebe: true = zwierzaki same, false = potrzebna pomoc czlowieka
         public const int NHunger = 0, NBored = 1, NCold = 2, NDirty = 3;
         public static readonly bool[] SelfCare = { true, true, true, true };
-        public static readonly string[] PropKinds = { "miska", "kocyk", "ognisko", "balia", "choinka", "domek", "skrzynia", "woda", "lozko" };
+        public static readonly string[] PropKinds = { "miska", "kocyk", "ognisko", "balia", "choinka", "domek", "skrzynia", "woda", "lozko", "krzeslo", "stol", "kanapa" };
 
         class Errand { public Prop Target; public int Until; public int Sign; public bool Run; public int TurnAt; }
         readonly Dictionary<IPet, Errand> errands = new Dictionary<IPet, Errand>();
@@ -1270,6 +1244,9 @@ namespace Owieczka
                 case "bączek": p = new SpinTop(cx, ScaleK); break;
                 case "woda": p = new WaterBowl(cx, ScaleK); break;
                 case "lozko": p = new Bunk(cx, ScaleK); break;
+                case "krzeslo": p = new Krzeslo(cx, ScaleK); break;
+                case "stol": p = new Stol(cx, ScaleK); break;
+                case "kanapa": p = new Kanapa(cx, ScaleK); break;
                 default: return null;
             }
             p.Start();
@@ -1289,7 +1266,7 @@ namespace Owieczka
 
         void GoTo(IPet p, Prop o, int now)
         {
-            if (errands.ContainsKey(p)) return;
+            if (errands.ContainsKey(p) || fetching.ContainsKey(p)) return;
             errands[p] = new Errand { Target = o, Until = now + 90000 };
             Social.Log("idzie do: " + o.Kind + " - " + Of(p).Name + " (odleglosc " + Math.Abs(o.CX - p.CX) + ")");
         }
@@ -1328,6 +1305,7 @@ namespace Owieczka
         {
             if (UseWorldProp(p, t, o, now)) return;
             if (UseDomowe(p, t, o, now)) return;
+            if (UseMeble(p, t, o, now)) return;
             var bowl = o as Bowl; var fire = o as Fire; var tub = o as Tub; var tree = o as Tree;
             if (bowl != null)
             {
@@ -1501,7 +1479,7 @@ namespace Owieczka
         readonly List<KeyValuePair<RectangleF, Action>> hits = new List<KeyValuePair<RectangleF, Action>>();
         static readonly string[] Cols = { "Głód", "Zmęcz.", "Nuda", "Zimno", "Brud", "Pęcherz", "Humor" };
         static readonly int[] CareOf = { Life.NHunger, -1, Life.NBored, Life.NCold, Life.NDirty, -1, -1 };
-        static readonly string[] PropNames = { "Miska", "Kocyk", "Ognisko", "Balia", "Choinka", "Domek", "Skrzynia", "Woda", "Łóżko" };
+        static readonly string[] PropNames = { "Miska", "Kocyk", "Ognisko", "Balia", "Choinka", "Domek", "Skrzynia", "Woda", "Łóżko", "Krzesło", "Stół", "Kanapa" };
 
         NeedsPanel()
         {

@@ -32,3 +32,5 @@ owieczka-blad.txt*
 .owieczka-pakiet.sha256
 .owieczka-instalacja
 tools/kreator/INSTRUKCJA-DLA-AI.md
+owieczka-wypowiedzi*.txt
+owieczka-wypowiedzi*.txt.*

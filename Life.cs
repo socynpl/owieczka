@@ -1,4 +1,4 @@
-// "Zycie wewnetrzne" zwierzakow: charakter, humor, zmeczenie, przyjaznie
+﻿// "Zycie wewnetrzne" zwierzakow: charakter, humor, zmeczenie, przyjaznie
 // oraz reakcje na swiat: kursor, glaskanie, potrzasanie, jablka, nieobecnosc uzytkownika, noc.
 
 using System;
@@ -460,7 +460,7 @@ namespace Owieczka
                 double rate = (0.3 + (1 - t.Energy) * 0.9) / 400 * TiredMul(p);
                 t.Tired = Math.Min(1, t.Tired + dt * rate);
                 t.Happy += (MoodTarget(t) + DayBias(t) - t.Happy) * dt / 300;        // humor powoli wraca do poziomu, na jaki pozwalaja potrzeby (i humor dnia)
-                if (t.Tired >= 1 && p.Free && !busy(p) && rnd.Next(100) < 8)
+                if (t.Tired >= 1 && p.Free && !busy(p) && !errands.ContainsKey(p) && rnd.Next(100) < 8)      // w drodze do czegos najpierw dochodzi
                 {
                     if (GoToSleepNearFriend(p, all, now)) continue;
                     if (GoToFavSpot(p, t, now)) continue;
@@ -655,7 +655,7 @@ namespace Owieczka
             {
                 if (!userAway) { userAway = true; Social.Log("uzytkownika nie ma - zwierzaki sie nudza"); }
                 foreach (var p in all)
-                    if (p.Free && !busy(p) && rnd.Next(1000) < 6)
+                    if (p.Free && !busy(p) && !errands.ContainsKey(p) && rnd.Next(1000) < 6)
                     {
                         p.Doze();
                         if (p.Sleeping) { EmoteBubble.Show(p, "zzz"); zNudow.Add(p); }

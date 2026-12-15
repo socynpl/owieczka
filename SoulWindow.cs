@@ -1,4 +1,4 @@
-// "Dusza" 8/9: okno "Dusza" - historia zycia, wspomnienia, obraz siebie, co mysli o Tobie i innych,
+﻿// "Dusza" 8/9: okno "Dusza" - historia zycia, wspomnienia, obraz siebie, co mysli o Tobie i innych,
 // dziennik, listy, sny oraz rozmowa na zyczenie.
 // Projekt: projekt-dusza.md, rozdzialy 6.6 i 6.7.
 
@@ -16,7 +16,7 @@ namespace Owieczka
         readonly Life life; readonly IPet pet;
         readonly TabControl tabs = new TabControl();
         readonly CheckBox numbers = new CheckBox { Text = "Pokaż, jak to działa (liczby)", AutoSize = true };
-        readonly string[] names = { "Życie", "Wspomnienia", "Ja", "Ty i inni", "Dziennik", "Listy i sny", "Co i dlaczego" };
+        readonly string[] names = { "Życie", "Wspomnienia", "Ja", "Ty i inni", "Dziennik", "Listy i sny", "Co i dlaczego", "Wypowiedzi" };
         static readonly Dictionary<IPet, SoulWindow> open = new Dictionary<IPet, SoulWindow>();
 
         public static void Open(Life life, IPet p)
@@ -225,6 +225,7 @@ namespace Owieczka
                     foreach (var n in m.Diary.OrderByDescending(x => x.When)) { L(n.When.ToString("dddd, d MMMM yyyy")); L(n.Text); L(""); }
                     break;
                 case 6: Explain(m,L,num); break;
+                case 7: WypowiedziText(p, L); break;
             case 5:
                     L("Listy:");
                     if (m.Letters.Count == 0) L("  (żadnego jeszcze nie napisano)");

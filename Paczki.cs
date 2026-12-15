@@ -1,4 +1,4 @@
-// Mechanika do grafik z paczek N01-N15: przytulanie z objeciem, masaz, noszenie i jazda mlodego, tryby wygladu.
+﻿// Mechanika do grafik z paczek N01-N15: przytulanie z objeciem, masaz, noszenie i jazda mlodego, tryby wygladu.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -244,7 +244,9 @@ namespace Owieczka
             {
                 var tub = PlaceProp("balia", a.CX) as Tub;
                 var xa = (XmlPet)a; xa.SnapTo(tub.CX);
-                L("kapiel: " + tub.Bathe(xa, 3000)); Later(800, () => L("  " + an(a) + " lift=" + xa.BathLift)); Later(4000, () => { L("  po kapieli lift=" + xa.BathLift + " " + an(a)); tub.Close(); });
+                L("kapiel: " + tub.Bathe(xa, 3000)); Later(800, () => L("  " + an(a) + " lift=" + xa.BathLift));
+                string zd = System.IO.Path.GetDirectoryName(SavePath);
+                foreach (var ms0 in new[] { 700, 1900, 3300, 4600 }) { int ms = ms0; Later(ms, () => { if (!tub.IsDisposed) using (var bm = tub.Snapshot()) bm.Save(System.IO.Path.Combine(zd, "test-balia-" + ms + ".png")); }); } Later(5500, () => { L("  po kapieli lift=" + xa.BathLift + " " + an(a)); tub.Close(); });
             });
             Later(20000, () =>
             {

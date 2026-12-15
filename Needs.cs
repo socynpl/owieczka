@@ -1,4 +1,4 @@
-// Potrzeby zwierzakow: glod, nuda, zimno, czystosc i humor zalezny od nich; proszenie o pomoc, sztuczki za nagrode,
+﻿// Potrzeby zwierzakow: glod, nuda, zimno, czystosc i humor zalezny od nich; proszenie o pomoc, sztuczki za nagrode,
 // zachowania gatunkowe (lis chowa zapasy, jez nocny marek, kot ostrzy pazury, owca sie pasie),
 // kolysanka przy pozytywce i upodobania (ulubiony utwor, ulubione miejsce).
 
@@ -171,6 +171,7 @@ namespace Owieczka
                 p.SetSpeed(t.SpeedMul * slow * SoulSlow(p));
 
                 if (p.Sleeping || p.Dragged) continue;
+                if (fetching.ContainsKey(p)) continue;
                 if (ErrandTick(p, t, now, busy)) continue;
                 HungerActs(p, t, all, now, busy);
                 if(!SoulOn) BoredActs(p, t, all, now, busy);
@@ -255,10 +256,14 @@ namespace Owieczka
             // psotnik sam znajduje sobie pilke
             if (t.Bored > 0.9 && t.Playful > 0.5 && Ball.All.Count == 0 && Cd(p, "znajduje-pilke", now, 10 * 60000))
             {
-                var b = new Ball(p.CX + p.Facing * p.BodyWidth, p.TopY - 30 * ScaleK, ScaleK);
-                b.Start(p.Facing * 3 * ScaleK, 0);
+                if (Have("piłka") > 0 && TakeToyOut("piłka")) Social.Log("z nudow wyjal pilke ze skrzyni: " + t.Name);
+                else
+                {
+                    var b = new Ball(p.CX + p.Facing * p.BodyWidth, p.TopY - 30 * ScaleK, ScaleK);
+                    b.Start(p.Facing * 3 * ScaleK, 0);
+                    Social.Log("z nudow znalazl pilke: " + t.Name);
+                }
                 EmoteBubble.Show(p, "ball");
-                Social.Log("z nudow znalazl pilke: " + t.Name);
                 return;
             }
             EmoteBubble.Show(p, "dots");
@@ -279,6 +284,12 @@ namespace Owieczka
             if (rug != null && (rug.Sleeper == null || rug.Sleeper == p) && SameFloor(p, rug))
             {
                 if (Math.Abs(rug.CX - p.CX) > rug.PixW / 3) GoTo(p, rug, now);
+                return;
+            }
+            var hut = Find<Hut>();
+            if (hut != null && hut.Done && SameFloor(p, hut))                 // w domku cieplo: idzie tam i zostaje
+            {
+                if (!InHut(p)) GoTo(p, hut, now);
                 return;
             }
             var bunk = Find<Bunk>();
@@ -576,9 +587,10 @@ namespace Owieczka
             else if (bunk != null && bunk.FreeFor(p, t.Baby) && SameFloor(p, bunk)) target = bunk.BedCX;   // potem wolne lozko (zasypia przy nim i lozko go bierze)
             else if (bed != null && bed.FreeFor(p) && SameFloor(p, bed)) { target = bed.CX; bed.Reserve(p); }   // wolny kocyk jest lepszy niz gola ziemia (tylko dla jednego)
             int dx = target - p.CX;
+            int near = home != null && home.Done && target == home.CX ? Math.Max(4, Math.Min(40, home.DoorHalf - 6)) : 40;    // do domku wchodzi w drzwi
             int until;
-            if (!bedUntil.TryGetValue(p, out until)) { if (Math.Abs(dx) < 50) return false; bedUntil[p] = until = now + 20000; EmoteBubble.Show(p, "zzz"); Social.Log("idzie spac w ulubione miejsce: " + t.Name); }
-            if (Math.Abs(dx) < 40 || now - until >= 0) { bedUntil.Remove(p); return false; }
+            if (!bedUntil.TryGetValue(p, out until)) { if (Math.Abs(dx) < Math.Max(near, 10) + (near < 40 ? 0 : 10)) return false; bedUntil[p] = until = now + 20000; EmoteBubble.Show(p, "zzz"); Social.Log("idzie spac w ulubione miejsce: " + t.Name); }
+            if (Math.Abs(dx) < near || now - until >= 0) { bedUntil.Remove(p); return false; }
             int nd; nudge.TryGetValue(p, out nd);
             if (now - nd >= 0) { nudge[p] = now + 1500; p.WalkTowards(Math.Sign(dx)); }
             return true;
