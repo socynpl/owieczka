@@ -15,6 +15,7 @@ $ico = Join-Path $PSScriptRoot 'owieczka.ico'
 $files = @(@{ Path = "$out\Owieczka.exe"; Rel = 'Owieczka.exe' })
 foreach ($f in Get-ChildItem pets -File -Filter *.xml) { $files += @{ Path = $f.FullName; Rel = "pets/$($f.Name)" } }
 foreach ($f in Get-ChildItem pets/warianty -File -Filter *.xml) { $files += @{ Path = $f.FullName; Rel = "pets/warianty/$($f.Name)" } }
+if (Test-Path pets/pyszczki.txt) { $files += @{ Path = (Resolve-Path pets/pyszczki.txt).Path; Rel = "pets/pyszczki.txt" } }   # reczne miejsca niesienia rzeczy
 # muzyka i dzwieki razem z podfolderami (np. muzyka\Koledy); bez folderu "nieuzywane"
 foreach ($d in 'muzyka', 'dzwieki') {
     if (-not (Test-Path $d)) { continue }

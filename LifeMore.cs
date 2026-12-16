@@ -112,6 +112,7 @@ namespace Owieczka
             else if(f.Length>=3 && f[0]=="set" && f[1]=="offline") OfflineStories=f[2]=="1";
             else if (f[0] == "set" && f.Length >= 3 && f[1] == "obserwacja") WatchApps = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "tuptus_foto") TuptusFoto = f[2] == "1";
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "tupanie_nozki") TupanieAlt = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "duszainfo") SoulInfoShown = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "neon") Neon.Set(f[2] == "1");
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "leds") Leds.Set(f[2] == "1");
@@ -273,6 +274,7 @@ namespace Owieczka
             lines.Add("set\toffline\t"+(OfflineStories?"1":"0"));
             lines.Add("set\tobserwacja\t" + (WatchApps ? "1" : "0"));
                 lines.Add("set\ttuptus_foto\t" + (TuptusFoto ? "1" : "0"));
+                lines.Add("set\ttupanie_nozki\t" + (TupanieAlt ? "1" : "0"));
                 lines.Add("set\tduszainfo\t" + (SoulInfoShown ? "1" : "0"));
                 lines.AddRange(PropLines());
                 lines.AddRange(FamilyLines());

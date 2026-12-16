@@ -34,6 +34,7 @@ namespace Owieczka
         protected new float F { get { return LW / FW; } }
         public int ScreenX(float meblaX) { return CX - PixW / 2 + (int)((meblaX + OX) * F * k); }
         public bool Holds(IPet p) { return Siedzacy.Any(m => m.P == p); }
+        public string ActOf(IPet p) { var m = Of(p); return m == null ? null : m.Act; }
         public string Zajete { get { return string.Join(",", Siedzacy.Select(m => m.Act).ToArray()); } }
         public int Count(string act) { return Siedzacy.Count(m => m.Act == act); }
         protected Miejsce Of(IPet p) { return Siedzacy.FirstOrDefault(m => m.P == p); }

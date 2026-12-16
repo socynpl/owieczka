@@ -123,6 +123,7 @@ namespace Owieczka
         public static int Thoughts = 1;             // myśli (chmurki): 0 rzadko, 1 normalnie, 2 często - wspólny limit dla wszystkich zwierzaków
         public static readonly int[] ThoughtGapS = { 180, 90, 45 };       // co najmniej tyle sekund między dowolnymi dwiema myślami
         public static int Talk = 2;                 // 0 cisza, 1 tylko wazne, 2 zwykle, 3 gadatliwe
+        public static bool TupanieAlt = true;                 // Bela i Tuptus tupia wersja z unoszonymi nozkami (stomp_alt)
         public static bool TuptusFoto;                 // wyglad Tuptusia: false = rysunkowy, true = realistyczny
         public static bool WatchApps = true;        // zwierzaki patrza na ekran czlowieka: rodzaj programu, tytul okna, tresc strony
         public static double SoulSpeed = 1;         // test: ile razy szybciej plynie czas duszy

@@ -118,7 +118,7 @@ namespace Owieczka
         {
             if (m.Keepsake == "" || !NeedsOn || !p.Alive || !p.Free || p.Sleeping) return;
             var f = m.KeepsakeWhy.Split('|');
-            if (f.Length < 2 || f[1] == "skrzynia" || errands.ContainsKey(p) || carry.ContainsKey(p)) return;
+            if (f.Length < 2 || f[1] == "skrzynia" || errands.ContainsKey(p) || carry.ContainsKey(p) || Upuscil(p)) return;
             var chest = Find<Chest>();
             if (chest == null || !SameFloor(p, chest)) return;
             carry[p] = PamiatkaPrefix + f[0]; GoTo(p, chest, Environment.TickCount);

@@ -799,6 +799,7 @@ namespace Owieczka
         new float F { get { return LW / FW; } }
         protected override void Used() { Water = Full; fillAt = Now; Dzwieki.Play("plusk"); Social.Log("balia napelniona przez czlowieka"); }
         public void Splash() { splashAt = Now; Dzwieki.Play("plusk"); }
+        public bool IsWet(IPet p) { return wet != null && (IPet)wet == p; }
 
         // zwierzak wchodzi do balii na ms milisekund; potem otrzepuje sie przed balia
         public bool Bathe(XmlPet p, int ms)

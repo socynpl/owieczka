@@ -502,6 +502,76 @@ namespace Owieczka
                 st2.Start();
             }
             if (Array.IndexOf(args, "--woreczki-test") >= 0) { var wzt = new Timer { Interval = 6000 }; wzt.Tick += (s4, e4) => { wzt.Stop(); social.Life.TestWoreczki(new List<IPet>(LivePets())); }; wzt.Start(); }
+            int ipd = Array.IndexOf(args, "--pyszczki-dane");      // dane dla edytora miejsca niesienia (narzedzia/pyszczki.html), potem koniec
+            if (ipd >= 0 && ipd + 1 < args.Length)
+            {
+                string plik = args[ipd + 1]; var pdt = new Timer { Interval = 3000 };
+                pdt.Tick += (s12, e12) =>
+                {
+                    pdt.Stop();
+                    var jeden = LivePets().OfType<XmlPet>().FirstOrDefault();
+                    double sk = jeden != null ? jeden.Skala : 1;
+                    string pd = Path.Combine(Application.StartupPath, "pets");
+                    var pliki = new List<string>(Directory.GetFiles(pd, "*.xml"));
+                    string war = Path.Combine(pd, "warianty"); if (Directory.Exists(war)) pliki.AddRange(Directory.GetFiles(war, "*.xml"));
+                    var sb = new System.Text.StringBuilder("var DANE = [");
+                    for (int i = 0; i < pliki.Count; i++)
+                    {
+                        var d = PetDef.Load(pliki[i]);
+                        if (i > 0) sb.Append(",\n");
+                        d.PyszczkiDane(sb, (float)(8 * social.Life.ScaleK / (d.CellW * sk)));
+                    }
+                    sb.Append("];\nvar WYBOR = {");
+                    sb.Append(string.Join(",", PetDef.NiesieWybor.Select(kv => "\"" + kv.Key + "\":" + (kv.Value ? "true" : "false")).ToArray()));
+                    sb.Append("};\nvar CHWYT = {");
+                    sb.Append(string.Join(",", PetDef.ChwytLapka.Select(kv => "\"" + kv.Key + "\":" + (kv.Value ? "true" : "false")).ToArray()));
+                    sb.Append("};\nvar RZECZY = {");
+                    bool pr = true;
+                    foreach (var it in new[] { "kamień", "patyk", "moneta", "kość", "nasiono", "kryształ", "wełna", "piłka", "bączek" })
+                        using (var ib = new Bitmap(64, 64, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                        using (var ms = new MemoryStream())
+                        {
+                            using (var ig = Graphics.FromImage(ib)) ItemArt.Draw(ig, it, new RectangleF(0, 0, 64, 64));
+                            ib.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                            if (!pr) sb.Append(','); pr = false;
+                            sb.Append("\"").Append(it).Append("\":\"data:image/png;base64,").Append(Convert.ToBase64String(ms.ToArray())).Append("\"");
+                        }
+                    sb.Append("};\n");
+                    File.WriteAllText(plik, sb.ToString(), new System.Text.UTF8Encoding(false));
+                    Application.Exit();
+                };
+                pdt.Start();
+            }
+            int inz = Array.IndexOf(args, "--niesione-zrzut");     // test: jak wyglada rzecz w pyszczku w ruchu (pliki PNG), potem koniec
+            if (inz >= 0 && inz + 1 < args.Length)
+            {
+                string nzd = args[inz + 1]; var nzt = new Timer { Interval = 4000 };
+                nzt.Tick += (s11, e11) =>
+                {
+                    nzt.Stop(); System.IO.Directory.CreateDirectory(nzd);
+                    var an = new[] { "walk", "n24_ease_a", "n24_ease_b", "run", "sniff", "idle", "sit" };
+                    foreach (var xp in LivePets().OfType<XmlPet>())
+                        for (int f = 0; f < 2; f++)
+                            using (var bm = xp.NiesioneKlatki(an, social.Life.ScaleK, "kamień", f == 1)) bm.Save(System.IO.Path.Combine(nzd, Life.Kind(xp).Split('@')[0] + (f == 1 ? "-prawo" : "-lewo") + ".png"));
+                    Application.Exit();
+                };
+                nzt.Start();
+            }
+            if (Array.IndexOf(args, "--niesione-widoczne") >= 0) Niesione.Widoczne = true;   // podglad niesionych rzeczy mimo ukrycia
+            if (Array.IndexOf(args, "--tupanie-test") >= 0)          // test: tupanie alternatywne - kazdy tupie, log nazwy animacji
+            {
+                var tut = new Timer { Interval = 6000 }; int tn = 0;
+                tut.Tick += (s14, e14) =>
+                {
+                    Life.TupanieAlt = tn++ % 2 == 0;
+                    foreach (var xp in LivePets().OfType<XmlPet>()) { bool ok = ((IPet)xp).Play("stomp"); Social.Log("TUPANIE-TEST alt=" + Life.TupanieAlt + " " + social.Life.Of(xp).Name + " " + (ok ? xp.AnimName : "nie gra")); }
+                    if (tn >= 4) tut.Stop();
+                };
+                tut.Start();
+            }
+            if (Array.IndexOf(args, "--upusc-test") >= 0) { var upt = new Timer { Interval = 7000 }; upt.Tick += (s13, e13) => { upt.Stop(); social.Life.TestUpusc(LivePets()); }; upt.Start(); }
+            if (Array.IndexOf(args, "--dymek-test") >= 0)            // test: tresc dymka nad kazdym zwierzakiem co 6 s
+            { var dyt = new Timer { Interval = 6000 }; dyt.Tick += (s10, e10) => { foreach (var xp in LivePets().OfType<XmlPet>()) Social.Log("DYMEK " + (PetTip(xp) ?? "-").Replace("\n", " | ")); }; dyt.Start(); }
             if (Array.IndexOf(args, "--ognisko-test") >= 0)          // test: zgasle ognisko i patyki w skrzyni - czy ktos je rozpali
             {
                 var ogt = new Timer { Interval = 7000 };
@@ -1038,6 +1108,8 @@ namespace Owieczka
                 catch (Exception ex) { MessageBox.Show(ex.Message, "Nie udało się uruchomić ponownie"); return; }
                 Quit();
             }) { Checked = Life.TuptusFoto, ToolTipText = "Odznaczone: Tuptuś rysunkowy" });
+            wyg.DropDownItems.Add(new ToolStripMenuItem("Tupanie z unoszonymi nóżkami (Bela, Tuptuś)", null, (s, e) => { Life.TupanieAlt = !Life.TupanieAlt; save(); })
+                { Checked = Life.TupanieAlt, ToolTipText = "Odznaczone: dotychczasowe tupanie" });
             wyg.DropDownItems.Add(new ToolStripSeparator());
             var treeLook = new ToolStripMenuItem("Choinka");
             Action redrawTrees = () => { foreach (var pr in Prop.All.ToArray()) if (pr is Tree && !pr.IsDisposed) pr.Redraw(); };
@@ -1215,7 +1287,8 @@ namespace Owieczka
         {
             if (social == null || !p.Alive) return null;
             string w = social.Life.WoreczekOpis(p);
-            return social.Life.Of(p).Name + (w != null ? "\n" + w : "") + "\nPrawy przycisk: zmień imię";
+            string co = social.Life.CoRobi(p), hum = social.Life.HumorOpis(p);
+            return social.Life.Of(p).Name + (co != null ? "\nTeraz: " + co : "") + (hum != null ? "\nHumor: " + hum : "") + (w != null ? "\n" + w : "");
         }
 
         void RenamePet(XmlPet p)

@@ -182,8 +182,11 @@ namespace Owieczka
             }
         }
 
+        bool inAlt;
         public AnimDef ByName(string name)
         {
+            if (Life.TupanieAlt && string.Equals(name, "stomp", StringComparison.OrdinalIgnoreCase) && !inAlt)   // wersja alternatywna (Bela, Tuptus)
+            { inAlt = true; var alt = ByName("stomp_alt"); inAlt = false; if (alt != null) return alt; }
             foreach (var a in AnimList)
                 if (string.Equals(a.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)) return a;
             return null;
@@ -344,6 +347,144 @@ namespace Owieczka
                     buf[i] = buf[i + 1] = buf[i + 2] = buf[i + 3] = 0;
             Marshal.Copy(buf, 0, data.Scan0, n);
             bmp.UnlockBits(data);
+        }
+
+        // pyszczek w klatce jako ulamek szerokosci i wysokosci komorki, dla zwierzaka zwroconego w lewo (bez odbicia):
+        // w profilu najdalej wysuniety do przodu punkt glowy (gorne 60% sylwetki), przodem - pod broda na srodku glowy
+        readonly Dictionary<int, PointF> mouthCache = new Dictionary<int, PointF>();
+        // animacje rysowane przodem (wyznaczone z symetrii sylwetki owieczki); jeżyk z boku też jest okrągły, więc kształt tu nie wystarcza
+        static readonly HashSet<string> PrzodemAnim = new HashSet<string>("apologize ask breathe_idle climb_down dance dizzy drag expect_idle expect_sit fall gift_get gift_give huff hurt idle idle_sad jump knit land look_down n24_lower nod pet_give proud review sad shake sit_front sit_front_enter sit_front_exit stomp stomp_alt talk wait wave".Split(' '));
+        HashSet<int> przodemKlatki;
+
+        // reczne poprawki z pets/pyszczki.txt (edytor: narzedzia/pyszczki.html); wiersz: "bela 16 0.1234 0.3456"
+        static Dictionary<string, Dictionary<int, PointF>> poprawki;
+        // wiersze "niesie walk" / "odklada eat": czy przy danej animacji zwierzak trzyma rzecz (wybor z edytora)
+        public static readonly Dictionary<string, bool> NiesieWybor = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        // wiersze "chwyt moneta lapka": rzecz noszona w lapce zamiast w pyszczku; punkty lapki: "bela@lapka 16 x y"
+        public static readonly Dictionary<string, bool> ChwytLapka = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        public static bool WLapce(string item) { var _ = Poprawki; bool w; return item != null && ChwytLapka.TryGetValue(item, out w) && w; }
+        public string Klucz { get { return System.IO.Path.GetFileNameWithoutExtension(Path ?? "").ToLowerInvariant(); } }
+        public static Dictionary<string, Dictionary<int, PointF>> Poprawki
+        {
+            get
+            {
+                if (poprawki != null) return poprawki;
+                poprawki = new Dictionary<string, Dictionary<int, PointF>>();
+                try
+                {
+                    string f = System.IO.Path.Combine(System.IO.Path.Combine(Application.StartupPath, "pets"), "pyszczki.txt");
+                    if (File.Exists(f))
+                        foreach (var line in File.ReadAllLines(f))
+                        {
+                            var c = line.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                            if (c.Length >= 2 && (c[0] == "niesie" || c[0] == "odklada")) { NiesieWybor[c[1]] = c[0] == "niesie"; continue; }
+                            if (c.Length >= 3 && c[0] == "chwyt") { ChwytLapka[c[1]] = c[2] == "lapka"; continue; }
+                            if (c.Length < 4 || c[0].StartsWith("#")) continue;
+                            int fr; float px, py;
+                            if (!int.TryParse(c[1], out fr) || !float.TryParse(c[2], NumberStyles.Float, CultureInfo.InvariantCulture, out px) || !float.TryParse(c[3], NumberStyles.Float, CultureInfo.InvariantCulture, out py)) continue;
+                            string k = c[0].ToLowerInvariant();
+                            if (!poprawki.ContainsKey(k)) poprawki[k] = new Dictionary<int, PointF>();
+                            poprawki[k][fr] = new PointF(px, py);
+                        }
+                }
+                catch { }
+                return poprawki;
+            }
+        }
+
+        // dane dla edytora narzedzia/pyszczki.html: arkusz, animacje, punkty automatu i poprawki
+        public void PyszczkiDane(StringBuilder sb, float rzecz)
+        {
+            Func<float, string> F = v => v.ToString("0.####", CultureInfo.InvariantCulture);
+            string png;
+            using (var ms = new MemoryStream()) { Sheet.Save(ms, ImageFormat.Png); png = Convert.ToBase64String(ms.ToArray()); }
+            sb.Append("{\"id\":\"").Append(Klucz).Append("\",\"nazwa\":\"").Append(DisplayName.Replace("\"", "")).Append("\",\"tx\":").Append(TilesX).Append(",\"ty\":").Append(TilesY)
+              .Append(",\"cw\":").Append(CellW).Append(",\"ch\":").Append(CellH).Append(",\"rzecz\":").Append(F(rzecz)).Append(",\"anims\":[");
+            var klatki = new SortedSet<int>(); bool pierwsza = true;
+            foreach (var a in AnimList)
+            {
+                if (a.Frames.Count == 0 || a.Name.Trim().StartsWith("baby_")) continue;
+                if (!pierwsza) sb.Append(','); pierwsza = false;
+                int ms0; if (!int.TryParse(a.Int1.Trim(), out ms0)) ms0 = 120;
+                sb.Append("{\"n\":\"").Append(a.Name.Trim()).Append("\",\"ms\":").Append(Math.Max(40, Math.Min(400, ms0))).Append(",\"f\":[").Append(string.Join(",", a.Frames.Select(x => x.ToString()).ToArray())).Append("]}");
+                foreach (int f in a.Frames) klatki.Add(f);
+            }
+            sb.Append("]");
+            foreach (bool lapka in new[] { false, true })
+            {
+                sb.Append(lapka ? ",\"autoL\":{" : ",\"auto\":{");
+                pierwsza = true;
+                foreach (int f in klatki) { var m = Auto(f, lapka); if (!pierwsza) sb.Append(','); pierwsza = false; sb.Append('"').Append(f).Append("\":[").Append(F(m.X)).Append(',').Append(F(m.Y)).Append(']'); }
+                sb.Append(lapka ? "},\"poprL\":{" : "},\"popr\":{");
+                pierwsza = true; Dictionary<int, PointF> pop;
+                if (Poprawki.TryGetValue(Klucz + (lapka ? "@lapka" : ""), out pop)) foreach (var kv in pop) { if (!pierwsza) sb.Append(','); pierwsza = false; sb.Append('"').Append(kv.Key).Append("\":[").Append(F(kv.Value.X)).Append(',').Append(F(kv.Value.Y)).Append(']'); }
+                sb.Append("}");
+            }
+            sb.Append(",\"sheet\":\"data:image/png;base64,").Append(png).Append("\"}");
+        }
+
+        public PointF Mouth(int index) { return Chwyt(index, false); }
+        public PointF Chwyt(int index, bool lapka)
+        {
+            Dictionary<int, PointF> pop; PointF pp;
+            if (Poprawki.TryGetValue(Klucz + (lapka ? "@lapka" : ""), out pop) && pop.TryGetValue(index, out pp)) return pp;
+            return Auto(index, lapka);
+        }
+        public PointF MouthAuto(int index) { return Auto(index, false); }
+
+        // lapka: przodem - przy boku na wysokosci brzuszka; z boku - najdalej wysuniety punkt na wysokosci piersi
+        readonly Dictionary<int, PointF> pawCache = new Dictionary<int, PointF>();
+        public PointF Auto(int index, bool lapka)
+        {
+            PointF r, rl;
+            if (mouthCache.TryGetValue(index, out r) && pawCache.TryGetValue(index, out rl)) return lapka ? rl : r;
+            rl = new PointF(0.2f, 0.6f);
+            if (przodemKlatki == null)
+            {
+                przodemKlatki = new HashSet<int>();
+                foreach (var a in AnimList) { string n = a.Name.Trim().ToLowerInvariant(); if (n.StartsWith("baby_")) n = n.Substring(5); if (PrzodemAnim.Contains(n)) foreach (int f in a.Frames) przodemKlatki.Add(f); }
+            }
+            r = new PointF(0.1f, 0.3f);
+            int count = TilesX * TilesY;
+            if (index < 0 || index >= count) index = 0;
+            using (var b = new Bitmap(CellW, CellH, PixelFormat.Format32bppArgb))
+            {
+                using (var g = Graphics.FromImage(b)) { g.CompositingMode = CompositingMode.SourceCopy; g.DrawImage(Sheet, new Rectangle(0, 0, CellW, CellH), (index % TilesX) * CellW, (index / TilesX) * CellH, CellW, CellH, GraphicsUnit.Pixel); }
+                var bd = b.LockBits(new Rectangle(0, 0, CellW, CellH), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+                var px = new byte[bd.Stride * CellH]; Marshal.Copy(bd.Scan0, px, 0, px.Length); int st = bd.Stride; b.UnlockBits(bd);
+                Func<int, int, bool> solid = (xx, yy) => px[yy * st + xx * 4 + 3] > 110;
+                int top = -1, bot = -1;
+                for (int yy = 0; yy < CellH; yy++) { int n = 0; for (int xx = 0; xx < CellW; xx++) if (solid(xx, yy)) n++; if (n >= 2) { if (top < 0) top = yy; bot = yy; } }
+                if (top >= 0 && bot > top)
+                {
+                    int band = top + (int)((bot - top) * 0.6);
+                    int minL = CellW, maxR = -1, uszy = top + (int)((bot - top) * 0.2); var lft = new int[band + 1];   // uszy: gorna piata czesc pomijana przy szukaniu nosa
+                    for (int yy = top; yy <= band; yy++)
+                    {
+                        int l = -1, rr = -1;
+                        for (int xx = 0; xx < CellW; xx++) if (solid(xx, yy)) { if (l < 0) l = xx; rr = xx; }
+                        lft[yy] = l; if (l >= 0 && l < minL && yy >= uszy) minL = l; if (rr > maxR) maxR = rr;
+                    }
+                    int headEnd = top + (int)((bot - top) * 0.4), mid = (minL + maxR) / 2;
+                    // lapka: pas piersi (42-75% wysokosci)
+                    int p0 = top + (int)((bot - top) * 0.42), p1 = top + (int)((bot - top) * 0.75), minP = CellW, sp = 0, np = 0;
+                    var lp = new int[p1 + 1];
+                    for (int yy = p0; yy <= p1; yy++) { lp[yy] = -1; for (int xx = 0; xx < CellW; xx++) if (solid(xx, yy)) { lp[yy] = xx; break; } if (lp[yy] >= 0 && lp[yy] < minP) minP = lp[yy]; }
+                    for (int yy = p0; yy <= p1; yy++) if (lp[yy] >= 0 && lp[yy] <= minP + 2) { sp += yy; np++; }
+                    if (przodemKlatki.Contains(index)) rl = new PointF((mid - (maxR - minL) * 0.3f) / CellW, (top + (bot - top) * 0.62f) / CellH);
+                    else if (np > 0) rl = new PointF((minP + CellW * 0.04f) / CellW, (sp / (float)np) / CellH);
+                    if (przodemKlatki.Contains(index)) r = new PointF(mid / (float)CellW, (top + (bot - top) * 0.44f) / CellH);   // przodem: pod broda
+                    else
+                    {
+                        int sy = 0, ny = 0;
+                        for (int yy = uszy; yy <= band; yy++) if (lft[yy] >= 0 && lft[yy] <= minL + 2) { sy += yy; ny++; }
+                        float noseY = ny > 0 ? sy / (float)ny : top;
+                        r = new PointF((minL + CellW * 0.03f) / CellW, (noseY + CellH * 0.05f) / CellH);
+                    }
+                }
+            }
+            mouthCache[index] = r; pawCache[index] = rl;
+            return lapka ? rl : r;
         }
 
         public Bitmap GetFrame(int index, double scale, bool flip)
@@ -646,7 +787,7 @@ namespace Owieczka
         public readonly PetDef Def;
         readonly SheepApp app;
         readonly bool isChild;
-        double scale;
+        double scale; public double Skala { get { return scale; } }
         int x, y;                 // lewy gorny rog obrazka (ekran)
         bool flipped;
         AnimDef anim;
@@ -960,7 +1101,7 @@ namespace Owieczka
                 else if (n == "sleep_exit" || n == "lie_exit") t = "baby_wake";
                 else if (n.StartsWith("sleep") || n == "curl") t = "baby_sleep_curl";
                 else if (n.StartsWith("sit") || n.StartsWith("lie")) t = "baby_sit";
-                else if (n == "jump" || n == "leap" || n == "stomp") t = "baby_hop";
+                else if (n == "jump" || n == "leap" || n == "stomp" || n == "stomp_alt") t = "baby_hop";
                 else if (n == "fall" || n == "land" || n == "drag" || n == "dizzy" || n == "hurt" || n == "hit") t = "baby_tumble";
                 else if (n == "eat" || n == "ask") t = "baby_beg";
                 else if (n == "sad" || n == "huff" || n == "stink") t = "baby_cry";
@@ -1492,6 +1633,37 @@ namespace Owieczka
             if (!PetlaPozy.Contains(n)) return false;
             if (Environment.TickCount - holdUntil < 0) return true;
             return (n == "walk" || n == "run") && Environment.TickCount - ruchKoduDo < 0;
+        }
+
+        // test (--niesione-zrzut): klatki animacji z rzecza w miejscu, w ktorym stawia ja okienko Niesione (pole zwierzaka, bez ruchu glowy)
+        public Bitmap NiesioneKlatki(string[] anims, int k, string item, bool flip)
+        {
+            var rows = new List<List<int>>();
+            foreach (var n in anims) { var a = Def.ByName(n); if (a != null && a.Frames.Count > 0) rows.Add(a.Frames.Take(10).ToList()); }
+            int w = (int)Math.Round(Def.CellW * scale), h = (int)Math.Round(Def.CellH * scale), cols = rows.Count == 0 ? 1 : rows.Max(r => r.Count);
+            var b = new Bitmap(Math.Max(1, cols * w), Math.Max(1, rows.Count * h));
+            using (var g = Graphics.FromImage(b))
+            {
+                g.Clear(Color.FromArgb(235, 240, 245));
+                int facing = flip ? 1 : -1, top = (int)Math.Round(Def.TopInset * scale);
+                for (int r = 0; r < rows.Count; r++)
+                    for (int c = 0; c < rows[r].Count; c++)
+                    {
+                        g.DrawImage(Def.GetFrame(rows[r][c], scale, flip), c * w, r * h);
+                        var m = Def.Mouth(rows[r][c]);
+                        int ix = c * w + (int)((flip ? 1 - m.X : m.X) * w), iy = r * h + (int)(m.Y * h);
+                        ItemArt.Draw(g, item, new RectangleF(ix - 4 * k, iy - 4 * k, 8 * k, 8 * k));
+                    }
+            }
+            return b;
+        }
+
+        // pyszczek na ekranie w biezacej klatce (do niesienia rzeczy)
+        public Point MouthScreen(bool lapka = false)
+        {
+            var m = Def.Chwyt(frameIdx >= 0 ? frameIdx : (anim != null && anim.Frames.Count > 0 ? anim.Frames[0] : 0), lapka);
+            int w = frame != null ? frame.Width : (int)(Def.CellW * scale), h = frame != null ? frame.Height : (int)(Def.CellH * scale);
+            return new Point(x + (int)((flipped ? 1 - m.X : m.X) * w), y + (int)Math.Round(offY) + BathLift + (int)(m.Y * h));
         }
 
         public int TopY { get { return y + (int)Math.Round((mode == "baby" ? 58 : Def.TopInset) * scale); } }

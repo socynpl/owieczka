@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Owieczka – miejsce niesienia rzeczy</title>
+<style>
+  :root { --tlo:#f4f1ea; --karta:#fffdf8; --linia:#d9d2c3; --tekst:#3b342a; --szary:#857a69; --auto:#3d7fd6; --moje:#e07a1f; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 "Segoe UI", system-ui, sans-serif; color:var(--tekst); background:var(--tlo); display:grid; grid-template-columns:260px 1fr; height:100vh; }
+  aside { border-right:1px solid var(--linia); background:var(--karta); display:flex; flex-direction:column; min-height:0; }
+  aside header { padding:12px; border-bottom:1px solid var(--linia); display:grid; gap:8px; }
+  h1 { font-size:16px; margin:0; }
+  select, input[type=search] { width:100%; padding:6px 8px; border:1px solid var(--linia); border-radius:6px; font:inherit; background:#fff; }
+  #lista { overflow:auto; flex:1; padding:4px 0; }
+  #lista div { padding:4px 12px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; }
+  #lista div:hover { background:#f1ece2; }
+  #lista div.wyb { background:#ffe9d3; font-weight:600; }
+  #lista small { color:var(--moje); }
+  #lista h3 { margin:10px 12px 4px; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--szary); }
+  #lista .przel { font-size:11px; padding:1px 6px; border-radius:10px; border:1px solid var(--linia); background:#fff; color:var(--szary); white-space:nowrap; }
+  #lista .przel.n { background:#e5f3e0; border-color:#a9d39b; color:#2f6b20; }
+  #lista .przel.o { background:#f6e3e0; border-color:#e0b2aa; color:#8a3426; }
+  #lista .przel.zm { font-weight:700; }
+  #lista div span.nazwa { flex:1; }
+  main { overflow:auto; padding:16px 20px 40px; }
+  .pasek { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--linia); border-radius:6px; background:#fff; cursor:pointer; }
+  button:hover { background:#f6efe3; }
+  button.wyb { background:#3b342a; border-color:#3b342a; color:#fff; }
+  button.glowny { background:var(--moje); border-color:var(--moje); color:#fff; }
+  .opis { color:var(--szary); font-size:13px; margin:0 0 14px; max-width:900px; }
+  .podglad { display:flex; gap:24px; align-items:flex-start; margin-bottom:16px; flex-wrap:wrap; }
+  .podglad canvas { background:#e8eef3; border-radius:8px; border:1px solid var(--linia); }
+  #klatki { display:flex; flex-wrap:wrap; gap:10px; }
+  .k { background:var(--karta); border:2px solid var(--linia); border-radius:8px; padding:4px; text-align:center; font-size:12px; color:var(--szary); }
+  .k.wyb { border-color:var(--moje); }
+  .k canvas { display:block; background:#e8eef3; border-radius:4px; cursor:crosshair; }
+  .k.moje b { color:var(--moje); }
+  .legenda span { display:inline-flex; align-items:center; gap:4px; margin-right:14px; font-size:13px; }
+  .kropka { width:12px; height:12px; border-radius:50%; display:inline-block; }
+  #info { position:fixed; right:16px; bottom:16px; background:#3b342a; color:#fff; padding:8px 14px; border-radius:8px; opacity:0; transition:opacity .3s; pointer-events:none; }
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <h1>Miejsce niesienia rzeczy</h1>
+    <select id="gatunek"></select>
+    <input type="search" id="szukaj" placeholder="Szukaj animacji (np. walk)">
+  </header>
+  <div id="lista"></div>
+</aside>
+<main>
+  <div class="pasek">
+    <label>Przedmiot: <select id="przedmiot" style="width:auto"></select></label>
+    <span id="chwytPrzyciski"><button id="wPyszczku">w pyszczku</button><button id="wLapce">w łapce</button></span>
+  </div>
+  <div class="pasek">
+    <button class="glowny" id="zapisz">Zapisz pyszczki.txt</button>
+    <button id="kopiuj">Kopiuj do schowka</button>
+    <button id="wczytaj">Wczytaj pyszczki.txt…</button>
+    <input type="file" id="plik" accept=".txt" hidden>
+    <button id="cofnijAnim">Przywróć automat w tej animacji</button>
+    <label><input type="checkbox" id="lustro"> zwierzak idzie w prawo</label>
+  </div>
+  <p class="opis">
+    Kliknij albo przeciągnij w klatce, żeby ustawić rzecz. Prawy przycisk przywraca automat w tej klatce.
+    Strzałki przesuwają rzecz w zaznaczonej klatce, a <b>Shift + strzałki</b> we wszystkich klatkach animacji.
+    Jedna klatka bywa używana w kilku animacjach, więc poprawka działa we wszystkich.
+    Wybierz przedmiot i sposób noszenia (<b>w pyszczku</b> / <b>w łapce</b>): sposób zapisuje się dla tego przedmiotu, a pyszczek i łapka mają osobne punkty.
+    Przełącznik przy animacji (<b>niesie</b> / <b>odkłada</b>) mówi, czy zwierzak trzyma wtedy rzecz w pyszczku, czy ją upuszcza; pogrubiony to Twój wybór, kliknij jeszcze raz, by przełączyć.
+    Gotowy plik zapisz jako <b>C:\Owieczka\pets\pyszczki.txt</b> i uruchom program ponownie.
+  </p>
+  <div class="legenda"><span><i class="kropka" style="background:var(--auto)"></i>automat</span><span><i class="kropka" style="background:var(--moje)"></i>Twoja poprawka</span></div>
+  <div id="tytul" style="font-size:20px;font-weight:600;margin:8px 0 2px"></div>
+  <div id="opisAnim" style="color:var(--szary);margin:0 0 10px;font-size:14px"></div>
+  <div class="podglad">
+    <div><div style="font-size:12px;color:var(--szary);margin-bottom:4px">Podgląd w ruchu – wszystkie zwierzaki <span id="stan"></span></div><canvas id="anim" width="900" height="180" style="max-width:100%;height:auto"></canvas></div>
+  </div>
+  <div id="klatki"></div>
+</main>
+<div id="info"></div>
+<script src="pyszczki-dane.js"></script>
+<script>
+if (typeof DANE === 'undefined') document.body.innerHTML = '<p style="padding:20px">Brak pliku pyszczki-dane.js obok tej strony. Utwórz go poleceniem: <code>Owieczka.exe --pyszczki-dane narzedzia\\pyszczki-dane.js</code></p>';
+const $ = id => document.getElementById(id);
+const KLUCZ = 'owieczka-pyszczki';
+let popr = JSON.parse(localStorage.getItem(KLUCZ) || 'null');
+if (!popr) { popr = {}; for (const d of DANE) { popr[d.id] = Object.assign({}, d.popr); popr[d.id + '@lapka'] = Object.assign({}, d.poprL || {}); } }
+const KLUCZ_C = 'owieczka-pyszczki-chwyt';
+let chwyt = JSON.parse(localStorage.getItem(KLUCZ_C) || 'null') || Object.assign({}, typeof CHWYT !== 'undefined' ? CHWYT : {});
+const RZ = typeof RZECZY !== 'undefined' ? RZECZY : {}, obrazki = {};
+for (const [n, u] of Object.entries(RZ)) { const im = new Image(); im.src = u; obrazki[n] = im; }
+let przedmiot = Object.keys(RZ)[0] || 'kamień';
+let ostatniPrzedmiot = przedmiot;          // przy "bez przedmiotu" punkty pokazuja sposob noszenia ostatnio wybranej rzeczy
+function lapka() { return !!chwyt[przedmiot || ostatniPrzedmiot]; }
+function kl(d) { return d.id + (lapka() ? '@lapka' : ''); }
+const arkusze = {};
+// kiedy program uzywa danej animacji (krotko)
+const OPISY = {"adult_carry": "dorosły niesie maluszka na grzbiecie (rodzina)","apologize": "przeprasza po kłótni albo po psocie","ask": "o coś prosi albo pyta w rozmowie","bath": "kąpie się w balii","breathe_idle": "stoi spokojnie i oddycha – odpoczynek przy koledze","bury": "kopie w ziemi – szuka skarbów, zakopuje","climb_down": "schodzi z okna, półki albo z drabinki łóżka","curl": "zwija się w kłębek do drzemki","dance": "tańczy – przy muzyce, z radości, w tańcu we dwoje","dizzy": "kręci mu się w głowie – po potrząsaniu, upadku albo kręceniu","drag": "wisi w powietrzu, gdy go trzymasz myszką","eat": "je z miski, jabłko albo owoc z rośliny","expect_idle": "spodziewa się maluszka – stoi","expect_lie": "spodziewa się maluszka – leży","expect_sit": "spodziewa się maluszka – siedzi","expect_walk": "spodziewa się maluszka – chodzi","face_side": "obraca się z przodu na bok (przejście między pozami)","fall": "spada – z okna, po upuszczeniu z ręki","feed_give": "karmi kogoś (malucha, przyjaciela)","gaze": "rozmarza się, tęskni, patrzy w dal albo podziwia","gift_get": "dostaje prezent od przyjaciela","gift_give": "daje prezent z woreczka przyjacielowi","greet": "wita się – z Tobą albo z innym zwierzakiem","groom_self": "myje się, gdy odpoczywa","hammer": "majsterkuje – buduje domek, łóżko, meble","hang_ornament": "wiesza ozdoby na choince","headshake": "kręci głową – nie, odmowa w rozmowie","hit": "dostaje kuksańca, śnieżką albo piłką","huff": "fuka, złości się, obraża się","hug": "przytula się z innym zwierzakiem","hug_hold": "trzyma uścisk (środek przytulania)","hug_in": "wchodzi w przytulanie","hug_out": "kończy przytulanie","hurt": "coś go boli – po upadku albo uderzeniu","idle": "stoi przodem – podstawowa poza, nic nie robi","idle_sad": "stoi smutny","jump": "podskakuje w miejscu – z radości, przy zabawie","kick": "kopie piłkę","kiss": "całus we dwoje","kiss_get": "dostaje całusa","kiss_give": "daje całusa","knit": "dzierga na drutach przy odpoczynku","land": "ląduje po skoku albo upadku","leap": "skacze na okno albo półkę wyżej","lie": "leży i odpoczywa","lie_belly": "leży na brzuszku (też maluch na brzuchu rodzica)","lie_enter": "kładzie się","lie_exit": "wstaje z leżenia","lie_sit": "z leżenia siada","listen": "słucha, gdy ktoś mówi","look": "rozgląda się, patrzy na coś","look_down": "spuszcza wzrok – wstyd, nieśmiałość","lullaby": "śpiewa kołysankę (usypia malucha albo przyjaciela)","massage": "masuje kogoś","massage_in": "zaczyna masaż","massage_out": "kończy masaż","n24_brake_a": "hamuje w marszu (płynny chód)","n24_brake_b": "hamuje w marszu, druga noga (płynny chód)","n24_ease_a": "zwalnia w marszu (płynny chód)","n24_ease_b": "zwalnia w marszu, druga noga (płynny chód)","n24_launch": "rusza z miejsca (płynny chód)","n24_lower": "schyla się do leżenia (płynny chód)","n24_rise": "wstaje z leżenia do marszu (płynny chód)","n24_turn_a": "zawraca w marszu (płynny chód)","n24_turn_b": "zawraca w marszu, druga noga (płynny chód)","nod": "kiwa głową – tak, zgoda w rozmowie","nose_pair": "stykają się noskami (rodzina, czułość)","nuzzle_get": "ktoś się o niego łasi","nuzzle_give": "łasi się do kogoś","pet_get": "jest głaskany przez innego zwierzaka", "pet_give": "głaszcze innego zwierzaka (np. malucha)", "pee": "siusia","plant": "sadzi nasionko albo stawia doniczkę","poop": "robi kupkę","protect": "osłania kogoś (malucha, przyjaciela)","proud": "jest z siebie dumny – po znalezisku, wygranej","push_away": "odpycha kogoś, kto się narzuca","review": "ogląda coś z bliska (rakietki, znalezisko)","run": "biegnie – w pośpiechu, za piłką, ucieka","sad": "smuci się","scratch_get": "drapie się albo jest drapany","serenade": "śpiewa serenadę przyjacielowi","shake": "otrzepuje się – po kąpieli, deszczu, śniegu","shiver": "trzęsie się z zimna","shy": "wstydzi się, jest nieśmiały","side_face": "obraca się z boku przodem (przejście między pozami)","side_sit": "siedzi bokiem","sit": "siedzi – odpoczynek, rozmowa","sit_enter": "siada","sit_exit": "wstaje z siedzenia","sit_front": "siedzi przodem","sit_front_enter": "siada przodem","sit_front_exit": "wstaje z siedzenia przodem","sit_lean": "siedzi przytulony bokiem do przyjaciela","sit_lie": "z siedzenia kładzie się","sit_rotate": "obraca się na siedząco (przejście)","sit_side": "siedzi bokiem","sit_unrotate": "obraca się z powrotem na siedząco (przejście)","sleep": "śpi","sleep_enter": "zasypia","sleep_exit": "budzi się","sniff": "węszy, wącha, podnosi coś z ziemi","stink": "czuje brzydki zapach – odsuwa się od kupki","stomp_alt": "tupie – wersja z unoszonymi nóżkami (Bela, Tuptuś; włączana w menu Wygląd)", "stomp": "tupie – złość, zabawa, ubijanie ziemi","sulk": "obraża się, fochuje","tailwag": "merda ogonem z zadowolenia","talk": "mówi – rozmowa z innym zwierzakiem","think": "zamyśla się, myśli o czymś","throw": "rzuca – śnieżką, piłką","tickle": "łaskotki we dwoje","tickle_give": "łaskocze kogoś","tickle_in": "zaczyna łaskotki","tickle_out": "kończy łaskotki","turn": "zawraca (zwykły obrót)","turn_reverse": "zawraca w drugą stronę","wait": "czeka – na kogoś, na swoją kolej","walk": "chodzi – zwykły spacer, droga do rzeczy","walk_paired": "spaceruje obok przyjaciela","warm_paws": "grzeje łapki przy ognisku","water": "podlewa roślinę","wave": "macha łapką – na powitanie albo pożegnanie","whisper": "szepcze komuś na ucho","write": "pisze list"};
+function opis(n) { const k = n.toLowerCase().replace(/^baby_/, ''); return OPISY[k] || ''; }
+// ktore animacje odkladaja rzecz: domyslnie jak w programie (Woreczki.cs, OdkladaPrzy), Twoj wybor ma pierwszenstwo
+const ODKLADA = ["sleep", "curl", "lie", "sit_lie", "eat", "drink", "bath", "hug", "kiss", "cuddle", "nuzzle", "talk", "whisper", "serenade", "lullaby", "yawn", "dance", "play", "kick", "throw", "bury", "plant", "water", "knit", "hammer", "write", "gift_", "feed", "hang_ornament", "groom", "pee", "poop", "tickle", "massage", "dizzy", "hurt", "hit", "chair", "sofa", "table", "pet_", "scratch", "shiver", "warm_paws", "sit_lean", "apologize", "headshake"];
+const KLUCZ_W = 'owieczka-pyszczki-niesie';
+let wybor = JSON.parse(localStorage.getItem(KLUCZ_W) || 'null') || Object.assign({}, typeof WYBOR !== 'undefined' ? WYBOR : {});
+function domyslnie(n) { n = n.toLowerCase(); if (n.startsWith('baby_')) n = n.slice(5); return !ODKLADA.some(p => n.startsWith(p)); }
+function niesie(n) { return n in wybor ? wybor[n] : domyslnie(n); }
+let g = DANE[0], anim = null, wybrana = -1, filtr = '';
+const SKALA = 150;   // wysokosc klatki na ekranie
+
+function zapiszLokalnie() { localStorage.setItem(KLUCZ, JSON.stringify(popr)); localStorage.setItem(KLUCZ_W, JSON.stringify(wybor)); localStorage.setItem(KLUCZ_C, JSON.stringify(chwyt)); }
+function punkt(d, f) { const p = (popr[kl(d)] || {})[f], a = (lapka() ? d.autoL || d.auto : d.auto)[f]; return p ? { x: p[0], y: p[1], moje: true } : { x: a[0], y: a[1], moje: false }; }
+function info(t) { const e = $('info'); e.textContent = t; e.style.opacity = 1; clearTimeout(info.t); info.t = setTimeout(() => e.style.opacity = 0, 1800); }
+
+function arkusz(d) {
+  if (!arkusze[d.id]) { const im = new Image(); im.src = d.sheet; im.onload = () => rysujWszystko(); arkusze[d.id] = im; }
+  return arkusze[d.id];
+}
+
+function rzecz(ctx, x, y, r) {
+  if (!przedmiot) return;                       // "bez przedmiotu": same zwierzaki
+  const im = obrazki[przedmiot];
+  if (im && im.complete) { ctx.drawImage(im, x - r, y - r, 2 * r, 2 * r); return; }
+  rzeczKamien(ctx, x, y, r);
+}
+function rzeczKamien(ctx, x, y, r) {
+  ctx.save();
+  const gr = ctx.createRadialGradient(x - r * .3, y - r * .4, r * .1, x, y, r);
+  gr.addColorStop(0, '#c9c4cc'); gr.addColorStop(1, '#7d7684');
+  ctx.fillStyle = gr; ctx.strokeStyle = '#4a4450'; ctx.lineWidth = Math.max(1, r / 6);
+  ctx.beginPath(); ctx.ellipse(x, y, r, r * .78, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+}
+
+// margines wokol klatki, zeby rzecz przy krawedzi nie byla ucieta
+function rysujKlatke(ctx, d, f, w, h, lustro, znacznik, lezy, pad) {
+  pad = pad || 0;
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.save(); ctx.translate(pad, pad);
+  rysujKlatke0(ctx, d, f, w, h, lustro, znacznik, lezy);
+  ctx.restore();
+}
+function rysujKlatke0(ctx, d, f, w, h, lustro, znacznik, lezy) {
+  const im = arkusz(d); if (!im.complete) return;
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  if (lustro) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(im, (f % d.tx) * d.cw, Math.floor(f / d.tx) * d.ch, d.cw, d.ch, 0, 0, w, h);
+  ctx.restore();
+  const p = punkt(d, f), x = (lustro ? 1 - p.x : p.x) * w, y = p.y * h, r = d.rzecz * w / 2;
+  if (lezy) { ctx.globalAlpha = .55; rzecz(ctx, x, h - r * .9, r); ctx.globalAlpha = 1; return; }   // odklada: rzecz lezy na ziemi
+  rzecz(ctx, x, y, r);
+  if (znacznik) {
+    ctx.strokeStyle = p.moje ? '#e07a1f' : '#3d7fd6'; ctx.lineWidth = 2; ctx.setLineDash(p.moje ? [] : [4, 3]);
+    ctx.beginPath(); ctx.arc(x, y, r + 4, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+
+function lista() {
+  const L = $('lista'); L.innerHTML = '';
+  for (const grupa of [true, false]) {
+    const an = g.anims.filter(a => niesie(a.n) === grupa && (!filtr || a.n.toLowerCase().includes(filtr)));
+    L.insertAdjacentHTML('beforeend', `<h3>${grupa ? 'Niesie rzecz' : 'Odkłada rzecz'} (${an.length})</h3>`);
+    for (const a of an) {
+      const ile = a.f.filter(f => (popr[kl(g)] || {})[f]).length;
+      const e = document.createElement('div');
+      e.className = a === anim ? 'wyb' : '';
+      e.innerHTML = `<span class="nazwa">${a.n}</span><small>${ile ? ile + '/' + a.f.length : ''}</small>`;
+      e.title = opis(a.n);
+      const b = document.createElement('button');
+      b.className = 'przel ' + (grupa ? 'n' : 'o') + (a.n in wybor ? ' zm' : '');
+      b.textContent = grupa ? 'niesie' : 'odkłada';
+      b.title = 'Przełącz: niesie / odkłada' + (a.n in wybor ? ' (Twój wybór; domyślnie: ' + (domyslnie(a.n) ? 'niesie' : 'odkłada') + ')' : ' (domyślnie)');
+      b.onclick = ev => {
+        ev.stopPropagation();
+        const nowe = !niesie(a.n);
+        if (nowe === domyslnie(a.n)) delete wybor[a.n]; else wybor[a.n] = nowe;
+        zapiszLokalnie(); lista(); klatki();
+      };
+      e.appendChild(b);
+      e.onclick = () => { anim = a; wybrana = 0; lista(); klatki(); };
+      L.appendChild(e);
+    }
+  }
+}
+
+function klatki() {
+  const K = $('klatki'); K.innerHTML = '';
+  if (!anim) return;
+  $('tytul').textContent = g.nazwa + ' – ' + anim.n + ' (' + anim.f.length + ' klatek) · ' + (przedmiot ? przedmiot + (lapka() ? ' w łapce' : ' w pyszczku') : 'bez przedmiotu (punkty: ' + (lapka() ? 'łapka' : 'pyszczek') + ')');
+  $('opisAnim').textContent = opis(anim.n) ? 'Kiedy: ' + opis(anim.n) : '';
+  $('stan').textContent = niesie(anim.n) ? '· trzyma rzecz' : '· rzecz leży obok';
+  const h = SKALA, w = Math.round(SKALA * g.cw / g.ch), lustro = $('lustro').checked, PAD = Math.round(SKALA * 0.12);
+  anim.f.forEach((f, i) => {
+    const box = document.createElement('div'); box.className = 'k' + (i === wybrana ? ' wyb' : '') + (punkt(g, f).moje ? ' moje' : '');
+    const c = document.createElement('canvas'); c.width = w + 2 * PAD; c.height = h + 2 * PAD;
+    box.appendChild(c); box.insertAdjacentHTML('beforeend', `<b>${i + 1}</b> · klatka ${f}`);
+    K.appendChild(box);
+    rysujKlatke(c.getContext('2d'), g, f, w, h, lustro, true, false, PAD);
+    const ustaw = ev => {
+      const r = c.getBoundingClientRect(), sk = r.width / c.width;
+      let x = ((ev.clientX - r.left) / sk - PAD) / w, y = ((ev.clientY - r.top) / sk - PAD) / h;
+      if (lustro) x = 1 - x;
+      (popr[kl(g)] = popr[kl(g)] || {})[f] = [+x.toFixed(4), +y.toFixed(4)];
+      zapiszLokalnie(); rysujKlatke(c.getContext('2d'), g, f, w, h, lustro, true, false, PAD); box.classList.add('moje');
+    };
+    c.onmousedown = ev => {
+      if (ev.button !== 0) return;
+      wybrana = i; document.querySelectorAll('.k').forEach((b, j) => b.classList.toggle('wyb', j === i));
+      ustaw(ev);
+      const ruch = e2 => ustaw(e2), koniec = () => { removeEventListener('mousemove', ruch); removeEventListener('mouseup', koniec); lista(); };
+      addEventListener('mousemove', ruch); addEventListener('mouseup', koniec);
+    };
+    c.oncontextmenu = ev => { ev.preventDefault(); if (popr[kl(g)]) delete popr[kl(g)][f]; zapiszLokalnie(); klatki(); lista(); };
+  });
+}
+
+function rysujWszystko() { if (anim) klatki(); }
+
+// podglad w ruchu: zwierzak przesuwa sie po dolnej krawedzi, rzecz w pyszczku
+let t0 = performance.now();
+function petla(t) {
+  const c = $('anim'), ctx = c.getContext('2d');
+  if (anim) {
+    ctx.clearRect(0, 0, c.width, c.height);
+    const h = c.height, kol = c.width / DANE.length, tmp = petla.tmp || (petla.tmp = document.createElement('canvas'));
+    DANE.forEach((d, j) => {
+      const a = d.anims.find(x => x.n === anim.n);
+      ctx.fillStyle = d === g ? '#fbe6cf' : '#e8eef3'; ctx.fillRect(j * kol + 2, 0, kol - 4, h);
+      ctx.fillStyle = '#857a69'; ctx.font = '12px Segoe UI'; ctx.fillText(d.nazwa + (d.id.includes('-') ? ' (' + d.id.split('-')[1] + ')' : ''), j * kol + 8, 15);
+      if (!a) { ctx.fillText('brak animacji', j * kol + 8, h / 2); return; }
+      if (!arkusz(d).complete) return;
+      const i = Math.floor(Math.max(0, t - t0) / a.ms) % a.f.length, hh = h - 18, w = Math.round(hh * d.cw / d.ch);
+      const pd = Math.round(hh * 0.12);
+      tmp.width = w + 2 * pd; tmp.height = hh + pd;
+      rysujKlatke(tmp.getContext('2d'), d, a.f[i], w, hh, $('lustro').checked, false, !niesie(anim.n), pd);
+      ctx.save(); ctx.beginPath(); ctx.rect(j * kol + 2, 0, kol - 4, h); ctx.clip();
+      ctx.drawImage(tmp, j * kol + (kol - w) / 2 - pd, 18 - pd); ctx.restore();
+    });
+  }
+  requestAnimationFrame(petla);
+}
+requestAnimationFrame(petla);
+
+function tekst() {
+  const w = ['# Owieczka: miejsca niesienia rzeczy w pyszczku (edytor: narzedzia/pyszczki.html)',
+             '# gatunek  klatka  x  y   (x i y jako ułamek klatki; zwierzak zwrócony w lewo)'];
+  w.push('# niesie / odklada <animacja>: czy przy tej animacji zwierzak trzyma rzecz, czy ja upuszcza (tylko zmiany wobec domyslnych)');
+  for (const [n, v] of Object.entries(wybor).sort()) w.push(`${v ? 'niesie' : 'odklada'} ${n}`);
+  w.push('# chwyt <przedmiot> lapka|pyszczek: jak zwierzaki nosza dany przedmiot (domyslnie w pyszczku)');
+  for (const [n, v] of Object.entries(chwyt).sort()) if (v) w.push(`chwyt ${n} lapka`);
+  w.push('# punkty: <gatunek> (pyszczek) albo <gatunek>@lapka, potem klatka, x, y');
+  for (const k of Object.keys(popr).sort()) for (const [f, p] of Object.entries(popr[k] || {}).sort((a, b) => a[0] - b[0])) w.push(`${k} ${f} ${p[0]} ${p[1]}`);
+  return w.join('\r\n') + '\r\n';
+}
+
+$('zapisz').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([tekst()], { type: 'text/plain' }));
+  a.download = 'pyszczki.txt'; a.click(); info('Zapisano pyszczki.txt – przenieś go do C:\\Owieczka\\pets');
+};
+$('kopiuj').onclick = () => navigator.clipboard.writeText(tekst()).then(() => info('Skopiowano'));
+$('wczytaj').onclick = () => $('plik').click();
+$('plik').onchange = ev => {
+  const r = new FileReader();
+  r.onload = () => {
+    popr = {}; for (const d of DANE) { popr[d.id] = {}; popr[d.id + '@lapka'] = {}; } wybor = {}; chwyt = {};
+    for (const l of r.result.split(/\r?\n/)) {
+      const c = l.trim().split(/\s+/);
+      if (c.length >= 2 && (c[0] === 'niesie' || c[0] === 'odklada')) { wybor[c[1]] = c[0] === 'niesie'; continue; }
+      if (c.length >= 3 && c[0] === 'chwyt') { if (c[2] === 'lapka') chwyt[c[1]] = true; continue; }
+      if (c.length < 4 || c[0].startsWith('#')) continue;
+      (popr[c[0]] = popr[c[0]] || {})[c[1]] = [+c[2], +c[3]];
+    }
+    zapiszLokalnie(); lista(); klatki(); info('Wczytano');
+  };
+  r.readAsText(ev.target.files[0]);
+};
+$('lustro').title = ''; $('cofnijAnim').onclick = () => { if (!anim) return; for (const f of anim.f) delete (popr[kl(g)] || {})[f]; zapiszLokalnie(); lista(); klatki(); };
+$('lustro').onchange = klatki;
+$('szukaj').oninput = e => { filtr = e.target.value.toLowerCase(); lista(); };
+$('gatunek').onchange = e => { g = DANE.find(d => d.id === e.target.value); anim = g.anims.find(a => a.n === (anim && anim.n)) || g.anims.find(a => a.n === 'walk') || g.anims[0]; wybrana = 0; lista(); klatki(); };
+addEventListener('keydown', e => {
+  if (!anim || wybrana < 0 || !e.key.startsWith('Arrow') || e.target.tagName === 'INPUT') return;
+  e.preventDefault();
+  const dx = (e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0) * ($('lustro').checked ? -1 : 1) / g.cw * 2;
+  const dy = (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0) / g.ch * 2;
+  for (const f of (e.shiftKey ? anim.f : [anim.f[wybrana]])) {
+    const p = punkt(g, f); (popr[kl(g)] = popr[kl(g)] || {})[f] = [+(p.x + dx).toFixed(4), +(p.y + dy).toFixed(4)];
+  }
+  zapiszLokalnie(); klatki(); lista();
+});
+
+$('przedmiot').insertAdjacentHTML('beforeend', '<option value="">— bez przedmiotu —</option>');
+for (const n of Object.keys(RZ)) $('przedmiot').insertAdjacentHTML('beforeend', `<option>${n}</option>`);
+$('przedmiot').value = przedmiot;
+function przyciskiChwytu() {
+  $('wPyszczku').classList.toggle('wyb', !lapka()); $('wLapce').classList.toggle('wyb', lapka());
+  const ile = Object.keys(popr[kl(g)] || {}).length;
+  $('chwytPrzyciski').title = 'Poprawionych klatek ' + (lapka() ? 'łapki' : 'pyszczka') + ' u: ' + g.nazwa + ' – ' + ile;
+}
+$('przedmiot').onchange = e => { przedmiot = e.target.value; if (przedmiot) ostatniPrzedmiot = przedmiot; przyciskiChwytu(); lista(); klatki(); };
+$('wPyszczku').onclick = () => { delete chwyt[przedmiot || ostatniPrzedmiot]; zapiszLokalnie(); przyciskiChwytu(); lista(); klatki(); };
+$('wLapce').onclick = () => { chwyt[przedmiot || ostatniPrzedmiot] = true; zapiszLokalnie(); przyciskiChwytu(); lista(); klatki(); };
+przyciskiChwytu();
+for (const d of DANE) $('gatunek').insertAdjacentHTML('beforeend', `<option value="${d.id}">${d.nazwa} (${d.id})</option>`);
+anim = g.anims.find(a => a.n === 'walk') || g.anims[0]; wybrana = 0;
+lista(); klatki();
+</script>
+</body>
+</html>

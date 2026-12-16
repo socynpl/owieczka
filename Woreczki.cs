@@ -12,13 +12,15 @@ namespace Owieczka
     // rzecz w pyszczku: male okienko podazajace za zwierzakiem, dopoki ten ja niesie
     class Niesione : AlphaForm
     {
-        readonly IPet p; readonly Func<bool> trwa; readonly int k;
+        // na razie niewidoczne (miejsca w pyszczku/lapce sa poprawiane w narzedzia/pyszczki.html); zwierzaki i tak nosza, upuszczaja i podnosza rzeczy
+        public static bool Widoczne = false;
+        readonly IPet p; readonly Func<bool> trwa; readonly int k; readonly bool lapka;
         readonly Timer timer; readonly Bitmap bmp;
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
 
         public Niesione(IPet p, string item, int k, Func<bool> trwa)
         {
-            this.p = p; this.trwa = trwa; this.k = k;
+            this.p = p; this.trwa = trwa; this.k = k; lapka = PetDef.WLapce(item);
             Text = "niesione";
             bmp = new Bitmap(8 * k, 8 * k, PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(bmp)) ItemArt.Draw(g, item, new RectangleF(0, 0, 8 * k, 8 * k));
@@ -35,14 +37,159 @@ namespace Owieczka
             var xp = p as XmlPet;
             bool hidden = xp != null && (xp.Veil || !xp.Visible);
             int x = p.CX + p.Facing * (int)(p.BodyWidth * 0.40), y = p.TopY + (p.Feet - p.TopY) / 5;
-            Draw(bmp, (byte)(hidden ? 0 : 255), x - 4 * k, y - 4 * k);
+            if (xp != null) { var m = xp.MouthScreen(lapka); x = m.X; y = m.Y; }                      // za pyszczkiem w kazdej klatce (kiwanie glowa, weszenie)
+            Draw(bmp, (byte)(hidden || !Widoczne ? 0 : 255), x - 4 * k, y - 4 * k);
             SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13);
         }
     }
 
+
+    // rzecz upuszczona z pyszczka: spada i lezy, dopoki zwierzak po nia nie wroci
+    class Upuszczone : AlphaForm
+    {
+        public readonly string Item; public readonly IPet Wlasciciel; public readonly int At = Environment.TickCount;
+        public int CX, Y; public bool Landed;
+        Support sup; double vy, fy; readonly int k; readonly Timer timer; readonly Bitmap bmp;
+        public Upuszczone(string item, string art, IPet owner, int cx, int y, int k)
+        {
+            Item = item; Wlasciciel = owner; this.k = k; CX = cx; Y = y; fy = y; Text = "upuszczone";
+            bmp = new Bitmap(8 * k, 8 * k, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(bmp)) ItemArt.Draw(g, art, new RectangleF(0, 0, 8 * k, 8 * k));
+            timer = new Timer { Interval = 30 };
+            timer.Tick += (s, e) => Step();
+            FormClosed += (s, e) => { timer.Stop(); bmp.Dispose(); };
+        }
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
+        public void Start() { Show(); Redraw(); timer.Start(); }
+        void Redraw() { if (!IsDisposed) Draw(bmp, (byte)(Niesione.Widoczne ? 255 : 0), CX - 4 * k, Y - 7 * k); }
+        void Step()
+        {
+            if (!Landed)
+            {
+                int old = Y;
+                vy = Math.Min(vy + 0.8 * k / 3.0, 9 * k); fy += vy; Y = (int)fy;
+                var l = Ground2.FindLanding(null, CX, old, Y, true);
+                if (l != null) { Y = l.Y; fy = Y; sup = l; Landed = true; timer.Interval = 250; }
+                else if (Y > SystemInformation.VirtualScreen.Bottom + 50) { Y = Screen.FromPoint(new Point(CX, 0)).WorkingArea.Bottom; fy = Y; Landed = true; timer.Interval = 250; }
+            }
+            else
+            {
+                int dx, nf;
+                if (sup != null && !Ground2.Validate(sup, CX, Y, out dx, out nf)) { Landed = false; sup = null; vy = 0; timer.Interval = 30; }
+            }
+            Redraw();
+        }
+    }
     partial class Life
     {
         public const int WoreczekMax = 3;
+        readonly List<Upuszczone> upuszczone = new List<Upuszczone>();
+        public bool Upuscil(IPet p) { return upuszczone.Any(u => u.Wlasciciel == p && !u.IsDisposed); }
+
+        // czynnosci, przy ktorych niesiona rzecz wypada z pyszczka (spanie, jedzenie, przytulanie, rozmowa, prace...)
+        static readonly string[] OdkladaPrzy = { "sleep", "curl", "lie", "sit_lie", "eat", "drink", "bath", "hug", "kiss", "cuddle", "nuzzle", "talk", "whisper",
+            "serenade", "lullaby", "yawn", "dance", "play", "kick", "throw", "bury", "plant", "water", "knit", "hammer", "write", "gift_", "feed", "hang_ornament",
+            "groom", "pee", "poop", "tickle", "massage", "dizzy", "hurt", "hit", "chair", "sofa", "table", "pet_", "scratch", "shiver", "warm_paws", "sit_lean", "apologize", "headshake" };
+        bool MusiOdlozyc(IPet p)
+        {
+            if (p.Sleeping) return true;
+            if (p.Dragged) return false;
+            foreach (var o in Prop.All)
+            {
+                if (o.IsDisposed) continue;
+                var b = o as Bunk; if (b != null && b.Holds(p)) return true;
+                var m = o as Mebel; if (m != null && m.ActOf(p) != null) return true;
+                var tb = o as Tub; if (tb != null && tb.Bather != null && (IPet)tb.Bather == p) return true;
+                var bl = o as Blanket; if (bl != null && bl.Sleeper == p) return true;
+            }
+            var xp = p as XmlPet; if (xp == null) return false;
+            string a = (xp.AnimName ?? "").Trim().ToLowerInvariant();
+            bool w; var _ = PetDef.Poprawki;                     // wczytuje tez wybor niesie/odklada
+            if (PetDef.NiesieWybor.TryGetValue(a, out w)) return !w;
+            if (a.StartsWith("baby_")) a = a.Substring(5);
+            if (PetDef.NiesieWybor.TryGetValue(a, out w)) return !w;
+            foreach (var pre in OdkladaPrzy) if (a.StartsWith(pre)) return true;
+            return false;
+        }
+
+        void Upusc(IPet p, string item)
+        {
+            carry.Remove(p);
+            Errand e; if (errands.TryGetValue(p, out e) && e.Target is Chest) errands.Remove(p);
+            string art = item.StartsWith(PamiatkaPrefix) ? item.Substring(PamiatkaPrefix.Length) : item;
+            var xp = p as XmlPet; var m = xp != null ? xp.MouthScreen(PetDef.WLapce(art)) : new Point(p.CX + p.Facing * p.BodyWidth / 3, p.TopY + (p.Feet - p.TopY) / 5);
+            var u = new Upuszczone(item, art, p, m.X, m.Y, ScaleK);
+            u.FormClosed += (s, ev) => upuszczone.Remove(u);
+            upuszczone.Add(u); u.Start();
+            Social.Log("upuszcza niesiona rzecz: " + Of(p).Name + " - " + art + " (" + (xp != null ? xp.AnimName : "") + (p.Sleeping ? ", spi" : "") + ")");
+        }
+
+        void OddajUpuszczone(Upuszczone u)
+        {
+            if (u.Item.StartsWith(PamiatkaPrefix)) { if (u.Wlasciciel.Alive) PamiatkaOdlozona(u.Wlasciciel); } else Give(u.Item, 1);
+            Social.Log("upuszczona rzecz trafia do skrzyni: " + u.Item);
+            u.Close();
+        }
+
+        readonly HashSet<Upuszczone> podnoszone = new HashSet<Upuszczone>();
+        void IdzPodniesc(IPet p, Upuszczone u, Func<IPet, bool> busy)
+        {
+            podnoszone.Add(u);
+            var t = new Timer { Interval = 200 }; int n = 0;
+            t.Tick += (s, e) =>
+            {
+                n++;
+                bool stop = u.IsDisposed || !p.Alive || !p.Free || p.Sleeping || p.Dragged || n > 100 || MusiOdlozyc(p) || errands.ContainsKey(p) || carry.ContainsKey(p);
+                if (!stop)
+                {
+                    int dx = u.CX - p.CX;
+                    if (Math.Abs(dx) <= Math.Max(6 * ScaleK, p.BodyWidth / 4))
+                    {
+                        stop = true;
+                        u.Close();
+                        var chest = Find<Chest>();
+                        if (!p.Play("sniff")) p.Bop();
+                        Social.Log("podnosi upuszczona rzecz: " + Of(p).Name + " - " + u.Item);
+                        if (chest != null && SameFloor(p, chest)) { carry[p] = u.Item; Later(900, () => { if (p.Alive && carry.ContainsKey(p)) GoTo(p, chest, Environment.TickCount); }); }
+                        else if (u.Item.StartsWith(PamiatkaPrefix)) PamiatkaOdlozona(p); else Give(u.Item, 1);
+                    }
+                    else if (n % 5 == 1) p.WalkTowards(Math.Sign(dx));
+                }
+                if (stop) { t.Stop(); t.Dispose(); podnoszone.Remove(u); }
+            };
+            t.Start();
+        }
+
+        // test (--upusc-test): dwa zwierzaki niosa kamien do skrzyni; jeden zasypia, drugi je - powinny upuscic i potem wrocic po rzecz
+        public void TestUpusc(List<IPet> all)
+        {
+            Action<string> L = m => Social.Log("UPUSC-TEST " + m);
+            var wa = Screen.PrimaryScreen.WorkingArea;
+            var chest = Find<Chest>() ?? PlaceProp("skrzynia", wa.Left + 120) as Chest;
+            var ps = all.Where(q => q.Alive && !Of(q).Baby && !q.Sleeping).Take(2).ToList(); L("zwierzakow: " + ps.Count);
+            foreach (var p in ps) { carry[p] = "kamień"; GoTo(p, chest, Environment.TickCount); L("niesie: " + Of(p).Name); }
+            Later(2500, () => { if (ps.Count > 0) { ps[0].Doze(); L("usypiam: " + Of(ps[0]).Name); } if (ps.Count > 1) { ps[1].Eat(); L("je: " + Of(ps[1]).Name); } });
+            Later(5000, () => L("lezy upuszczonych: " + upuszczone.Count + ", niesie: " + carry.Count));
+            Later(20000, () => { if (ps.Count > 0) { ps[0].WakeUp(); L("budze: " + Of(ps[0]).Name); } });
+            Later(60000, () => L("po minucie: lezy " + upuszczone.Count + ", niesie " + carry.Count + " (" + string.Join(", ", carry.Select(kv => Of(kv.Key).Name)) + ")"));
+        }
+
+        void UpuszczoneTick(int now, Func<IPet, bool> busy)
+        {
+            foreach (var kv in carry.ToList()) if (kv.Key.Alive && MusiOdlozyc(kv.Key)) Upusc(kv.Key, kv.Value);
+            var chest = Find<Chest>();
+            foreach (var u in upuszczone.ToList())
+            {
+                if (u.IsDisposed) continue;
+                var p = u.Wlasciciel;
+                if (!p.Alive || chest == null || now - u.At > 240000) { OddajUpuszczone(u); continue; }
+                if (!u.Landed || podnoszone.Contains(u) || now - u.At < 4000) continue;
+                if (!p.Free || p.Sleeping || p.Dragged || busy(p) || errands.ContainsKey(p) || carry.ContainsKey(p) || MusiOdlozyc(p)) continue;
+                if (Math.Abs(p.Feet - u.Y) > 14 * ScaleK) continue;          // inne pietro - poczeka (albo trafi do skrzyni po czasie)
+                IdzPodniesc(p, u, busy);
+            }
+        }
+
         readonly Dictionary<string, List<string>> woreczki = new Dictionary<string, List<string>>();
         readonly Dictionary<IPet, Niesione> niesione = new Dictionary<IPet, Niesione>();
 
@@ -102,11 +249,12 @@ namespace Owieczka
         // co sekunde (z WorldTick)
         void WoreczkiTick(List<IPet> all, int now, Func<IPet, bool> busy)
         {
+            UpuszczoneTick(now, busy);
             // niesione rzeczy: pojawiaja sie w pyszczku, gdy zwierzak idzie z nimi do skrzyni
             foreach (var kv in carry)
             {
                 string art = kv.Value.StartsWith(PamiatkaPrefix) ? kv.Value.Substring(PamiatkaPrefix.Length) : kv.Value;
-                if (niesione.ContainsKey(kv.Key) || !FindAcc.ContainsKey(art)) continue;
+                if (niesione.ContainsKey(kv.Key) || !(FindAcc.ContainsKey(art) || art == "piłka" || art == "bączek")) continue;
                 var pp = kv.Key; var it = kv.Value;
                 var n = new Niesione(pp, art, ScaleK, () => { string c; return carry.TryGetValue(pp, out c) && c == it; });
                 n.FormClosed += (s, e) => { Niesione x; if (niesione.TryGetValue(pp, out x) && x == s) niesione.Remove(pp); };
@@ -253,6 +401,145 @@ namespace Owieczka
                 L("po wczytaniu: " + string.Join(" | ", ps.Select(p => WoreczekOpis(p))));
                 WoreczekDoSkrzyni(ps[0]); L("po oproznieniu: " + WoreczekOpis(ps[0]) + ", w skrzyni kamien " + Have("kamień"));
             });
+        }
+    }
+
+    // ------------------------------------------------- dymek nad zwierzakiem: co teraz robi i jaki ma humor
+    partial class Life
+    {
+        static string Rodz(Traits t, string on, string ona) { return t.Gender == 2 ? ona : on; }
+        static readonly Dictionary<string, string> DoCzego = new Dictionary<string, string>
+        {
+            { "miska", "miski" }, { "woda", "miski z wodą" }, { "balia", "balii" }, { "ognisko", "ogniska" }, { "skrzynia", "skrzyni" }, { "choinka", "choinki" },
+            { "domek", "domku" }, { "roślina", "rośliny" }, { "kocyk", "kocyka" }, { "lozko", "łóżka" }, { "lozko1", "łóżka" }, { "lozko3", "łóżka" },
+            { "krzeslo", "krzesła" }, { "stol", "stołu" }, { "kanapa", "kanapy" }, { "handlarz", "handlarza" }, { "bączek", "bączka" }, { "pamiątka", "pamiątki" }, { "list", "listu" }
+        };
+        static readonly Dictionary<string, string> MebloweCzynnosci = new Dictionary<string, string>
+        {
+            { "chair_sit", "siedzi na krześle" }, { "chair_sit_side", "siedzi na krześle" }, { "table_eat", "je przy stole" }, { "table_chat", "rozmawia przy stole" },
+            { "sofa_sit", "siedzi na kanapie" }, { "sofa_nap", "drzemie na kanapie" }, { "sofa_cuddle_left", "przytula się na kanapie" }, { "sofa_cuddle_right", "przytula się na kanapie" },
+            { "sofa_bounce", "skacze po kanapie" }, { "table_hide", "chowa się pod stołem" }, { "table_peek", "bawi się w chowanego" }
+        };
+
+        public string CoRobi(IPet p)
+        {
+            if (!p.Alive) return null;
+            var t = Of(p);
+            if (p.Dragged) return "wisi w powietrzu";
+            foreach (var o in Prop.All)
+            {
+                if (o.IsDisposed) continue;
+                var b = o as Bunk; if (b != null && b.Holds(p)) return p.Sleeping ? "śpi w łóżku" : "wspina się po drabince";
+                var m = o as Mebel; if (m != null) { string a = m.ActOf(p); string s; if (a != null) return MebloweCzynnosci.TryGetValue(a, out s) ? s : "siedzi na meblu"; }
+                var tb = o as Tub; if (tb != null) { if (tb.Bather == p as XmlPet && p is XmlPet) return "kąpie się w balii"; if (tb.IsWet(p)) return "otrzepuje się po kąpieli"; }
+                var r = o as Blanket; if (r != null && r.Sleeper == p) return "śpi pod kocykiem";
+            }
+            if (p.Sleeping) return InHut(p) ? "śpi w domku" : "śpi";
+            string item;
+            if (carry.TryGetValue(p, out item)) return "niesie " + (item.StartsWith(PamiatkaPrefix) ? "pamiątkę" : item) + " do skrzyni";
+            Prezent pr; if (prezenty.TryGetValue(p, out pr) && pr.To.Alive) return "niesie prezent dla " + NameCase(Of(pr.To).Name, 1);
+            Errand e;
+            if (errands.TryGetValue(p, out e) && e.Target != null && !e.Target.IsDisposed)
+            {
+                string k; if (!DoCzego.TryGetValue(e.Target.Kind, out k)) k = e.Target.Kind;
+                return (e.Run ? "biegnie do " : "idzie do ") + k;
+            }
+            Lenie l;
+            if (lenie.TryGetValue(p, out l))
+            {
+                if (l.Pose == null) return "idzie odpocząć";
+                if (l.Pose.StartsWith("lie")) return "leży i odpoczywa";
+                if (l.Pose.StartsWith("sit")) return "siedzi i odpoczywa";
+                return "odpoczywa";
+            }
+            var xp = p as XmlPet;
+            return xp != null ? Czynnosc(xp.AnimName, t) : null;
+        }
+
+        static string Czynnosc(string anim, Traits t)
+        {
+            string a = (anim ?? "").Trim().ToLowerInvariant();
+            if (a.StartsWith("baby_")) a = a.Substring(5);
+            if (a.StartsWith("n24_") || a.StartsWith("walk") || a == "turn" || a == "turn_reverse") return "spaceruje";
+            if (a.StartsWith("expect")) return "czeka";
+            if (a.StartsWith("hug") || a == "cuddle" || a == "nuzzle_give" || a == "nuzzle_get") return "przytula się";
+            if (a.StartsWith("tickle")) return "łaskocze się z kimś";
+            if (a.StartsWith("massage")) return "masuje kogoś";
+            if (a.StartsWith("kiss")) return "całuje się";
+            if (a.StartsWith("sit") || a == "side_sit" || a == "lie_sit") return "siedzi";
+            if (a.StartsWith("lie") || a == "curl" || a == "sit_lie") return "leży";
+            if (a.StartsWith("sleep")) return "zasypia";
+            if (a.StartsWith("bath")) return "kąpie się";
+            switch (a)
+            {
+                case "run": return "biega";
+                case "dance": return "tańczy";
+                case "eat": case "drink": return "je";
+                case "talk": case "whisper": return "rozmawia";
+                case "listen": return "słucha";
+                case "ask": return "o coś prosi";
+                case "think": return Rodz(t, "zamyślił się", "zamyśliła się");
+                case "gaze": return Rodz(t, "rozmarzył się", "rozmarzyła się");
+                case "sad": case "idle_sad": return "smuci się";
+                case "sulk": case "huff": return "fochuje";
+                case "proud": return "jest z siebie dumny".Replace("dumny", Rodz(t, "dumny", "dumna"));
+                case "shy": return "wstydzi się";
+                case "bury": return "kopie w ziemi";
+                case "plant": return "coś sadzi";
+                case "water": return "podlewa roślinę";
+                case "knit": return "dzierga na drutach";
+                case "hammer": return "majsterkuje";
+                case "sniff": return "węszy";
+                case "jump": case "leap": case "hop": case "land": return "skacze";
+                case "climb": return "wspina się";
+                case "climb_down": return "schodzi";
+                case "fall": return "spada";
+                case "drag": return "wisi w powietrzu";
+                case "greet": case "wave": return "macha";
+                case "serenade": return "śpiewa";
+                case "lullaby": return "śpiewa kołysankę";
+                case "write": return "pisze list";
+                case "throw": return "rzuca";
+                case "kick": return "kopie piłkę";
+                case "scratch_get": return "drapie się";
+                case "groom_self": return "myje się";
+                case "shiver": return "trzęsie się z zimna";
+                case "warm_paws": return "grzeje łapki";
+                case "tailwag": return "merda ogonem";
+                case "yawn": return "ziewa";
+                case "stretch": return "przeciąga się";
+                case "hit": case "hurt": return "coś go boli".Replace("go", Rodz(t, "go", "ją"));
+                case "dizzy": return "kręci mu się w głowie".Replace("mu", Rodz(t, "mu", "jej"));
+                case "gift_give": return "daje prezent";
+                case "gift_get": return "dostaje prezent";
+                case "feed_give": return "kogoś karmi";
+                case "hang_ornament": return "ubiera choinkę";
+                case "pee": case "poop": return "załatwia się";
+                case "play": return "bawi się";
+                case "nod": return "kiwa głową";
+                case "headshake": return "kręci głową";
+                case "apologize": return "przeprasza";
+                case "protect": return "kogoś chroni";
+                default: return "rozgląda się";
+            }
+        }
+
+        public string HumorOpis(IPet p)
+        {
+            if (!p.Alive) return null;
+            var t = Of(p);
+            double h = t.Happy;
+            string hum = h < 0.2 ? Rodz(t, "smutny", "smutna") : h < 0.4 ? "nie w humorze" : h < 0.6 ? Rodz(t, "spokojny", "spokojna")
+                       : h < 0.8 ? Rodz(t, "zadowolony", "zadowolona") : Rodz(t, "szczęśliwy", "szczęśliwa");
+            var potrzeby = new List<KeyValuePair<double, string>>
+            {
+                new KeyValuePair<double, string>(t.Hunger, Rodz(t, "głodny", "głodna")), new KeyValuePair<double, string>(t.Bored, Rodz(t, "znudzony", "znudzona")),
+                new KeyValuePair<double, string>(t.Cold, Rodz(t, "zmarznięty", "zmarznięta")), new KeyValuePair<double, string>(t.Dirty, Rodz(t, "brudny", "brudna")),
+                new KeyValuePair<double, string>(p.Sleeping ? 0 : t.Tired, Rodz(t, "zmęczony", "zmęczona"))
+            };
+            var naj = potrzeby.OrderByDescending(x => x.Key).First();
+            if (NeedsOn && naj.Key >= 0.6) hum += naj.Key >= 0.85 ? ", bardzo " + naj.Value : ", trochę " + naj.Value;
+            return hum;
         }
     }
 }
