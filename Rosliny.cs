@@ -31,44 +31,6 @@ namespace Owieczka
         public static Gatunek Ulubiona(string species) { return species == null ? null : Wszystkie.FirstOrDefault(g => g.Ulubiony == species); }
     }
 
-    // arkusz N31 + N32 (grafika/ogrod.png): linia "nazwa x y w h ox oy", wycinki w skali 2x, ox/oy w polu 1x
-    static class Ogrod
-    {
-        static Bitmap bm; static readonly Dictionary<string, float[]> c = new Dictionary<string, float[]>(); static bool tried;
-        static void Load()
-        {
-            if (tried) return; tried = true;
-            try
-            {
-                bm = Nakladki.Res("ogrod.png");
-                using (var rs = typeof(Ogrod).Assembly.GetManifestResourceStream("ogrod.txt"))
-                    if (rs != null) using (var rd = new System.IO.StreamReader(rs))
-                    {
-                        string line;
-                        while ((line = rd.ReadLine()) != null)
-                        {
-                            var s = line.Split(' ');
-                            if (s.Length != 7) continue;
-                            var v = new float[6];
-                            for (int i = 0; i < 6; i++) v[i] = float.Parse(s[i + 1], System.Globalization.CultureInfo.InvariantCulture);
-                            c[s[0]] = v;
-                        }
-                    }
-            }
-            catch { bm = null; }
-        }
-        public static bool Has(string n) { Load(); return bm != null && c.ContainsKey(n); }
-        public static bool Draw(Graphics g, string n)
-        {
-            if (!Has(n)) return false;
-            var v = c[n];
-            var im = g.InterpolationMode; var po = g.PixelOffsetMode;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.DrawImage(bm, new RectangleF(v[4], v[5], v[2] / 2f, v[3] / 2f), new RectangleF(v[0], v[1], v[2], v[3]), GraphicsUnit.Pixel);
-            g.InterpolationMode = im; g.PixelOffsetMode = po;
-            return true;
-        }
-    }
 
     class Plant : Prop
     {
@@ -219,46 +181,46 @@ namespace Owieczka
         bool RenderArt(Graphics g)
         {
             int s = Growth; string id = Gat.Id;
-            if (!Ogrod.Has("doniczka-tyl") || !Ogrod.Has(id + "-1-kielek")) return false;
-            Ogrod.Draw(g, "doniczka-tyl");
+            if (!Atlas.Ogrod.Has("doniczka-tyl") || !Atlas.Ogrod.Has(id + "-1-kielek")) return false;
+            Atlas.Ogrod.Draw(g, "doniczka-tyl");
             string sway = Sway ? id + "-kolysanie-0" + (1 + ((Tick - swayAt) / 200) % 4) : null;
-            if (s == 0) Ogrod.Draw(g, id + "-1-kielek");
-            else if (Zwiedla) Ogrod.Draw(g, id + "-" + (s + 1) + "-zwiedla");
-            else if (s < 3) Ogrod.Draw(g, id + "-" + EtapArt[s]);
+            if (s == 0) Atlas.Ogrod.Draw(g, id + "-1-kielek");
+            else if (Zwiedla) Atlas.Ogrod.Draw(g, id + "-" + (s + 1) + "-zwiedla");
+            else if (s < 3) Atlas.Ogrod.Draw(g, id + "-" + EtapArt[s]);
             else
             {
-                string full = sway != null && Ogrod.Has(sway) ? sway : id + "-4-dojrzala";
+                string full = sway != null && Atlas.Ogrod.Has(sway) ? sway : id + "-4-dojrzala";
                 switch (id)
                 {
                     case "jablonka":
-                        Ogrod.Draw(g, full);
-                        for (int i = 0; i < Fruit && i < 3; i++) Ogrod.Draw(g, "jablko-" + (i + 1));
+                        Atlas.Ogrod.Draw(g, full);
+                        for (int i = 0; i < Fruit && i < 3; i++) Atlas.Ogrod.Draw(g, "jablko-" + (i + 1));
                         break;
                     case "slonecznik":
-                        if (Fruit <= 0 && headDir == 0 && sway != null) { Ogrod.Draw(g, full); break; }
-                        Ogrod.Draw(g, "slonecznik-lodyga");
-                        Ogrod.Draw(g, Fruit > 0 ? "slonecznik-nasiona" : headDir < 0 ? "slonecznik-glowa-lewo" : headDir > 0 ? "slonecznik-glowa-prawo" : "slonecznik-glowa-prosto");
+                        if (Fruit <= 0 && headDir == 0 && sway != null) { Atlas.Ogrod.Draw(g, full); break; }
+                        Atlas.Ogrod.Draw(g, "slonecznik-lodyga");
+                        Atlas.Ogrod.Draw(g, Fruit > 0 ? "slonecznik-nasiona" : headDir < 0 ? "slonecznik-glowa-lewo" : headDir > 0 ? "slonecznik-glowa-prawo" : "slonecznik-glowa-prosto");
                         break;
                     case "koniczyna":
-                        Ogrod.Draw(g, Fruit > 0 ? full : "koniczyna-skubana");
-                        if (Fruit > 0 && Czterolistna) Ogrod.Draw(g, "koniczyna-czterolistna");
+                        Atlas.Ogrod.Draw(g, Fruit > 0 ? full : "koniczyna-skubana");
+                        if (Fruit > 0 && Czterolistna) Atlas.Ogrod.Draw(g, "koniczyna-czterolistna");
                         break;
-                    case "kocimieta": Ogrod.Draw(g, Fruit > 0 ? full : "kocimieta-zgnieciona"); break;
-                    case "borowki": Ogrod.Draw(g, Fruit > 0 ? full : "borowki-bez-jagod"); break;
-                    case "grzybek": Ogrod.Draw(g, full); if (Noc || TestNoc) Ogrod.Draw(g, "grzybek-noc"); break;
+                    case "kocimieta": Atlas.Ogrod.Draw(g, Fruit > 0 ? full : "kocimieta-zgnieciona"); break;
+                    case "borowki": Atlas.Ogrod.Draw(g, Fruit > 0 ? full : "borowki-bez-jagod"); break;
+                    case "grzybek": Atlas.Ogrod.Draw(g, full); if (Noc || TestNoc) Atlas.Ogrod.Draw(g, "grzybek-noc"); break;
                     case "paproc":
-                        Ogrod.Draw(g, full);
-                        if (Kwitnie) { if (!Ogrod.Draw(g, "paproc-kwiat-blask-0" + (1 + (frame / 2) % 6))) Ogrod.Draw(g, "paproc-kwiat"); }
+                        Atlas.Ogrod.Draw(g, full);
+                        if (Kwitnie) { if (!Atlas.Ogrod.Draw(g, "paproc-kwiat-blask-0" + (1 + (frame / 2) % 6))) Atlas.Ogrod.Draw(g, "paproc-kwiat"); }
                         break;
-                    default: Ogrod.Draw(g, full); break;
+                    default: Atlas.Ogrod.Draw(g, full); break;
                 }
             }
-            Ogrod.Draw(g, "doniczka-przod-" + Kolory[Kolor]);
-            if (Ozdoba >= 0) Ogrod.Draw(g, "doniczka-ozdoba-" + Ozdoby[Ozdoba]);
-            if (Zwiedla || Woda < 0.15) Ogrod.Draw(g, "doniczka-sucha");
-            else if (Krople || wateredAt != 0 && NowMin - wateredAt < 30) Ogrod.Draw(g, "doniczka-mokra");
-            if (Krople) Ogrod.Draw(g, "podlewanie-krople-0" + (1 + Math.Min(5, (Tick - kropleAt) / 80)));
-            if (Iskry) Ogrod.Draw(g, "rosnie-iskierki-0" + (1 + Math.Min(5, (Tick - iskryAt) / 100)));
+            Atlas.Ogrod.Draw(g, "doniczka-przod-" + Kolory[Kolor]);
+            if (Ozdoba >= 0) Atlas.Ogrod.Draw(g, "doniczka-ozdoba-" + Ozdoby[Ozdoba]);
+            if (Zwiedla || Woda < 0.15) Atlas.Ogrod.Draw(g, "doniczka-sucha");
+            else if (Krople || wateredAt != 0 && NowMin - wateredAt < 30) Atlas.Ogrod.Draw(g, "doniczka-mokra");
+            if (Krople) Atlas.Ogrod.Draw(g, "podlewanie-krople-0" + (1 + Math.Min(5, (Tick - kropleAt) / 80)));
+            if (Iskry) Atlas.Ogrod.Draw(g, "rosnie-iskierki-0" + (1 + Math.Min(5, (Tick - iskryAt) / 100)));
             return true;
         }
 
@@ -584,7 +546,7 @@ namespace Owieczka
             var d = StoredPot(p); if (d == null) return;
             int x; if (!FindPlantSpot(p, out x)) x = p.CX + p.Facing * p.BodyWidth;
             d[3] = "0";
-            if (PutPot(p, d, x) != null) { if (!p.Play("bury")) p.Bop(); EmoteBubble.Show(p, "heart"); Social.Log("stawia swoja doniczke: " + Of(p).Name); }
+            if (PutPot(p, d, x) != null) { if (!p.Play("plant")) p.Bop(); EmoteBubble.Show(p, "heart"); Social.Log("stawia swoja doniczke: " + Of(p).Name); }
         }
 
         // ------------------------------------------------- co sekunde (z WorldTick)
@@ -606,7 +568,7 @@ namespace Owieczka
                     var p = all.FirstOrDefault(q => Of(q).Id == d[0]);
                     if (p == null || !p.Free || p.Sleeping || busy(p) || errands.ContainsKey(p) || !OnFloor(p) || rnd.Next(3) != 0) continue;
                     int x; if (!FindPlantSpot(p, out x)) continue;
-                    if (!p.Play("bury")) p.Bop();
+                    if (!p.Play("plant")) p.Bop();
                     EmoteBubble.Show(p, "seed");
                     var dd = d; var pp = p;
                     doniczki.Remove(d);
@@ -633,7 +595,7 @@ namespace Owieczka
             {
                 if (!p.Alive || !p.Free || p.Sleeping || busy(p) || errands.ContainsKey(p) || Of(p).Baby) continue;
                 int cd; if (roslinaCd.TryGetValue(p, out cd) && now - cd < 0) continue;
-                string sp = Lozkowe.Species(p);
+                string sp = Atlas.Species(p);
                 Plant cel = null;
                 var own = PlantOf(p);
                 if (own != null && own.Woda < 0.35 && SameFloor(p, own) && HasWaterForPlants()) cel = own;
@@ -641,11 +603,31 @@ namespace Owieczka
                     cel = Plants.Where(x => SameFloor(p, x) && x.Mature && !x.Zwiedla &&
                                             (x.Gat.Ulubiony == sp && (x.Fruit > 0 || x.Gat.Id == "grzybek") || x.Kwitnie))
                                 .OrderBy(x => Math.Abs(x.CX - p.CX)).FirstOrDefault();
+                if (cel == null && own != null && SameFloor(p, own) && rnd.Next(100) < 40) cel = own;      // odwiedza swoja rosline: podziwia, wacha, mowi do niej
                 if (cel == null) continue;
                 roslinaCd[p] = now + (NeedsFast ? 15000 : 4 * 60000 + rnd.Next(4 * 60000));
                 GoTo(p, cel, now);
             }
             foreach (var k in roslinaCd.Keys.Where(k => !k.Alive).ToList()) roslinaCd.Remove(k);
+        }
+
+        // wlasna roslina: zwierzak sie nia zajmuje, nawet gdy nie trzeba jej podlewac
+        void Pielegnuj(IPet p, Traits t, Plant pl)
+        {
+            p.FaceTo(Math.Sign(pl.CX - p.CX) == 0 ? p.Facing : Math.Sign(pl.CX - p.CX));
+            if (pl.Zwiedla || pl.Woda < 0.35)
+            {
+                if (!p.Play("sad")) p.Play("look");
+                EmoteBubble.Show(p, "sweat"); Cheer(p, -0.03);
+                Social.Log("martwi sie o swoja rosline: " + t.Name + " (" + pl.Gat.Nazwa + (HasWaterForPlants() ? ")" : ", brak wody w misce)"));
+                return;
+            }
+            int r = rnd.Next(4);
+            if (r == 0) { if (!p.Play("gaze")) p.Play("look"); EmoteBubble.Show(p, "heart"); Social.Log("podziwia swoja rosline: " + t.Name + " (" + pl.Gat.Nazwa + ")"); }
+            else if (r == 1) { if (!p.Play("sniff")) p.Bop(); EmoteBubble.Show(p, "heart"); Social.Log("wacha swoja rosline: " + t.Name + " (" + pl.Gat.Nazwa + ")"); }
+            else if (r == 2) { var xp = p as XmlPet; if (xp == null || !xp.PlayFor("talk", 2500)) p.Play("talk"); EmoteBubble.Show(p, "note"); Social.Log("mowi do swojej rosliny: " + t.Name + " (" + pl.Gat.Nazwa + ")"); }
+            else { if (!p.Play("sit")) p.Play("look"); EmoteBubble.Show(p, "heart"); Social.Log("siedzi przy swojej roslinie: " + t.Name + " (" + pl.Gat.Nazwa + ")"); }
+            Cheer(p, 0.04);
         }
 
         bool HasWaterForPlants() { var wb = Find<WaterBowl>(); return wb != null && wb.Water > 0; }
@@ -654,13 +636,13 @@ namespace Owieczka
         void UseRoslina(IPet p, Traits t, Plant pl, int now)
         {
             pl.Kolysz();
-            string sp = Lozkowe.Species(p);
+            string sp = Atlas.Species(p);
             var wb = Find<WaterBowl>();
             if (pl.Woda < 0.35 && pl.Owner == t.Id && wb != null && wb.Water > 0)
             {
                 wb.Water--; if (wb.Water == 0) wb.EmptyAt = now; wb.Redraw();
                 pl.Podlej();
-                if (!p.Play("drink")) p.Bop();
+                if (!p.Play("water")) p.Bop();
                 EmoteBubble.Show(p, "heart"); Cheer(p, 0.05);
                 Social.Log("podlewa swoja rosline: " + t.Name + " (" + pl.Gat.Nazwa + ")");
                 return;
@@ -672,6 +654,7 @@ namespace Owieczka
                 Social.Log("podziwia kwiat paproci: " + t.Name);
                 return;
             }
+            if (pl.Owner == t.Id && (pl.Zwiedla || !pl.Mature || (pl.Fruit <= 0 && pl.Gat.Id != "grzybek") || rnd.Next(2) == 0)) { Pielegnuj(p, t, pl); return; }
             if (!pl.Mature || pl.Zwiedla) { if (!p.Play("sniff")) p.Bop(); return; }
             switch (pl.Gat.Id)
             {
@@ -776,14 +759,14 @@ namespace Owieczka
             int n = 0;
             foreach (var p in all.Where(q => q.Alive && Of(q).Id != "" && !Of(q).Baby).Take(Gatunek.Wszystkie.Length))
             {
-                var g = Gatunek.Ulubiona(Lozkowe.Species(p));
+                var g = Gatunek.Ulubiona(Atlas.Species(p));
                 if (g == null || Plants.Any(x => x.Gat == g)) g = Gatunek.Wszystkie.First(x => !Plants.Any(y => y.Gat == x));
                 var old = PlantOf(p); if (old != null) old.Close();
                 var pl = PlaceProp("roślina", wa.Left + 320 + n * 150) as Plant;
                 if (pl == null) continue;
                 pl.Gat = g; pl.Owner = Of(p).Id; pl.State = Plant.NowMin - g.Etapy[2] - 5; pl.Fruit = Math.Max(1, g.PlonMax); pl.Woda = n == 0 ? 0.2 : 1;
                 pl.Kolor = n % Plant.Kolory.Length; pl.Ozdoba = n % Plant.Ozdoby.Length; pl.Redraw();
-                L("postawiono: " + Of(p).Name + " (" + Lozkowe.Species(p) + ") - " + pl.Opis + (n == 0 ? ", podsuszona" : ""));
+                L("postawiono: " + Of(p).Name + " (" + Atlas.Species(p) + ") - " + pl.Opis + (n == 0 ? ", podsuszona" : ""));
                 n++;
             }
             // po 70 s: "wylaczenie i wlaczenie" - doniczki do ekwipunku, potem zwierzaki stawiaja je same
@@ -830,7 +813,7 @@ namespace Owieczka
 
         Gatunek LosujGatunek(IPet p)
         {
-            var fav = Gatunek.Ulubiona(Lozkowe.Species(p));
+            var fav = Gatunek.Ulubiona(Atlas.Species(p));
             int r = rnd.Next(100);
             if (r < 5) return Gatunek.Po("paproc");
             if (fav != null && r < 55) return fav;
@@ -862,7 +845,7 @@ namespace Owieczka
                     int x2 = x;
                     if (Have("nasiono") <= 0 || HasPot(p) || (!PlantSpotFree(x2) && !FindPlantSpot(p, out x2))) { EmoteBubble.Show(p, "?"); return; }
                     Take("nasiono", 1);
-                    if (!p.Play("bury")) p.Bop();
+                    if (!p.Play("plant")) p.Bop();
                     EmoteBubble.Show(p, "heart");
                     Cheer(p, 0.1);
                     string owner = Of(p).Id;

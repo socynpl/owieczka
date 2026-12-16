@@ -60,76 +60,6 @@ namespace Owieczka
         }
     }
 
-    // arkusz z wycinkami do obrysu: nazwa x y w h ox oy (ox, oy = polozenie wycinka w polu 1x)
-    static class Lozkowe
-    {
-        static Bitmap bm; static readonly Dictionary<string, float[]> c = new Dictionary<string, float[]>(); static bool tried;
-        static void Load()
-        {
-            if (tried) return; tried = true;
-            try
-            {
-                bm = Nakladki.Res("lozko.png");
-                using (var rs = typeof(Lozkowe).Assembly.GetManifestResourceStream("lozko.txt"))
-                    if (rs != null) using (var rd = new System.IO.StreamReader(rs))
-                    {
-                        string line;
-                        while ((line = rd.ReadLine()) != null)
-                        {
-                            var s = line.Split(' ');
-                            if (s.Length != 7) continue;
-                            var v = new float[6];
-                            for (int i = 0; i < 6; i++) v[i] = float.Parse(s[i + 1], System.Globalization.CultureInfo.InvariantCulture);
-                            c[s[0]] = v;
-                        }
-                    }
-            }
-            catch { bm = null; }
-        }
-        public static bool Has(string n) { Load(); return bm != null && c.ContainsKey(n); }
-        static readonly Dictionary<string, Bitmap> scarfCache = new Dictionary<string, Bitmap>();
-        // poza zwierzaka w kolorze jego szalika (rysunki lozka maja szalik turkusowy)
-        public static bool DrawPet(Graphics g, string n, IPet p, float fx, float fy, float f)
-        {
-            var xp = p as XmlPet; int sc = xp != null && xp.Def.HasScarf ? xp.Def.Scarf : 0;
-            if (!Has(n)) return false;
-            var v = c[n]; Bitmap im; string key = n + "|" + sc;
-            float s = xp != null && (xp.SizeMul < 1 || xp.Mode == "baby") ? 0.62f : 1f;     // maluch: mniejsza poza, stopy w tym samym miejscu
-            if (!scarfCache.TryGetValue(key, out im))
-            {
-                im = new Bitmap((int)v[2], (int)v[3], System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-                using (var gg = Graphics.FromImage(im)) gg.DrawImage(bm, new Rectangle(0, 0, im.Width, im.Height), new RectangleF(v[0], v[1], v[2], v[3]), GraphicsUnit.Pixel);
-                if (sc > 0) PetDef.RecolorScarf(im, sc);
-                scarfCache[key] = im;
-            }
-            var ip = g.InterpolationMode; var po = g.PixelOffsetMode;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            float w = v[2] / 2f * f, h = v[3] / 2f * f;
-            g.DrawImage(im, new RectangleF(fx + v[4] * f + w * (1 - s) / 2, fy + v[5] * f + h * (1 - s), w * s, h * s));
-            g.InterpolationMode = ip; g.PixelOffsetMode = po;
-            return true;
-        }
-        // f = jednostki rysowania na piksel pola 1x; (fx, fy) = lewy gorny rog pola
-        public static bool Draw(Graphics g, string n, float fx, float fy, float f)
-        {
-            if (!Has(n)) return false;
-            var v = c[n];
-            var im = g.InterpolationMode; var po = g.PixelOffsetMode;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.DrawImage(bm, new RectangleF(fx + v[4] * f, fy + v[5] * f, v[2] / 2f * f, v[3] / 2f * f), new RectangleF(v[0], v[1], v[2], v[3]), GraphicsUnit.Pixel);
-            g.InterpolationMode = im; g.PixelOffsetMode = po;
-            return true;
-        }
-        public static string Species(IPet p)
-        {
-            string k = Life.Kind(p);
-            if (k.IndexOf("Rudka", StringComparison.OrdinalIgnoreCase) >= 0) return "rudka";
-            if (k.IndexOf("Mruczek", StringComparison.OrdinalIgnoreCase) >= 0) return "mruczek";
-            if (k.IndexOf("Bela", StringComparison.OrdinalIgnoreCase) >= 0) return "bela";
-            if (k.IndexOf("Tuptu", StringComparison.OrdinalIgnoreCase) >= 0) return "tuptus";
-            return null;
-        }
-    }
 
     // ------------------------------------------------- miska z woda (N25): falowanie, picie, chlapanie
     class WaterBowl : Prop
@@ -138,7 +68,7 @@ namespace Owieczka
         public int Water = Full;
         public int EmptyAt;
         int anim; string animKind = "picie";
-        static bool Art { get { return Lozkowe.Has("miska-woda-4"); } }
+        static bool Art { get { return Atlas.Lozko.Has("miska-woda-4"); } }
         public WaterBowl(int cx, int k) : base("woda", cx, (int)Math.Ceiling(60 * Blanket.PetScale / k), (int)Math.Ceiling(32 * Blanket.PetScale / k), k) { }
         public override int State { get { return Water; } set { Water = Math.Max(0, Math.Min(Full, value)); } }
         protected override void Used() { Water = Full; Social.Log("miska z woda napelniona przez czlowieka"); }
@@ -157,7 +87,7 @@ namespace Owieczka
                 string n = anim > 0 ? "miska-woda-" + animKind + "-" + (7 - anim).ToString("00")
                          : Water > 0 ? "miska-woda-fala-" + Water + "-" + ((frame % 6) + 1).ToString("00")
                          : "miska-woda-0";
-                if (!Lozkowe.Draw(g, n, 0, 0, f)) Lozkowe.Draw(g, "miska-woda-" + Water, 0, 0, f);
+                if (!Atlas.Lozko.Draw(g, n, 0, 0, f)) Atlas.Lozko.Draw(g, "miska-woda-" + Water, 0, 0, f);
                 return;
             }
             using (var b = new SolidBrush(Color.FromArgb(70, 150, 220))) if (Water > 0) g.FillRectangle(b, 3 * f, (14 - Water * 2) * f, 54 * f, (Water * 2 + 2) * f);
@@ -181,7 +111,7 @@ namespace Owieczka
         // N33: osobne grafiki lozka 1- i 3-pietrowego (pole 120 x 90 / 120 x 230, nad nim 30 px na glowy i wspinaczke)
         const float OYn = 30;
         static readonly float[] creakDxN = { -0.93f, 0.78f, 0 };
-        static bool N33Of(int levels) { return levels != 2 && Lozkowe.Has(KindOf(levels) + "-tyl"); }
+        static bool N33Of(int levels) { return levels != 2 && Atlas.Lozko.Has(KindOf(levels) + "-tyl"); }
         readonly bool n33;
         static float FHOf(int levels) { return N33Of(levels) ? OYn + (levels == 1 ? 90 : 230) : FH2 + (levels == 3 ? Pietro : 0); }
         float OY { get { return n33 ? OYn : OY2 + (Levels == 3 ? Pietro : 0); } }
@@ -210,7 +140,7 @@ namespace Owieczka
         // maluch spi tylko na dole (na drabinke sie nie wspina)
         public bool FreeFor(IPet p, bool baby = false)
         {
-            if (Holds(p) || Lozkowe.Species(p) == null || !(p is XmlPet) || World.Pets().Count == 0) return false;
+            if (Holds(p) || Atlas.Species(p) == null || !(p is XmlPet) || World.Pets().Count == 0) return false;
             if (baby) return sleepers[0] == null;
             if (sleepers[0] == null) return true;
             return Climber == null && Descender == null && sleepers.Skip(1).Any(s => s == null);
@@ -280,7 +210,7 @@ namespace Owieczka
                 var xq = q as XmlPet;
                 // drabinka zajeta: obudzony czeka na swoim pietrze, az sie zwolni
                 if (n33 && i > 0 && q.Alive && !q.Dragged && (Descender != null || Climber != null) && xq != null) { xq.Hold(400); continue; }
-                if (n33 && i > 0 && q.Alive && !q.Dragged && Descender == null && Climber == null && xq != null && Lozkowe.Has("zejscie-" + Lozkowe.Species(q) + "-01"))
+                if (n33 && i > 0 && q.Alive && !q.Dragged && Descender == null && Climber == null && xq != null && Atlas.Lozko.Has("zejscie-" + Atlas.Species(q) + "-01"))
                 {
                     sleepers[i] = null; Descender = q; descFrom = i; descAt = Environment.TickCount;
                     xq.SnapTo(LadderX); xq.Hold(DescSteps(i) * 110 + 600);
@@ -301,14 +231,14 @@ namespace Owieczka
         // warstwa lozka: cala (2 pietra), przycieta do dolu (1) albo z doklejonym gornym pietrem (3)
         void Layer(Graphics g, string n, float oy, float f)
         {
-            if (Levels == 2) { Lozkowe.Draw(g, n, 0, oy, f); return; }
+            if (Levels == 2) { Atlas.Lozko.Draw(g, n, 0, oy, f); return; }
             var st = g.Save();
-            if (Levels == 1) { g.SetClip(new RectangleF(0, oy + Cut1 * f, FW * f, 200 * f)); Lozkowe.Draw(g, n, 0, oy, f); g.Restore(st); return; }
-            g.SetClip(new RectangleF(0, oy + Cut3 * f, FW * f, 200 * f)); Lozkowe.Draw(g, n, 0, oy, f); g.Restore(st);
+            if (Levels == 1) { g.SetClip(new RectangleF(0, oy + Cut1 * f, FW * f, 200 * f)); Atlas.Lozko.Draw(g, n, 0, oy, f); g.Restore(st); return; }
+            g.SetClip(new RectangleF(0, oy + Cut3 * f, FW * f, 200 * f)); Atlas.Lozko.Draw(g, n, 0, oy, f); g.Restore(st);
             st = g.Save();
             float top = oy - Pietro * f;
             float upTo = n == "lozko-drabinka" ? 63 + Pietro : Cut3 + Pietro;          // drabinka siega az do srodkowego pietra
-            g.SetClip(new RectangleF(0, top - 50 * f, FW * f, (upTo + 50) * f)); Lozkowe.Draw(g, n, 0, top, f); g.Restore(st);
+            g.SetClip(new RectangleF(0, top - 50 * f, FW * f, (upTo + 50) * f)); Atlas.Lozko.Draw(g, n, 0, top, f); g.Restore(st);
         }
 
         void RenderN33(Graphics g)
@@ -320,29 +250,29 @@ namespace Owieczka
                 float dx = creakDxN[3 - creak];
                 using (var mx = new Matrix(1, 0, -dx / H, 1, dx * f + dx * oy / H, 0)) g.MultiplyTransform(mx);
             }
-            Lozkowe.Draw(g, b + "-tyl", 0, oy, f);
+            Atlas.Lozko.Draw(g, b + "-tyl", 0, oy, f);
             for (int i = 0; i < Levels; i++)
             {
                 var s = sleepers[i]; if (s == null) continue;
-                Lozkowe.DrawPet(g, "poza-srodek-" + Lozkowe.Species(s), s, 9 * f, oy + (Mattress(i) - 101) * f, f);
+                Atlas.Lozko.DrawPet(g, "poza-srodek-" + Atlas.Species(s), s, 9 * f, oy + (Mattress(i) - 101) * f, f);
             }
             string br = new[] { "-przykryty", "-poruszony-01", "-poruszony-02", "-poruszony-01" }[(frame / 4) % 4];
-            for (int i = 0; i < Levels; i++) Lozkowe.Draw(g, b + "-kocyk-" + (Levels == 1 ? "dol" : PoziomN[i]) + (sleepers[i] != null ? br : "-odkryty"), 0, oy, f);
-            Lozkowe.Draw(g, b + "-przod", 0, oy, f);
+            for (int i = 0; i < Levels; i++) Atlas.Lozko.Draw(g, b + "-kocyk-" + (Levels == 1 ? "dol" : PoziomN[i]) + (sleepers[i] != null ? br : "-odkryty"), 0, oy, f);
+            Atlas.Lozko.Draw(g, b + "-przod", 0, oy, f);
             if (Climber != null)
             {
                 int n = (Environment.TickCount - climbAt) / 110;
-                string sp = Lozkowe.Species(Climber);
+                string sp = Atlas.Species(Climber);
                 string fr = "wspin3-" + sp + "-" + ((n % 8) + 1).ToString("00");
-                if (!Lozkowe.Has(fr)) fr = "wspin-" + sp + "-" + ((n % 8) + 1).ToString("00");
-                Lozkowe.DrawPet(g, fr, Climber, 77.5f * f, oy + (134.5f - 4.25f * Math.Min(n, ClimbSteps(climbTo))) * f, f);
+                if (!Atlas.Lozko.Has(fr)) fr = "wspin-" + sp + "-" + ((n % 8) + 1).ToString("00");
+                Atlas.Lozko.DrawPet(g, fr, Climber, 77.5f * f, oy + (134.5f - 4.25f * Math.Min(n, ClimbSteps(climbTo))) * f, f);
             }
-            if (Levels > 1) Lozkowe.Draw(g, b + "-drabinka", 0, oy, f);
+            if (Levels > 1) Atlas.Lozko.Draw(g, b + "-drabinka", 0, oy, f);
             if (Descender != null)
             {
                 int n = (Environment.TickCount - descAt) / 110;
                 float y0 = -18.5f + (2 - descFrom) * 70;
-                Lozkowe.DrawPet(g, "zejscie-" + Lozkowe.Species(Descender) + "-" + ((n % 6) + 1).ToString("00"), Descender, 64 * f, oy + (y0 + 34f / 6 * Math.Min(n, DescSteps(descFrom))) * f, f);
+                Atlas.Lozko.DrawPet(g, "zejscie-" + Atlas.Species(Descender) + "-" + ((n % 6) + 1).ToString("00"), Descender, 64 * f, oy + (y0 + 34f / 6 * Math.Min(n, DescSteps(descFrom))) * f, f);
             }
         }
 
@@ -350,7 +280,7 @@ namespace Owieczka
         {
             if (n33) { RenderN33(g); return; }
             float f = F, oy = OY * f;
-            if (!Lozkowe.Has("lozko-tyl"))
+            if (!Atlas.Lozko.Has("lozko-tyl"))
             {
                 using (var b = new SolidBrush(Color.FromArgb(200, 150, 90)))
                 {
@@ -371,18 +301,18 @@ namespace Owieczka
             for (int i = 0; i < Levels; i++)
             {
                 var s = sleepers[i]; if (s == null) continue;
-                Lozkowe.DrawPet(g, (i == 0 ? "poza-dol-" : "poza-gora-") + Lozkowe.Species(s), s, 0, i == 2 ? up : oy, f);
+                Atlas.Lozko.DrawPet(g, (i == 0 ? "poza-dol-" : "poza-gora-") + Atlas.Species(s), s, 0, i == 2 ? up : oy, f);
             }
             string br = "-poruszony-0" + (1 + (frame / 4) % 2);
-            if (Levels >= 2) Lozkowe.Draw(g, "lozko-kocyk-gora" + (sleepers[1] != null ? br : "-odkryty"), 0, oy, f);
-            if (Levels == 3) Lozkowe.Draw(g, "lozko-kocyk-gora" + (sleepers[2] != null ? br : "-odkryty"), 0, up, f);
-            Lozkowe.Draw(g, "lozko-kocyk-dol" + (sleepers[0] != null ? br : "-odkryty"), 0, oy, f);
+            if (Levels >= 2) Atlas.Lozko.Draw(g, "lozko-kocyk-gora" + (sleepers[1] != null ? br : "-odkryty"), 0, oy, f);
+            if (Levels == 3) Atlas.Lozko.Draw(g, "lozko-kocyk-gora" + (sleepers[2] != null ? br : "-odkryty"), 0, up, f);
+            Atlas.Lozko.Draw(g, "lozko-kocyk-dol" + (sleepers[0] != null ? br : "-odkryty"), 0, oy, f);
             Layer(g, "lozko-przod", oy, f);
             if (Climber != null)
             {
                 int n = (Environment.TickCount - climbAt) / 110;
                 float y = 58f - 4.25f * Math.Min(n, ClimbSteps(climbTo));           // start z lapami na podlodze (pole konczy sie na podlodze)
-                Lozkowe.DrawPet(g, "wspin-" + Lozkowe.Species(Climber) + "-" + ((n % 8) + 1).ToString("00"), Climber, 77.5f * f, oy + y * f, f);
+                Atlas.Lozko.DrawPet(g, "wspin-" + Atlas.Species(Climber) + "-" + ((n % 8) + 1).ToString("00"), Climber, 77.5f * f, oy + y * f, f);
             }
             if (Levels > 1) Layer(g, "lozko-drabinka", oy, f);
         }
@@ -412,7 +342,7 @@ namespace Owieczka
             using (var s1 = b1.Snapshot()) s1.Save(System.IO.Path.Combine(dir, "lozko1-puste.png"));
             using (var s3 = b3.Snapshot()) s3.Save(System.IO.Path.Combine(dir, "lozko3-puste.png"));
             int n = 0;
-            foreach (var p in all.Where(q => q.Alive && !Of(q).Baby && Lozkowe.Species(q) != null).Take(4))
+            foreach (var p in all.Where(q => q.Alive && !Of(q).Baby && Atlas.Species(q) != null).Take(4))
             {
                 var t = Of(p); t.Tired = 1;
                 var bb = n < 3 ? b3 : b1; var pp = p; int d = n * 9000;

@@ -29,7 +29,7 @@ namespace Owieczka
                 case "lozko":
                 {
                     var bunk = Find<Bunk>() ?? PlaceProp("lozko", mid) as Bunk;
-                    var two = adults.Where(p => Lozkowe.Species(p) != null).Take(2).ToList();
+                    var two = adults.Where(p => Atlas.Species(p) != null).Take(2).ToList();
                     if (bunk == null || two.Count == 0) { Social.Log("scena: nie da sie postawic lozka"); return; }
                     foreach (var p in two) { Of(p).Tired = 1; Put(p, bunk.BedCX); }
                     bunk.Take(two[0]);

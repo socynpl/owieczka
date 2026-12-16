@@ -217,7 +217,7 @@ namespace Owieczka
         {
             { "miska", "miskę z karmą" }, { "woda", "miskę z wodą" }, { "kocyk", "kocyk" }, { "ognisko", "ognisko" }, { "balia", "balię" },
             { "choinka", "choinkę" }, { "domek", "domek" }, { "skrzynia", "skrzynię na skarby" }, { "lozko", "łóżko piętrowe" }, { "lozko1", "łóżko" }, { "lozko3", "łóżko trzypiętrowe" },
-            { "krzeslo", "krzesło" }, { "stol", "stół z krzesłami" }, { "kanapa", "kanapę" }, { "roślina", "roślinkę" }
+            { "krzeslo", "krzesło" }, { "stol", "stół z krzesłami" }, { "kanapa", "kanapę" }, { "roślina", "roślinkę" }, { "pamiątka", "pamiątkę" }, { "bączek", "bączek" }, { "handlarz", "handlarza" }, { "list", "list" }
         };
 
         // pytanie przed usunieciem przedmiotu (prawy przycisk albo odznaczenie w menu)
@@ -570,6 +570,7 @@ namespace Owieczka
     class Fire : Prop
     {
         public double Fuel = 100;            // 0..100; pelne pali sie ok. 8 minut
+        public int OutAt = Environment.TickCount;   // kiedy zgaslo (zwierzaki rozpalaja je po chwili)
         public bool Burning { get { return Fuel > 0; } }
         const int GW = 46, GH = 56;
         const float Ground = 1f;             // obnizenie rysunkowego ogniska (jednostki 1x), zeby kamienie dotykaly ziemi
@@ -610,7 +611,7 @@ namespace Owieczka
         protected override void Step()
         {
             if (Fuel > 0) Dzwieki.Hold("ognisko");
-            if (Fuel > 0) { Fuel -= 100.0 / (8 * 60 * 1000 / 60.0); if (Fuel <= 0) { Fuel = 0; Social.Log("ognisko zgaslo"); } }
+            if (Fuel > 0) { Fuel -= 100.0 / (8 * 60 * 1000 / 60.0); if (Fuel <= 0) { Fuel = 0; OutAt = Environment.TickCount; Social.Log("ognisko zgaslo"); } }
             double power = Fuel <= 0 ? 0 : 0.6 + 0.4 * Math.Min(1, Fuel / 45);
             double wind = Math.Sin(frame * 0.07) * 0.6 + Math.Sin(frame * 0.023) * 0.5;
             // zrodlo ciepla: zar na polanach, najgoretszy posrodku
@@ -792,7 +793,7 @@ namespace Owieczka
         public Tub(int cx, int k) : base("balia", cx, (int)Math.Ceiling(FW * Blanket.PetScale / k), (int)Math.Ceiling(FH * Blanket.PetScale / k), k) { }
         public override int State { get { return Water; } set { Water = Math.Max(0, Math.Min(Full, value)); } }
         static int Now { get { return Environment.TickCount; } }
-        protected override bool Animated { get { return Water > 0 || Bather != null || wet != null || Now - splashAt < 600 || Now - fillAt < 700; } }
+        protected override bool Animated { get { return Bather != null || wet != null || Now - splashAt < 600 || Now - fillAt < 700; } }     // bez kapieli: pusta, nieruchoma balia
         protected override bool Smooth { get { return true; } }
         protected override int Interval { get { return 60; } }
         new float F { get { return LW / FW; } }
@@ -802,7 +803,7 @@ namespace Owieczka
         // zwierzak wchodzi do balii na ms milisekund; potem otrzepuje sie przed balia
         public bool Bathe(XmlPet p, int ms)
         {
-            if (Bather != null || wet != null || Lozkowe.Species(p) == null || !Baliowe.Has("balia-tyl")) return false;
+            if (Bather != null || wet != null || Atlas.Species(p) == null || !Atlas.Balia.Has("balia-tyl")) return false;
             Bather = p; level = Math.Max(1, Math.Min(Full, Water + 1));          // wode juz odjeto - w trakcie kapieli widac jeszcze poprzedni poziom
             bathEnd = Now + ms; act = "bath"; actAt = Now;
             p.SnapTo(CX); p.Veil = true; p.Hold(ms + ShakeMs + WetMs); p.Repaint();
@@ -858,38 +859,38 @@ namespace Owieczka
         {
             float f = F, tx = TX * f, ty = TY * f;
             int now = Now;
-            if (!Baliowe.Has("balia-tyl"))
+            if (!Atlas.Balia.Has("balia-tyl"))
             {
                 using (var b = new SolidBrush(Color.FromArgb(240, 228, 205))) g.FillRectangle(b, tx + 8 * f, ty + 42 * f, 94 * f, 32 * f);
                 return;
             }
-            if (now - fillAt < 540) { Baliowe.Draw(g, "balia-napelnianie-" + ((now - fillAt) / 90 + 1).ToString("00"), tx, ty, f); return; }
-            int lv = Bather != null ? level : Water;
-            Baliowe.Draw(g, "balia-tyl", tx, ty, f);
+            if (now - fillAt < 540) { Atlas.Balia.Draw(g, "balia-napelnianie-" + ((now - fillAt) / 90 + 1).ToString("00"), tx, ty, f); return; }
+            int lv = Bather != null ? level : 0;                                   // woda, para, piana i babelki tylko w trakcie kapieli
+            Atlas.Balia.Draw(g, "balia-tyl", tx, ty, f);
             if (lv > 0)
             {
-                if (!Baliowe.Draw(g, "balia-woda-faluje-" + lv + "-" + Fr(now, 120, 6), tx, ty, f)) Baliowe.Draw(g, "balia-woda-" + lv, tx, ty, f);
-                Baliowe.Draw(g, "balia-para-" + lv + "-" + Fr(now, 150, 6), tx, ty, f);
+                if (!Atlas.Balia.Draw(g, "balia-woda-faluje-" + lv + "-" + Fr(now, 120, 6), tx, ty, f)) Atlas.Balia.Draw(g, "balia-woda-" + lv, tx, ty, f);
+                Atlas.Balia.Draw(g, "balia-para-" + lv + "-" + Fr(now, 150, 6), tx, ty, f);
             }
             if (Bather != null)
             {
                 int e = now - actAt;
                 string n = act == "bath_splash" ? Math.Min(6, e / 90 + 1).ToString("00") : act == "bath_scrub" ? Fr(e, 150, 6) : act == "bath_duck" ? Fr(e, 180, 6) : Fr(e, 220, 6);
-                Baliowe.DrawPet(g, "kapiel-" + Lozkowe.Species(Bather) + "-" + act + "-" + n, Bather, PX * f, 0, f);
+                Atlas.Balia.DrawPet(g, "kapiel-" + Atlas.Species(Bather) + "-" + act + "-" + n, Bather, PX * f, 0, f);
             }
-            Baliowe.Draw(g, "balia-przod", tx, ty, f);
+            Atlas.Balia.Draw(g, "balia-przod", tx, ty, f);
             if (lv > 0)
             {
-                if (!Baliowe.Draw(g, "balia-piana-faluje-" + lv + "-" + Fr(now, 120, 6), tx, ty, f)) Baliowe.Draw(g, "balia-piana-" + lv, tx, ty, f);
-                if (Bather == null || act != "bath_duck") Baliowe.Draw(g, "balia-kaczuszka-" + lv + "-" + Fr(now, 200, 4), tx, ty, f);
-                Baliowe.Draw(g, "balia-babelki-" + lv + "-" + Fr(now, 110, 8), tx, ty, f);
+                if (!Atlas.Balia.Draw(g, "balia-piana-faluje-" + lv + "-" + Fr(now, 120, 6), tx, ty, f)) Atlas.Balia.Draw(g, "balia-piana-" + lv, tx, ty, f);
+                if (Bather == null || act != "bath_duck") Atlas.Balia.Draw(g, "balia-kaczuszka-" + lv + "-" + Fr(now, 200, 4), tx, ty, f);
+                Atlas.Balia.Draw(g, "balia-babelki-" + lv + "-" + Fr(now, 110, 8), tx, ty, f);
             }
-            if (now - splashAt < 420) Baliowe.Draw(g, "balia-chlap-" + Math.Max(1, lv) + "-" + ((now - splashAt) / 70 + 1).ToString("00"), 0, 4 * f, f);
+            if (now - splashAt < 420) Atlas.Balia.Draw(g, "balia-chlap-" + Math.Max(1, Bather != null ? level : Water) + "-" + ((now - splashAt) / 70 + 1).ToString("00"), 0, 4 * f, f);
             if (wet != null)
             {
                 int e = now - wetAt;
                 string n = e < ShakeMs ? "shake_wet-" + ((e / 70) % 8 + 1).ToString("00") : "wet_idle-" + Fr(e - ShakeMs, 250, 4);
-                Baliowe.DrawPet(g, "kapiel-" + Lozkowe.Species(wet) + "-" + n, wet, PX * f, 13 * f, f);
+                Atlas.Balia.DrawPet(g, "kapiel-" + Atlas.Species(wet) + "-" + n, wet, PX * f, 13 * f, f);
             }
         }
     }
@@ -1355,7 +1356,12 @@ namespace Owieczka
             }
             else if (fire != null)
             {
-                if (SelfCare[NCold] && fire.Fuel < 50 && Take("patyk", 1)) { fire.Fuel = 100; Social.Log("doklada drewna do ogniska: " + t.Name); }
+                if (SelfCare[NCold] && fire.Fuel < 50 && Take("patyk", 1))
+                {
+                    bool bylo = fire.Burning; fire.Fuel = 100; fire.Redraw();
+                    if (!p.Play("plant")) p.Bop();                                   // kuca i dokłada polano
+                    Social.Log("doklada drewna do ogniska: " + t.Name + (bylo ? "" : " (rozpalil zgasle)"));
+                }
                 // przy ognisku siada i sie grzeje
                 if (!p.Play(Environment.TickCount % 2 == 0 ? "sit_front" : "sit") && !p.Play("wait")) p.Play("look");
                 EmoteBubble.Show(p, "heart");
@@ -1439,6 +1445,7 @@ namespace Owieczka
             }
         }
 
+        int relightAt;
         void PropsTick(List<IPet> all, int now, Func<IPet, bool> busy, double dt)
         {
             RestoreProps();
@@ -1447,6 +1454,18 @@ namespace Owieczka
             if (bowl != null && bowl.Food == 0 && SelfCare[NHunger] && now - bowl.EmptyAt > wait) { bowl.Food = Bowl.Full; bowl.Refill(); bowl.Redraw(); Social.Log("miska napelnila sie sama (zwierzaki radza sobie same)"); }
             var tub = Find<Tub>();
             if (tub != null && tub.Water == 0 && SelfCare[NDirty] && now - tub.EmptyAt > wait) { tub.Water = Tub.Full; tub.Redraw(); Social.Log("balia napelnila sie sama (zwierzaki radza sobie same)"); }
+            // zgasle ognisko: po chwili ktos wolny idzie z patykiem i je rozpala (bez patyka zwierzaki szukaja patykow)
+            var fireOut = Find<Fire>();
+            if (fireOut != null && !fireOut.Burning && SelfCare[NCold] && now - fireOut.OutAt > wait && now - relightAt >= 0 && !errands.Values.Any(e => e.Target == fireOut))
+            {
+                relightAt = now + (NeedsFast ? 5000 : 20000);
+                if (Have("patyk") >= 1)
+                {
+                    var p = FreePet(all, busy, fireOut.CX);
+                    if (p != null && SameFloor(p, fireOut)) { GoTo(p, fireOut, now); EmoteBubble.Show(p, "stick"); Social.Log("idzie rozpalic zgasle ognisko: " + Of(p).Name); }
+                }
+                else Want("patyk", now);
+            }
 
             var rug = Find<Blanket>();
             if (rug != null && rug.Sleeper == null)

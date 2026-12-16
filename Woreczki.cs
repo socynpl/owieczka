@@ -105,9 +105,10 @@ namespace Owieczka
             // niesione rzeczy: pojawiaja sie w pyszczku, gdy zwierzak idzie z nimi do skrzyni
             foreach (var kv in carry)
             {
-                if (niesione.ContainsKey(kv.Key) || !FindAcc.ContainsKey(kv.Value)) continue;
+                string art = kv.Value.StartsWith(PamiatkaPrefix) ? kv.Value.Substring(PamiatkaPrefix.Length) : kv.Value;
+                if (niesione.ContainsKey(kv.Key) || !FindAcc.ContainsKey(art)) continue;
                 var pp = kv.Key; var it = kv.Value;
-                var n = new Niesione(pp, it, ScaleK, () => { string c; return carry.TryGetValue(pp, out c) && c == it; });
+                var n = new Niesione(pp, art, ScaleK, () => { string c; return carry.TryGetValue(pp, out c) && c == it; });
                 n.FormClosed += (s, e) => { Niesione x; if (niesione.TryGetValue(pp, out x) && x == s) niesione.Remove(pp); };
                 niesione[pp] = n; n.Start();
             }
@@ -126,7 +127,8 @@ namespace Owieczka
                     if (wt != null && wt.Count < WoreczekMax) wt.Add(g.Item); else Give(g.Item, 1);
                     if (dx != 0) p.FaceTo(Math.Sign(dx));
                     if (dx != 0) g.To.FaceTo(-Math.Sign(dx));
-                    if (!p.Play("gift")) p.Bop();
+                    if (!p.Play("gift_give")) p.Bop();
+                    g.To.Play("gift_get");
                     EmoteBubble.Show(p, "gift"); EmoteBubble.Show(g.To, "heart");
                     Bond(p, g.To, 0.12); Cheer(g.To, 0.15); Cheer(p, 0.1);
                     Social.Log("podarowal prezent: " + Of(p).Name + " -> " + Of(g.To).Name + " (" + g.Item + ")");
@@ -166,7 +168,7 @@ namespace Owieczka
                 !AllowRequest(SoulOn, Talk, Quiet(), IsFullNow(), GlobalSpeechFree(now))) return false;
             MarkGlobalSpeech(now + 20000);
             int cs = Math.Sign(Cursor.Position.X - p.CX); if (cs != 0) p.FaceTo(cs);
-            if (!p.Play("gift")) if (!p.Play("ask")) p.Bop();
+            if (!p.Play("gift_give")) if (!p.Play("ask")) p.Bop();
             EmoteBubble.Show(p, "gift");
             bool she = Sex(p) == 2;
             string text = new[] { "Mam dla Ciebie " + Bier(item) + "! Trzymał" + (she ? "am" : "em") + " " + (item == "moneta" || item == "kość" || item == "wełna" ? "ją" : item == "nasiono" ? "je" : "go") + " w woreczku.",

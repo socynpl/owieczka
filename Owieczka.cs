@@ -316,6 +316,8 @@ namespace Owieczka
                     foreach (var p in LivePets())
                     {
                         var t = social.Life.Of(p);
+                        var xv = p as XmlPet;
+                        if (p.Sleeping && (xv == null || !xv.Veil)) Social.Log("test snu: " + t.Name + " x " + p.CX + (Life.MiejsceDoSnuWolne(p) ? " wolne" : " ZASLONIETY"));
                         Social.Log("test potrzeb: " + t.Name + " glod " + t.Hunger.ToString("0.00") + " nuda " + t.Bored.ToString("0.00") + " zimno " + t.Cold.ToString("0.00") + " brud " + t.Dirty.ToString("0.00") + " humor " + t.Happy.ToString("0.00") + " wiez " + t.UserBond.ToString("0.00"));
                     }
                 };
@@ -500,6 +502,24 @@ namespace Owieczka
                 st2.Start();
             }
             if (Array.IndexOf(args, "--woreczki-test") >= 0) { var wzt = new Timer { Interval = 6000 }; wzt.Tick += (s4, e4) => { wzt.Stop(); social.Life.TestWoreczki(new List<IPet>(LivePets())); }; wzt.Start(); }
+            if (Array.IndexOf(args, "--ognisko-test") >= 0)          // test: zgasle ognisko i patyki w skrzyni - czy ktos je rozpali
+            {
+                var ogt = new Timer { Interval = 7000 };
+                ogt.Tick += (s8, e8) =>
+                {
+                    ogt.Stop();
+                    var f = Prop.All.OfType<Fire>().FirstOrDefault() ?? (Fire)social.Life.PlaceProp("ognisko", Screen.PrimaryScreen.WorkingArea.Left + Screen.PrimaryScreen.WorkingArea.Width / 2);
+                    f.Fuel = 0; f.OutAt = Environment.TickCount; f.Redraw(); social.Life.Give("patyk", 2);
+                    Social.Log("OGNISKO-TEST zgaszone, patyki: 2");
+                    var ok = new Timer { Interval = 2000 }; int n = 0;
+                    ok.Tick += (s9, e9) => { n++; if (f.Burning || n > 40) { ok.Stop(); Social.Log("OGNISKO-TEST " + (f.Burning ? "pali sie po " + n * 2 + " s" : "nadal zgaszone")); } };
+                    ok.Start();
+                };
+                ogt.Start();
+            }
+            if (Array.IndexOf(args, "--sen-test") >= 0) { var snt = new Timer { Interval = 6000 }; snt.Tick += (s7, e7) => { snt.Stop(); social.Life.TestSnu(new List<IPet>(LivePets())); }; snt.Start(); }
+            int iaz = Array.IndexOf(args, "--atlas-zrzut");          // test: pozy z arkuszy (z czapka i bez) do plikow, potem koniec
+            if (iaz >= 0 && iaz + 1 < args.Length) { string azd = args[iaz + 1]; var azt = new Timer { Interval = 5000 }; azt.Tick += (s6, e6) => { azt.Stop(); Atlas.ZrzutPoz(azd, new List<IPet>(LivePets())); Application.Exit(); }; azt.Start(); }
             if (Array.IndexOf(args, "--lozka-test") >= 0) { var lzt = new Timer { Interval = 6000 }; lzt.Tick += (s5, e5) => { lzt.Stop(); social.Life.TestLozka(new List<IPet>(LivePets())); }; lzt.Start(); }
             if (Array.IndexOf(args, "--listy-test") >= 0) { var lt0 = Life.SoulNow; var lt = new Timer { Interval = 240000 }; lt.Tick += (s8, e8) => { lt.Stop(); social.Life.TestLetters(new List<IPet>(LivePets()), lt0); }; lt.Start(); }      // test listow: 4 min zycia, potem przeglad tematow
             if (Array.IndexOf(args, "--meble-test") >= 0) { var pt9 = new Timer { Interval = 4000 }; pt9.Tick += (s9, e9) => { pt9.Stop(); social.Life.TestMeble(); }; pt9.Start(); }

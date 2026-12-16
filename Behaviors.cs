@@ -216,7 +216,7 @@ namespace Owieczka
                     prankCd = now + 10 * 60000;
                     Lights.Brightness = Math.Max(30, Lights.Brightness - 30); Lights.Refresh(true);
                     if (Lights.Controller != null && !Lights.Controller.IsDisposed) Lights.Controller.Invalidate();
-                    p.Doze(); EmoteBubble.Show(p, "zzz");
+                    ZasnijJesliWolno(p); EmoteBubble.Show(p, "zzz");
                     Social.Log("spioch przygasil lampki: " + t.Name);
                     return;
                 }

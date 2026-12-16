@@ -12,70 +12,6 @@ using System.Windows.Forms;
 
 namespace Owieczka
 {
-    static class Meblowe
-    {
-        static Bitmap bm; static readonly Dictionary<string, float[]> c = new Dictionary<string, float[]>(); static bool tried;
-        static void Load()
-        {
-            if (tried) return; tried = true;
-            try
-            {
-                bm = Nakladki.Res("meble.png");
-                using (var rs = typeof(Meblowe).Assembly.GetManifestResourceStream("meble.txt"))
-                    if (rs != null) using (var rd = new System.IO.StreamReader(rs))
-                    {
-                        string line;
-                        while ((line = rd.ReadLine()) != null)
-                        {
-                            var s = line.Split(' ');
-                            if (s.Length != 7) continue;
-                            var v = new float[6];
-                            for (int i = 0; i < 6; i++) v[i] = float.Parse(s[i + 1], System.Globalization.CultureInfo.InvariantCulture);
-                            c[s[0]] = v;
-                        }
-                    }
-            }
-            catch { bm = null; }
-        }
-        public static bool Has(string n) { Load(); return bm != null && c.ContainsKey(n); }
-        static readonly Dictionary<string, Bitmap> scarfCache = new Dictionary<string, Bitmap>();
-
-        // (fx, fy) = lewy gorny rog pola 1x w jednostkach rysowania, f = jednostki na piksel pola; flipW > 0: odbicie w poziomie w polu tej szerokosci
-        public static bool Draw(Graphics g, string n, float fx, float fy, float f, float flipW = 0)
-        {
-            if (!Has(n)) return false;
-            var v = c[n];
-            var st = g.Save();
-            if (flipW > 0) { g.TranslateTransform(2 * fx + flipW * f, 0); g.ScaleTransform(-1, 1); }
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.DrawImage(bm, new RectangleF(fx + v[4] * f, fy + v[5] * f, v[2] / 2f * f, v[3] / 2f * f), new RectangleF(v[0], v[1], v[2], v[3]), GraphicsUnit.Pixel);
-            g.Restore(st);
-            return true;
-        }
-
-        // poza zwierzaka (pole 88 x 101) w kolorze jego szalika; maluch mniejszy (oprocz poz, ktore juz sa w skali malucha)
-        public static bool DrawPet(Graphics g, string n, IPet p, float fx, float fy, float f, bool flip, bool babyArt = false)
-        {
-            if (!Has(n)) return false;
-            var xp = p as XmlPet; int sc = xp != null && xp.Def.HasScarf ? xp.Def.Scarf : 0;
-            var v = c[n]; Bitmap im; string key = n + "|" + sc;
-            if (!scarfCache.TryGetValue(key, out im))
-            {
-                im = new Bitmap((int)v[2], (int)v[3], System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-                using (var gg = Graphics.FromImage(im)) gg.DrawImage(bm, new Rectangle(0, 0, im.Width, im.Height), new RectangleF(v[0], v[1], v[2], v[3]), GraphicsUnit.Pixel);
-                if (sc > 0) PetDef.RecolorScarf(im, sc);
-                scarfCache[key] = im;
-            }
-            float s = !babyArt && xp != null && (xp.SizeMul < 1 || xp.Mode == "baby") ? 0.62f : 1f;
-            var st = g.Save();
-            if (flip) { g.TranslateTransform(2 * fx + 88 * f, 0); g.ScaleTransform(-1, 1); }
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            float w = v[2] / 2f * f, h = v[3] / 2f * f;
-            g.DrawImage(im, new RectangleF(fx + v[4] * f + w * (1 - s) / 2, fy + v[5] * f + h * (1 - s), w * s, h * s));
-            g.Restore(st);
-            return true;
-        }
-    }
 
     // ------------------------------------------------- wspolna podstawa: miejsca, na ktorych siedza schowane zwierzaki
     abstract class Mebel : Prop
@@ -107,7 +43,7 @@ namespace Owieczka
         protected bool Take(IPet p, string act, int seat, float seatX, int ms)
         {
             var xp = p as XmlPet;
-            if (IsDisposed || xp == null || Holds(p) || Lozkowe.Species(p) == null || !Meblowe.Has("mebel-rudka-chair_sit-01")) return false;
+            if (IsDisposed || xp == null || Holds(p) || Atlas.Species(p) == null || !Atlas.Meble.Has("mebel-rudka-chair_sit-01")) return false;
             Siedzacy.Add(new Miejsce { P = p, Act = act, Start = Now, Until = Now + ms, Seat = seat });
             xp.SnapTo(ScreenX(seatX)); xp.Veil = true; xp.Hold(act == "sofa_nap" ? 0 : ms); xp.Repaint();
             OnSit(seat);
@@ -166,12 +102,12 @@ namespace Owieczka
         protected override void Render(Graphics g)
         {
             float f = F, ox = OX * f, oy = OY * f; int now = Now;
-            if (!Meblowe.Has("krzeslo-przodem-tyl")) { using (var b = new SolidBrush(Color.FromArgb(200, 150, 90))) g.FillRectangle(b, ox + 8 * f, oy + 50 * f, 34 * f, 6 * f); return; }
+            if (!Atlas.Meble.Has("krzeslo-przodem-tyl")) { using (var b = new SolidBrush(Color.FromArgb(200, 150, 90))) g.FillRectangle(b, ox + 8 * f, oy + 50 * f, 34 * f, 6 * f); return; }
             bool wob = now - wobbleAt < 320; string wf = ((now - wobbleAt) / 80 + 1).ToString("00");
-            if (!(wob && Meblowe.Draw(g, "krzeslo-przodem-chwiej-tyl-" + wf, ox, oy, f))) Meblowe.Draw(g, "krzeslo-przodem-tyl", ox, oy, f);
+            if (!(wob && Atlas.Meble.Draw(g, "krzeslo-przodem-chwiej-tyl-" + wf, ox, oy, f))) Atlas.Meble.Draw(g, "krzeslo-przodem-tyl", ox, oy, f);
             foreach (var m in Siedzacy)
-                Meblowe.DrawPet(g, "mebel-" + Lozkowe.Species(m.P) + "-chair_sit-" + Fr(now - m.Start, 300, 4), m.P, ox + (25 - 44) * f, oy + (54 - 91) * f, f, false);
-            if (!(wob && Meblowe.Draw(g, "krzeslo-przodem-chwiej-przod-" + wf, ox, oy, f))) Meblowe.Draw(g, "krzeslo-przodem-przod", ox, oy, f);
+                Atlas.Meble.DrawPet(g, "mebel-" + Atlas.Species(m.P) + "-chair_sit-" + Fr(now - m.Start, 300, 4), m.P, ox + (25 - 44) * f, oy + (54 - 91) * f, f, false);
+            if (!(wob && Atlas.Meble.Draw(g, "krzeslo-przodem-chwiej-przod-" + wf, ox, oy, f))) Atlas.Meble.Draw(g, "krzeslo-przodem-przod", ox, oy, f);
         }
     }
 
@@ -206,41 +142,41 @@ namespace Owieczka
         protected override void Render(Graphics g)
         {
             float f = F, ox = OX * f, oy = OY * f; int now = Now;
-            if (!Meblowe.Has("stol-przod")) { using (var b = new SolidBrush(Color.FromArgb(200, 150, 90))) g.FillRectangle(b, ox + 2 * f, oy + 34 * f, 136 * f, 8 * f); return; }
+            if (!Atlas.Meble.Has("stol-przod")) { using (var b = new SolidBrush(Color.FromArgb(200, 150, 90))) g.FillRectangle(b, ox + 2 * f, oy + 34 * f, 136 * f, 8 * f); return; }
             for (int i = 0; i < 2; i++)
                 {
                     float cx0 = ox + (Places[i] - (i == 0 ? 28 : 22)) * f; float flipW = i == 1 ? 50 : 0;
-                    Meblowe.Draw(g, "krzeslo-bokiem-tyl", cx0, oy, f, flipW);
+                    Atlas.Meble.Draw(g, "krzeslo-bokiem-tyl", cx0, oy, f, flipW);
                     var m = Siedzacy.FirstOrDefault(q => q.Seat == i);
                     if (m != null)
                     {
                         string n = m.Act == "table_eat" ? Fr(now - m.Start, 160, 6) : Fr(now - m.Start, 250, 4);
-                        Meblowe.DrawPet(g, "mebel-" + Lozkowe.Species(m.P) + "-" + m.Act + "-" + n, m.P, ox + (Places[i] - 44) * f, oy + (34 - 71) * f, f, i == 1);
+                        Atlas.Meble.DrawPet(g, "mebel-" + Atlas.Species(m.P) + "-" + m.Act + "-" + n, m.P, ox + (Places[i] - 44) * f, oy + (34 - 71) * f, f, i == 1);
                     }
-                    Meblowe.Draw(g, "krzeslo-bokiem-przod", cx0, oy, f, flipW);
+                    Atlas.Meble.Draw(g, "krzeslo-bokiem-przod", cx0, oy, f, flipW);
                 }
-            Meblowe.Draw(g, "stol-tyl", ox, oy, f);
+            Atlas.Meble.Draw(g, "stol-tyl", ox, oy, f);
             foreach (var m in Siedzacy.Where(q => q.Act == "table_hide"))
             {
                 bool peek = now - peekAt < 720;
                 string n = peek ? ((now - peekAt) / 120 + 1).ToString("00") : Fr(now - m.Start, 200, 6);
-                Meblowe.DrawPet(g, "mebel-" + Lozkowe.Species(m.P) + "-" + (peek ? "table_peek" : "table_hide") + "-" + n, m.P, ox + (70 - 44) * f, oy + (80 - 101) * f, f, false);
+                Atlas.Meble.DrawPet(g, "mebel-" + Atlas.Species(m.P) + "-" + (peek ? "table_peek" : "table_hide") + "-" + n, m.P, ox + (70 - 44) * f, oy + (80 - 101) * f, f, false);
             }
-            Meblowe.Draw(g, "stol-przod", ox, oy, f);
+            Atlas.Meble.Draw(g, "stol-przod", ox, oy, f);
             bool meal = Meal;
-            if (meal) Meblowe.Draw(g, "stol-obrus", ox, oy, f);
-            if (crumbs > 0) Meblowe.Draw(g, "stol-okruszki-" + crumbs, ox, oy, f);
+            if (meal) Atlas.Meble.Draw(g, "stol-obrus", ox, oy, f);
+            if (crumbs > 0) Atlas.Meble.Draw(g, "stol-okruszki-" + crumbs, ox, oy, f);
             if (meal)
             {
                 for (int i = 0; i < 2; i++)
                 {
                     var m = Siedzacy.FirstOrDefault(q => q.Seat == i); if (m == null) continue;
                     float bx = (Places[i] + (i == 0 ? 21 : -21)) - 70;
-                    Meblowe.Draw(g, m.Act == "table_eat" ? "stol-miseczka-pelna" : "stol-miseczka-pusta", ox + bx * f, oy, f);
+                    Atlas.Meble.Draw(g, m.Act == "table_eat" ? "stol-miseczka-pelna" : "stol-miseczka-pusta", ox + bx * f, oy, f);
                 }
                 int h = DateTime.Now.Hour;
-                if (TestWieczor || h >= 17 || h < 6) Meblowe.Draw(g, "stol-swieczka-" + Fr(now, 120, 4), ox, oy, f);
-                else Meblowe.Draw(g, "stol-kubek-" + Fr(now, 150, 6), ox, oy, f);
+                if (TestWieczor || h >= 17 || h < 6) Atlas.Meble.Draw(g, "stol-swieczka-" + Fr(now, 120, 4), ox, oy, f);
+                else Atlas.Meble.Draw(g, "stol-kubek-" + Fr(now, 150, 6), ox, oy, f);
             }
         }
     }
@@ -297,22 +233,22 @@ namespace Owieczka
         protected override void Render(Graphics g)
         {
             float f = F, ox = OX * f, oy = OY * f; int now = Now;
-            if (!Meblowe.Has("kanapa-oparcie")) { using (var b = new SolidBrush(Color.FromArgb(70, 170, 170))) g.FillRectangle(b, ox, oy + 34 * f, 150 * f, 40 * f); return; }
-            Meblowe.Draw(g, "kanapa-oparcie", ox, oy, f);
+            if (!Atlas.Meble.Has("kanapa-oparcie")) { using (var b = new SolidBrush(Color.FromArgb(70, 170, 170))) g.FillRectangle(b, ox, oy + 34 * f, 150 * f, 40 * f); return; }
+            Atlas.Meble.Draw(g, "kanapa-oparcie", ox, oy, f);
             bool hop = now - jumpAt < 540;
-            if (!(hop && Meblowe.Draw(g, "kanapa-poduszka-podskok-" + ((now - jumpAt) / 90 + 1).ToString("00"), ox, oy, f)))
-                Meblowe.Draw(g, Siedzacy.Any(m => m.Act == "sofa_nap") || now - napUntil < 0 ? "kanapa-poduszki-rozgniecione" : "kanapa-poduszki-rowno", ox, oy, f);
+            if (!(hop && Atlas.Meble.Draw(g, "kanapa-poduszka-podskok-" + ((now - jumpAt) / 90 + 1).ToString("00"), ox, oy, f)))
+                Atlas.Meble.Draw(g, Siedzacy.Any(m => m.Act == "sofa_nap") || now - napUntil < 0 ? "kanapa-poduszki-rozgniecione" : "kanapa-poduszki-rowno", ox, oy, f);
             foreach (var m in Siedzacy)
             {
-                string sp = Lozkowe.Species(m.P);
+                string sp = Atlas.Species(m.P);
                 float x = m.Seat == 3 ? 58 : m.Seat == 4 ? 92 : Seats[m.Seat];
                 int e = now - m.Start;
                 string n = m.Act == "sofa_nap" ? Fr(e, 400, 4) : m.Act == "sofa_bounce" ? Fr(e, 90, 6) : m.Act.StartsWith("sofa_cuddle") ? Fr(now, 350, 4) : Fr(e, 300, 4);
-                Meblowe.DrawPet(g, "mebel-" + sp + "-" + m.Act + "-" + n, m.P, ox + (x - 44) * f, oy + (54 - 91) * f, f, false, m.Act == "sofa_bounce");
+                Atlas.Meble.DrawPet(g, "mebel-" + sp + "-" + m.Act + "-" + n, m.P, ox + (x - 44) * f, oy + (54 - 91) * f, f, false, m.Act == "sofa_bounce");
             }
-            if (!(now - jumpAt < 320 && Meblowe.Draw(g, "kanapa-ugiecie-" + (jumpSeat + 1) + "-" + ((now - jumpAt) / 80 + 1).ToString("00"), ox, oy, f)))
-                Meblowe.Draw(g, "kanapa-przod", ox, oy, f);
-            if (now - dustAt < 600) Meblowe.Draw(g, "kanapa-pylek-" + ((now - dustAt) / 100 + 1).ToString("00"), ox, oy, f);
+            if (!(now - jumpAt < 320 && Atlas.Meble.Draw(g, "kanapa-ugiecie-" + (jumpSeat + 1) + "-" + ((now - jumpAt) / 80 + 1).ToString("00"), ox, oy, f)))
+                Atlas.Meble.Draw(g, "kanapa-przod", ox, oy, f);
+            if (now - dustAt < 600) Atlas.Meble.Draw(g, "kanapa-pylek-" + ((now - dustAt) / 100 + 1).ToString("00"), ox, oy, f);
         }
     }
 
@@ -331,19 +267,19 @@ namespace Owieczka
             int ok = 0; var miss = new List<string>();
             foreach (var sp in new[] { "rudka", "mruczek", "bela", "tuptus" })
             {
-                foreach (var a in poses) for (int i = 1; i <= (int)a[1]; i++) { string n = "mebel-" + sp + "-" + a[0] + "-" + i.ToString("00"); if (Meblowe.Has(n)) ok++; else miss.Add(n); }
-                foreach (var a in bath) for (int i = 1; i <= (int)a[1]; i++) { string n = "kapiel-" + sp + "-" + a[0] + "-" + i.ToString("00"); if (Baliowe.Has(n)) ok++; else miss.Add(n); }
+                foreach (var a in poses) for (int i = 1; i <= (int)a[1]; i++) { string n = "mebel-" + sp + "-" + a[0] + "-" + i.ToString("00"); if (Atlas.Meble.Has(n)) ok++; else miss.Add(n); }
+                foreach (var a in bath) for (int i = 1; i <= (int)a[1]; i++) { string n = "kapiel-" + sp + "-" + a[0] + "-" + i.ToString("00"); if (Atlas.Balia.Has(n)) ok++; else miss.Add(n); }
             }
             var layers = new List<string> { "krzeslo-przodem-tyl", "krzeslo-przodem-przod", "krzeslo-bokiem-tyl", "krzeslo-bokiem-przod", "stol-tyl", "stol-przod", "stol-obrus",
                 "stol-miseczka-pelna", "stol-miseczka-pusta", "kanapa-oparcie", "kanapa-przod", "kanapa-poduszki-rowno", "kanapa-poduszki-rozgniecione" };
             for (int i = 1; i <= 4; i++) { layers.Add("krzeslo-przodem-chwiej-tyl-0" + i); layers.Add("krzeslo-przodem-chwiej-przod-0" + i); layers.Add("stol-swieczka-0" + i); for (int s = 1; s <= 3; s++) layers.Add("kanapa-ugiecie-" + s + "-0" + i); }
             for (int i = 1; i <= 6; i++) { layers.Add("stol-kubek-0" + i); layers.Add("kanapa-poduszka-podskok-0" + i); layers.Add("kanapa-pylek-0" + i); }
             for (int s = 1; s <= 3; s++) layers.Add("stol-okruszki-" + s);
-            foreach (var n in layers) if (Meblowe.Has(n)) ok++; else miss.Add(n);
+            foreach (var n in layers) if (Atlas.Meble.Has(n)) ok++; else miss.Add(n);
             L("atlas: " + ok + " klatek jest, brakuje " + miss.Count + (miss.Count > 0 ? ": " + string.Join(" ", miss.Take(20).ToArray()) : ""));
 
             // 2. kazda animacja na zywo z prawdziwymi zwierzakami
-            var pets = World.Pets().Where(p => p is XmlPet && Lozkowe.Species(p) != null && !Of(p).Baby).ToList();
+            var pets = World.Pets().Where(p => p is XmlPet && Atlas.Species(p) != null && !Of(p).Baby).ToList();
             if (pets.Count < 2) { L("za malo zwierzakow: " + pets.Count); return; }
             Func<int, IPet> P = i => pets[i % pets.Count];
             foreach (var p in pets) { var xp = (XmlPet)p; xp.Hold(60000); }
@@ -355,24 +291,24 @@ namespace Owieczka
             Action<Prop, string> snap = (o, name) => { if (o != null && !o.IsDisposed) using (var b = o.Snapshot()) b.Save(System.IO.Path.Combine(dir, "mt-" + name + ".png")); };
             Later(1000, () =>
             {
-                L("krzeslo: " + chair.Usiadz(P(0), 6000) + " (" + Lozkowe.Species(P(0)) + ")");
-                L("stol posilek: " + table.Posilek(P(1), 14000) + " " + table.Posilek(P(2), 14000) + " (" + Lozkowe.Species(P(1)) + ", " + Lozkowe.Species(P(2)) + ")");
+                L("krzeslo: " + chair.Usiadz(P(0), 6000) + " (" + Atlas.Species(P(0)) + ")");
+                L("stol posilek: " + table.Posilek(P(1), 14000) + " " + table.Posilek(P(2), 14000) + " (" + Atlas.Species(P(1)) + ", " + Atlas.Species(P(2)) + ")");
             });
             Later(1120, () => snap(chair, "01-krzeslo-chwiej"));
             Later(2500, () => { snap(chair, "02-krzeslo-siedzi"); snap(table, "03-stol-jedza"); });
             Later(11000, () => snap(table, "04-stol-rozmowa-kubek"));
             Later(11500, () => Stol.TestWieczor = true);
             Later(12000, () => snap(table, "05-stol-rozmowa-swieczka"));
-            Later(16500, () => { Stol.TestWieczor = false; snap(table, "06-stol-okruszki"); L("stol chowany: " + table.Schowaj(P(3), 6000) + " (" + Lozkowe.Species(P(3)) + ")"); });
+            Later(16500, () => { Stol.TestWieczor = false; snap(table, "06-stol-okruszki"); L("stol chowany: " + table.Schowaj(P(3), 6000) + " (" + Atlas.Species(P(3)) + ")"); });
             Later(17500, () => snap(table, "07-stol-pod-stolem"));
             Later(18000, () => table.Zaglada());
             Later(18250, () => snap(table, "08-stol-a-kuku"));
-            Later(24000, () => L("kanapa siedzi: " + sofa.Siadz(P(0), "sofa_sit", 10000) + " (" + Lozkowe.Species(P(0)) + ")"));
+            Later(24000, () => L("kanapa siedzi: " + sofa.Siadz(P(0), "sofa_sit", 10000) + " (" + Atlas.Species(P(0)) + ")"));
             Later(24400, () => snap(sofa, "09-kanapa-ugiecie"));
             Later(25000, () => snap(sofa, "10-kanapa-siedzi"));
-            Later(25500, () => L("kanapa przytulanie: " + sofa.Przytul(P(0), P(1), 8000) + " (" + Lozkowe.Species(P(1)) + ")"));
+            Later(25500, () => L("kanapa przytulanie: " + sofa.Przytul(P(0), P(1), 8000) + " (" + Atlas.Species(P(1)) + ")"));
             Later(26500, () => snap(sofa, "11-kanapa-przytulanie"));
-            Later(35000, () => { var p = P(2); L("kanapa drzemka: " + sofa.Siadz(p, "sofa_nap", 0) + " (" + Lozkowe.Species(p) + ")"); p.Doze(); });
+            Later(35000, () => { var p = P(2); L("kanapa drzemka: " + sofa.Siadz(p, "sofa_nap", 0) + " (" + Atlas.Species(p) + ")"); p.Doze(); });
             Later(36500, () => snap(sofa, "12-kanapa-drzemka"));
             Later(38000, () => P(2).WakeUp());
             Later(42000, () => snap(sofa, "13-kanapa-po-drzemce"));
@@ -380,7 +316,7 @@ namespace Owieczka
             {
                 var kid = SpawnBaby(P(0), P(1), sofa.CX, sofa.Bottom);
                 if (kid == null) { L("maluch: nie urodzil sie"); return; }
-                Later(1500, () => L("kanapa skoki: " + sofa.Siadz(kid, "sofa_bounce", 4000) + " (" + Lozkowe.Species(kid) + ")"));
+                Later(1500, () => L("kanapa skoki: " + sofa.Siadz(kid, "sofa_bounce", 4000) + " (" + Atlas.Species(kid) + ")"));
                 Later(1640, () => snap(sofa, "14-kanapa-skoki-a"));
                 Later(1900, () => snap(sofa, "15-kanapa-skoki-b"));
                 Later(2700, () => snap(sofa, "16-kanapa-skoki-c"));
@@ -407,7 +343,7 @@ namespace Owieczka
             // wspolny posilek: najglodniejszy i jego najblizszy przyjaciel ida do stolu
             if (table != null && !table.Meal && !table.Hiding && now - posilekAt >= 0)
             {
-                var free = all.Where(p => p.Free && !p.Sleeping && !busy(p) && !errands.ContainsKey(p) && OnFloor(p) && SameFloor(p, table) && Lozkowe.Species(p) != null).ToList();
+                var free = all.Where(p => p.Free && !p.Sleeping && !busy(p) && !errands.ContainsKey(p) && OnFloor(p) && SameFloor(p, table) && Atlas.Species(p) != null).ToList();
                 var a = free.OrderByDescending(p => Of(p).Hunger + mrnd.NextDouble() * 0.2).FirstOrDefault();
                 if (a != null)
                 {
@@ -421,7 +357,7 @@ namespace Owieczka
 
             foreach (var p in all)
             {
-                if (!p.Free || p.Sleeping || busy(p) || errands.ContainsKey(p) || !OnFloor(p) || Lozkowe.Species(p) == null) continue;
+                if (!p.Free || p.Sleeping || busy(p) || errands.ContainsKey(p) || !OnFloor(p) || Atlas.Species(p) == null) continue;
                 var t = Of(p);
                 // drzemka na kanapie w dzien (w nocy spia w domku)
                 if (sofa != null && t.Tired > 0.75 && !Night && sofa.HasFree && SameFloor(p, sofa) && Cd(p, "kanapa-drzemka", now, 60000))

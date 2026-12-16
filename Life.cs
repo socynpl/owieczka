@@ -464,6 +464,7 @@ namespace Owieczka
                 {
                     if (GoToSleepNearFriend(p, all, now)) continue;
                     if (GoToFavSpot(p, t, now)) continue;
+                    if (!MiejsceDoSnuWolne(p) && WolneMiejsceDoSnu(p, p.CX) >= 0) { ZasnijJesliWolno(p); continue; }     // najpierw odchodzi od balii czy spiacego
                     p.Doze();
                     if (p.Sleeping) { EmoteBubble.Show(p, "zzz"); Social.Log("zmeczony, zasypia: " + t.Name); }
                     else t.Tired = 0.5;      // zwierzak bez animacji snu - po prostu odpoczal
@@ -657,7 +658,7 @@ namespace Owieczka
                 foreach (var p in all)
                     if (p.Free && !busy(p) && !errands.ContainsKey(p) && rnd.Next(1000) < 6)
                     {
-                        p.Doze();
+                        ZasnijJesliWolno(p);
                         if (p.Sleeping) { EmoteBubble.Show(p, "zzz"); zNudow.Add(p); }
                     }
             }

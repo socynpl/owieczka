@@ -48,7 +48,9 @@ namespace Owieczka
         }
 
         public static void DrawHat(Bitmap b) { DrawHat(b, null); }
-        public static void DrawHat(Bitmap b, string kind)
+        public static void DrawHat(Bitmap b, string kind) { DrawHat(b, kind, 0); }
+        // refH > 0: wysokosc pola zwierzaka w pikselach obrazka (dla ciasno przycietych poz z arkuszy, ktore nie maja stalego pola klatki)
+        public static void DrawHat(Bitmap b, string kind, int refH)
         {
             int row = HatRow(kind);
             if (row >= 0 && !hatTried)
@@ -57,14 +59,14 @@ namespace Owieczka
                 try { using (var st = typeof(PetLook).Assembly.GetManifestResourceStream("czapki.png")) if (st != null) hatAtlas = new Bitmap(st); }
                 catch (Exception) { hatAtlas = null; }
             }
-            if (row >= 0 && hatAtlas != null && DrawHatArt(b, row)) return;
+            if (row >= 0 && hatAtlas != null && DrawHatArt(b, row, refH)) return;
             DrawHatVector(b);
         }
 
         // czapka z obrazka: czubek glowy i szerokosc glowy z kanalu alfa klatki, przod albo profil z symetrii sylwetki
-        static bool DrawHatArt(Bitmap b, int row)
+        static bool DrawHatArt(Bitmap b, int row, int refH)
         {
-            int w = b.Width, h = b.Height;
+            int w = b.Width, h = b.Height, fh = refH > 0 ? refH : h;
             if (w < 12 || h < 12) return false;
             var bd = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
             var px = new byte[bd.Stride * h];
@@ -76,7 +78,7 @@ namespace Owieczka
             for (int y = 0; y < h && top < 0; y++) { int n = 0; for (int x = 0; x < w; x++) if (solid(x, y)) n++; if (n >= 2) top = y; }
             if (top < 0 || top > h * 0.6) return true;           // brak glowy u gory (np. kulka) - bez czapki
             // glowa: najszerszy wiersz w pasie pod czubkiem
-            int y2 = Math.Min(h - 1, top + (int)(h * 0.28));
+            int y2 = Math.Min(h - 1, top + (int)(fh * 0.28));
             int hl = w, hr = -1;
             for (int y = top; y <= y2; y++)
             {
@@ -100,7 +102,7 @@ namespace Owieczka
             int iw = hatInfo[i, 0], ih = hatInfo[i, 1], ax = hatInfo[i, 2], ay = hatInfo[i, 3];
             double headW = hr - hl;
             double sc = headW * HatScale * (row == 2 ? 0.88 : 1.0) / iw;      // Bela: welna poszerza glowe
-            float by = top + (float)(h * HatDrop);
+            float by = top + (float)(fh * HatDrop);
             // czapka nie moze wyjsc ponad klatke: najpierw troche mniejsza, potem nizej
             if (by - ay * sc < 0)
             {

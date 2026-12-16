@@ -107,19 +107,27 @@ namespace Owieczka
             Personal(p, m, "pamiatka", m.T.Name, "", phrase);
             QueueSay(p, m, "pamiatka", 0.6, "rzecz", phrase, false);
             Social.Log("dusza: PAMIATKA " + m.T.Name + ": " + phrase);
+            // pamiatka nie lezy gdzie popadnie: zwierzak niesie ja w pyszczku do skrzyni (nie jest zwyklym zapasem do wydania)
+            KeepsakeTick(p, m);
         }
+        public const string PamiatkaPrefix = "pamiątka:";
 
-        readonly Dictionary<Mind, Keepsake> keepsakes = new Dictionary<Mind, Keepsake>();
-        void KeepsakeTick(Mind m)
+        // pamiatki leza w skrzyni, nie na ziemi (dawniej: Keepsake w ulubionym miejscu). KeepsakeWhy = "rzecz|skrzynia" po odlozeniu;
+        // dopoki nie odlozona (tez stare pamiatki z liczba = miejsce na ziemi), zwierzak przy okazji niesie ja w pyszczku do skrzyni
+        void KeepsakeTick(IPet p, Mind m)
         {
-            if (m.Keepsake == "" || !NeedsOn) return;
-            Keepsake k;
-            if (keepsakes.TryGetValue(m, out k) && !k.IsDisposed) return;
-            var f = m.KeepsakeWhy.Split('|'); int x;
-            if (f.Length < 2 || !int.TryParse(f[1], out x)) return;
-            if (keepsakes.ContainsKey(m)) return;                       // sprzatnieta przez czlowieka: wroci po ponownym uruchomieniu
-            k = new Keepsake(f[0], x, ScaleK);
-            keepsakes[m] = k; k.Start();
+            if (m.Keepsake == "" || !NeedsOn || !p.Alive || !p.Free || p.Sleeping) return;
+            var f = m.KeepsakeWhy.Split('|');
+            if (f.Length < 2 || f[1] == "skrzynia" || errands.ContainsKey(p) || carry.ContainsKey(p)) return;
+            var chest = Find<Chest>();
+            if (chest == null || !SameFloor(p, chest)) return;
+            carry[p] = PamiatkaPrefix + f[0]; GoTo(p, chest, Environment.TickCount);
+            Social.Log("niesie pamiatke do skrzyni: " + m.T.Name + " - " + f[0]);
+        }
+        public void PamiatkaOdlozona(IPet p)
+        {
+            var m = MindOf(p); if (m == null) return;
+            var f = m.KeepsakeWhy.Split('|'); if (f.Length > 0 && f[0] != "") m.KeepsakeWhy = f[0] + "|skrzynia";
         }
 
         // ------------------------------------------------- wlasne sposoby
@@ -183,7 +191,7 @@ namespace Owieczka
         void GoalTick(IPet p, Mind m, List<IPet> all, int now, Func<IPet, bool> busy)
         {
             var t = m.T;
-            if (m.Timers.Due("learn",now,10000)) { LearnWays(p, m, now); KeepsakeTick(m); }
+            if (m.Timers.Due("learn",now,10000)) { LearnWays(p, m, now); KeepsakeTick(p, m); }
             if (m.Dream == "sztuczka" && t.TrickSkill >= 0.9) DreamCameTrue(p, m);
             if (m.Dream == "" && (SoulNow - m.DreamSince).TotalDays >= 3 && m.DreamsDone.Count < DreamKeys.Length) { PickDream(m); if (m.Dream != "") QueueSay(p, m, "marzenie_mowi", 0.5, "marzenie", DreamText(m.Dream), false); }
             m.Goals.RemoveAll(g => (SoulNow - g.Created).TotalDays > 2 || g.Tries >= 3);
@@ -225,7 +233,7 @@ namespace Owieczka
             if (t.Tired > 0.85)
                 foreach (var r in m.Rituals) { string kind = r.Substring(4); if (Prop.All.Any(o => !o.IsDisposed && o.Kind == kind)) cands.Add(new Goal { Kind = "rytual", Target = kind, Weight = 0.8, Created = SoulNow }); }
             if (!string.IsNullOrEmpty(t.Trick) && !soulAway && IdleSeconds() < 60 && m.Warmth > 0.5 && t.Playful > 0.35 && rnd.Next(12) == 0) cands.Add(new Goal { Kind = "pokaz", Weight = 0.4 + t.Playful * 0.2, Created = SoulNow });
-            if (m.Keepsake != "" && rnd.Next(40) == 0) cands.Add(new Goal { Kind = "pamiatka", Weight = 0.3, Created = SoulNow });
+            if (m.Keepsake != "" && rnd.Next(40) == 0 && Find<Chest>() != null) cands.Add(new Goal { Kind = "pamiatka", Weight = 0.3, Created = SoulNow });
             // dobre miejsce: smutny, zestresowany albo po prostu z sentymentu wraca tam, gdzie bylo mu dobrze
             if (t.Happy < 0.5 || m.Stress > 0.5 || rnd.Next(15) == 0)
             {
@@ -324,7 +332,7 @@ namespace Owieczka
                 case "szukaj": case "pamiatka":
                 {
                     var wa = Screen.FromPoint(new Point(p.CX, p.Feet)).WorkingArea;
-                    if (g.Kind == "pamiatka") { var f = m.KeepsakeWhy.Split('|'); int x; return f.Length > 1 && int.TryParse(f[1], out x) ? x : int.MinValue; }
+                    if (g.Kind == "pamiatka") { var ch = Find<Chest>(); return ch != null && SameFloor(p, ch) ? ch.CX : int.MinValue; }     // pamiatka lezy w skrzyni
                     var parts = g.Target.Split('|'); double fs = parts.Length > 1 ? D(parts[1]) : -1;
                     return wa.Left + (int)((fs >= 0 ? fs : 0.5) * wa.Width);
                 }

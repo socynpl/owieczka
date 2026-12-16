@@ -394,7 +394,7 @@ namespace Owieczka
                     if (a.Sleeping != b.Sleeping)
                     {
                         IPet awake = a.Sleeping ? b : a;
-                        if (awake.Free && Ready(awake, now) && rnd.Next(100) < 3)
+                        if (awake.Free && Ready(awake, now) && rnd.Next(100) < 3 && Life.MiejsceDoSnuWolne(awake))   // obok, ale nie na spiacym
                         {
                             awake.Doze();
                             Rest(awake, now, 20000);

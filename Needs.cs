@@ -193,7 +193,7 @@ namespace Owieczka
             if (t.Hunger < 0.7 || !p.Free || busy(p)) return;
             var bowl = Find<Bowl>();
             if (bowl != null && bowl.Food > 0 && SameFloor(p, bowl)) { GoTo(p, bowl, now); return; }
-            foreach (var o in Prop.All) { var pl = o as Plant; if (pl != null && !pl.IsDisposed && pl.FoodFor(Lozkowe.Species(p)) && SameFloor(p, pl)) { GoTo(p, pl, now); return; } }      // jablko z wlasnej jablonki
+            foreach (var o in Prop.All) { var pl = o as Plant; if (pl != null && !pl.IsDisposed && pl.FoodFor(Atlas.Species(p)) && SameFloor(p, pl)) { GoTo(p, pl, now); return; } }      // jablko z wlasnej jablonki
             if (p.IsSheep && Cd(p, "skubie", now, 20000)) { p.Eat(); return; }                 // owca po prostu sie pasie
             if (IsFox(p) && stashes.ContainsKey(p)) return;                                    // lis idzie po zapas (SpeciesTick)
             if (Cd(p, "burczy", now, 45000))
@@ -549,7 +549,7 @@ namespace Owieczka
             EmoteBubble.Show(who, t.Tired > 0.45 ? "zzz" : "moon");
             if (t.Tired > 0.45 && rnd.Next(100) < 55)
             {
-                who.Doze();
+                if (!ZasnijJesliWolno(who)) return;
                 Social.Log("kolysanka uspila: " + t.Name);
             }
             else if (!who.Play("sit_front") && !who.Play("wait")) who.Play("look");     // slucha kolysanki na siedzaco
@@ -576,6 +576,88 @@ namespace Owieczka
         bool FavSongPlaying(Traits t) { return XmasMusic.Playing && !string.IsNullOrEmpty(t.FavSong) && XmasMusic.Title == t.FavSong; }
 
         // przed snem zwierzak idzie do swojego ulubionego miejsca (jesli jest na tym samym poziomie i niedaleko)
+        // ------------------------------------------------- miejsce do spania na ziemi: nie za balia, ogniskiem czy meblem i nie na innym spiacym
+        // (kocyk i domek sa do spania; pamiatka i list leza na ziemi i nie zaslaniaja)
+        static bool Przeszkoda(Prop o) { return !(o is Blanket || o is Hut || o is Keepsake || o is Envelope); }
+        public static bool MiejsceDoSnuWolne(IPet p, int x)
+        {
+            float hp = p.BodyWidth * 0.38f;
+            foreach (var o in Prop.All)
+                if (!o.IsDisposed && o.Visible && Przeszkoda(o) && SameFloor(p, o) && Math.Abs(o.CX - x) < hp + o.PixW * 0.4f) return false;
+            foreach (var q in World.Pets())
+            {
+                if (q == p || !q.Alive || !q.Sleeping || Math.Abs(q.Feet - p.Feet) > 6) continue;
+                var xq = q as XmlPet; if (xq != null && xq.Veil) continue;                     // w lozku, domku, na kanapie
+                if (Math.Abs(q.CX - x) < (hp + q.BodyWidth * 0.38f) * 0.85f) return false;      // obok siebie moga sie stykac, ale nie nachodzic
+            }
+            return true;
+        }
+        public static bool MiejsceDoSnuWolne(IPet p) { return MiejsceDoSnuWolne(p, p.CX); }
+        // najblizsze wolne miejsce do spania przy x na tym samym ekranie; -1 = brak
+        public static int WolneMiejsceDoSnu(IPet p, int x)
+        {
+            var wa = Screen.FromPoint(new Point(p.CX, Math.Max(0, p.Feet - 1))).WorkingArea;
+            int half = p.BodyWidth / 2;
+            for (int d = 0; d <= wa.Width; d += 6)
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    int c = x + s * d;
+                    if (c < wa.Left + half || c > wa.Right - half) continue;
+                    if (MiejsceDoSnuWolne(p, c)) return c;
+                    if (d == 0) break;
+                }
+            return -1;
+        }
+        // idzie do wolnego miejsca i zasypia, gdy tylko pod nim jest wolno (nie przechodzi dalej niz trzeba)
+        static readonly HashSet<IPet> szukaSnu = new HashSet<IPet>();
+        static void IdzSpacObok(IPet p, int c)
+        {
+            szukaSnu.Add(p);
+            p.WalkTowards(Math.Sign(c - p.CX));
+            Social.Log("szuka miejsca do spania: " + Life.Kind(p));
+            int left = 48; var tm = new Timer { Interval = 250 };
+            tm.Tick += (s, e) =>
+            {
+                bool stop = --left <= 0 || !p.Alive || p.Sleeping || p.Dragged || !p.Free;
+                if (!stop && MiejsceDoSnuWolne(p)) { stop = true; p.Doze(); if (p.Sleeping) { EmoteBubble.Show(p, "zzz"); Social.Log("zasypia w wolnym miejscu: " + Life.Kind(p)); } }
+                if (stop) { tm.Stop(); tm.Dispose(); szukaSnu.Remove(p); }
+            };
+            tm.Start();
+        }
+
+        // zasypia, jesli miejsce jest wolne; jesli nie, odchodzi kawalek w strone wolnego miejsca (zasnie przy nastepnej okazji)
+        public static bool ZasnijJesliWolno(IPet p)
+        {
+            if (!MiejsceDoSnuWolne(p))
+            {
+                int c = WolneMiejsceDoSnu(p, p.CX);
+                if (c >= 0) { if (p.Free && !szukaSnu.Contains(p)) IdzSpacObok(p, c); return false; }   // zajety: sprobuje pozniej
+            }
+            p.Doze();
+            return p.Sleeping;
+        }
+
+        // test (--sen-test): zmeczony zwierzak przy balii i drugi tuz przy spiacym - gdzie zasypiaja
+        public void TestSnu(List<IPet> all)
+        {
+            var ps = all.Where(x => x is XmlPet && Atlas.Species(x) != null).Take(2).ToList(); if (ps.Count < 2) return;
+            var wa = Screen.FromPoint(new Point(ps[0].CX, ps[0].Feet)).WorkingArea;
+            int cx = wa.Left + wa.Width / 2;
+            var tub = PlaceProp("balia", cx);
+            ((XmlPet)ps[0]).TestPlace(cx); ((XmlPet)ps[1]).TestPlace(cx + 600);
+            Social.Log("SEN-TEST balia " + cx + ", " + Of(ps[0]).Name + " stoi przy niej, wolne=" + MiejsceDoSnuWolne(ps[0]));
+            int n = 0; Timer tm = new Timer { Interval = 1500 };
+            tm.Tick += (s, e) =>
+            {
+                n++;
+                var a = ps[0]; var b = ps[1];
+                if (!a.Sleeping) { ZasnijJesliWolno(a); if (a.Sleeping) { Social.Log("SEN-TEST " + Of(a).Name + " zasnal x " + a.CX + " (balia " + cx + "), wolne=" + MiejsceDoSnuWolne(a)); ((XmlPet)b).TestPlace(a.CX + 10); } }
+                else if (!b.Sleeping) { ZasnijJesliWolno(b); if (b.Sleeping) Social.Log("SEN-TEST " + Of(b).Name + " zasnal x " + b.CX + " obok " + a.CX + " (odstep " + Math.Abs(a.CX - b.CX) + ", szerokosc " + b.BodyWidth + "), wolne=" + MiejsceDoSnuWolne(b)); }
+                if ((a.Sleeping && b.Sleeping) || n > 40) { tm.Stop(); Social.Log("SEN-TEST koniec: " + a.Sleeping + "/" + b.Sleeping); }
+            };
+            tm.Start();
+        }
+
         bool GoToFavSpot(IPet p, Traits t, int now)
         {
             if (t.FavSpot < 0) return false;
@@ -586,6 +668,7 @@ namespace Owieczka
             if (home != null && home.Done && SameFloor(p, home)) target = home.CX;                 // najlepiej spi sie we wlasnym domku
             else if (bunk != null) target = bunk.BedCX;   // potem wolne lozko (zasypia przy nim i lozko go bierze)
             else if (bed != null && bed.FreeFor(p) && SameFloor(p, bed)) { target = bed.CX; bed.Reserve(p); }   // wolny kocyk jest lepszy niz gola ziemia (tylko dla jednego)
+            else { int w = WolneMiejsceDoSnu(p, target); if (w >= 0) target = w; }                // ulubione miejsce, ale nie za balia ani na kims
             int dx = target - p.CX;
             int near = home != null && home.Done && target == home.CX ? Math.Max(4, Math.Min(40, home.DoorHalf - 6)) : 40;    // do domku wchodzi w drzwi
             int until;

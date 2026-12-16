@@ -925,8 +925,10 @@ namespace Owieczka
             {
                 string item;
                 if (!carry.TryGetValue(p, out item)) return true;
-                carry.Remove(p); Give(item, 1);
+                carry.Remove(p);
                 chest.Flash = 6; chest.Redraw(); Dzwieki.Play("skrzynia");
+                if (item.StartsWith(PamiatkaPrefix)) { PamiatkaOdlozona(p); EmoteBubble.Show(p, "heart"); Social.Log("odklada pamiatke do skrzyni: " + t.Name + " - " + item.Substring(PamiatkaPrefix.Length)); return true; }
+                Give(item, 1);
                 Social.Log("wklada do skrzyni: " + t.Name + " - " + item + " (razem " + Have(item) + ")");
             }
             else if (hut != null)
@@ -1039,7 +1041,7 @@ namespace Owieczka
             RoslinyTick(all, now, busy);
             WoreczkiTick(all, now, busy);
             // niesione rzeczy, ktore nie dotarly do skrzyni, i tak nie przepadaja
-            foreach (var kv in carry.ToList()) if (!errands.ContainsKey(kv.Key) || !kv.Key.Alive) { carry.Remove(kv.Key); Give(kv.Value, 1); }
+            foreach (var kv in carry.ToList()) if (!errands.ContainsKey(kv.Key) || !kv.Key.Alive) { carry.Remove(kv.Key); if (!kv.Value.StartsWith(PamiatkaPrefix)) Give(kv.Value, 1); }
 
             // kopanie: z ciekawosci co kilka minut, a gdy brakuje materialu - od razu
             foreach (var p in all)
