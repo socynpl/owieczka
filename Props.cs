@@ -49,6 +49,7 @@ namespace Owieczka
             timer.Tick += (s, e) => { frame++; Step(); if (Animated) Redraw(); };
             All.Add(this);
             FormClosed += (s, e) => { timer.Stop(); All.Remove(this); };
+            Disposed += (s, e) => { timer.Stop(); All.Remove(this); };       // przedmiot nigdy nie pokazany (np. do zdjec) nie dostaje FormClosed
         }
 
         protected void MoveTo(int cx, int y)
@@ -212,10 +213,26 @@ namespace Owieczka
             using (var b = new SolidBrush(c)) g.FillPolygon(b, pts);
         }
 
+        static readonly Dictionary<string, string> RemoveNames = new Dictionary<string, string>
+        {
+            { "miska", "miskę z karmą" }, { "woda", "miskę z wodą" }, { "kocyk", "kocyk" }, { "ognisko", "ognisko" }, { "balia", "balię" },
+            { "choinka", "choinkę" }, { "domek", "domek" }, { "skrzynia", "skrzynię na skarby" }, { "lozko", "łóżko piętrowe" }, { "lozko1", "łóżko" }, { "lozko3", "łóżko trzypiętrowe" },
+            { "krzeslo", "krzesło" }, { "stol", "stół z krzesłami" }, { "kanapa", "kanapę" }, { "roślina", "roślinkę" }
+        };
+
+        // pytanie przed usunieciem przedmiotu (prawy przycisk albo odznaczenie w menu)
+        public bool ConfirmRemove()
+        {
+            string n; if (!RemoveNames.TryGetValue(Kind, out n)) n = Kind;
+            var plant = this as Plant;
+            string extra = plant != null && plant.Growth > 0 ? " Rosła już od jakiegoś czasu i zniknie na zawsze." : "";
+            return MessageBox.Show(this, "Czy na pewno chcesz usunąć " + n + "?" + extra, "Owieczka", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        }
+
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
-            if (e.Button == MouseButtons.Right) { Social.Log("sprzatnieto: " + Kind); Close(); return; }
+            if (e.Button == MouseButtons.Right) { if (ConfirmRemove()) { Social.Log("sprzatnieto: " + Kind); Close(); } return; }
             if (e.Button != MouseButtons.Left) return;
             down = true; moved = false; downAt = Cursor.Position; grabX = downAt.X - CX;
         }
@@ -555,6 +572,7 @@ namespace Owieczka
         public double Fuel = 100;            // 0..100; pelne pali sie ok. 8 minut
         public bool Burning { get { return Fuel > 0; } }
         const int GW = 46, GH = 56;
+        const float Ground = 1f;             // obnizenie rysunkowego ogniska (jednostki 1x), zeby kamienie dotykaly ziemi
         readonly int[] heat = new int[GW * GH];
         readonly int[] pix = new int[GW * GH];
         readonly Bitmap flame = new Bitmap(GW, GH, PixelFormat.Format32bppArgb);
@@ -563,8 +581,8 @@ namespace Owieczka
         static readonly int[] Pal = MakePal();
 
         public Fire(int cx, int k) : base("ognisko", cx, 60, 44, k) { }
-        public static int Style = 1;                                   // 0: oryginalne, 1: nowe drewno i kamienie + plomien liczony, 2: cale rysunkowe
-        public static readonly string[] StyleNames = { "Oryginalne (rysowane drewno i płomień liczony)", "Nowe drewno i kamienie, płomień liczony jak prawdziwy ogień", "Całe rysunkowe (także płomień i dym)" };
+        public static int Style = 3;                                   // 0: oryginalne, 1: nowe drewno i kamienie + plomien liczony, 2: cale rysunkowe, 3: nowe kamienie + stare polana + plomien liczony
+        public static readonly string[] StyleNames = { "Oryginalne (rysowane drewno i płomień liczony)", "Nowe drewno i kamienie, płomień liczony jak prawdziwy ogień", "Całe rysunkowe (także płomień i dym)", "Nowe kamienie, stare polana i płomień liczony" };
         public override int State { get { return (int)Fuel; } set { Fuel = Math.Max(0, Math.Min(100, value)); } }
         protected override bool Animated { get { return true; } }
         protected override bool Smooth { get { return true; } }
@@ -640,6 +658,8 @@ namespace Owieczka
         {
             bool on = Burning;
             g.TranslateTransform(15, 4);          // okno jest szersze niz ognisko, zeby poswiata miala gdzie zgasnac
+            // rysunkowe kamienie maja u dolu prawie przezroczysty margines: bez obnizenia ognisko wisi nad ziemia
+            if (Style != 0 && Przedmioty.Has("ogien-zar")) g.TranslateTransform(0, Ground);
             float flick = on ? 0.85f + 0.15f * (float)Math.Sin(frame * 0.9) * (float)r.NextDouble() : 0;
             // poswiata na ziemi i w powietrzu
             if (on)
@@ -677,8 +697,14 @@ namespace Owieczka
             }
             var mixField = new RectangleF(0, 10, 30, 30);
             string mixBase = !on ? "ogien-zar" : Fuel > 55 ? "ogien-swieze-polano" : "ogien-nadpalone-polano";
+            bool stones = Style == 3 && Przedmioty.Has("ogien-zar");     // nowe kamienie (z grafiki zaru) pod rysowanymi polanami
+            float ly = stones ? -3.5f : 0;                                // polana leza wtedy na kamieniach, nie miedzy nimi
             if (mix) Przedmioty.Draw(g, mixBase, mixField);          // nowe polana i kamienie pod plomieniem
-            else Log(g, 15, 34, 20, -8, !on);                 // tylne polano
+            else
+            {
+                if (stones) Przedmioty.Draw(g, "ogien-zar", mixField);
+                Log(g, 15, 34 + ly, 20, -8, !on);                 // tylne polano
+            }
             if (on)
             {
                 // wygladzenie: kazdy punkt bierze srednia z sasiadow, wiec plomien jest zwarty, a nie ziarnisty
@@ -714,17 +740,25 @@ namespace Owieczka
                 g.Restore(mst);
                 goto iskry;
             }
-            Log(g, 11, 35.5f, 19, 14, !on);              // przednie polana na krzyz
-            Log(g, 19, 35.5f, 19, -15, !on);
+            Log(g, 11, 35.5f + ly, 19, 14, !on);              // przednie polana na krzyz
+            Log(g, 19, 35.5f + ly, 19, -15, !on);
             // zar na polanach
             if (on)
                 for (int i = 0; i < 7; i++)
                     using (var em = new SolidBrush(Color.FromArgb(120 + r.Next(120), 255, 120 + r.Next(90), 20)))
-                        g.FillEllipse(em, 6 + i * 2.7f + (i % 2), 33.2f + (i * 5 % 3) * 0.8f, 1.6f, 0.9f);
+                        g.FillEllipse(em, 6 + i * 2.7f + (i % 2), 33.2f + ly + (i * 5 % 3) * 0.8f, 1.6f, 0.9f);
             else
                 for (int i = 0; i < 4; i++)
                     using (var em = new SolidBrush(Color.FromArgb(60 + (int)(40 * Math.Sin(frame * 0.05 + i)), 220, 60, 20)))
-                        g.FillEllipse(em, 9 + i * 3.5f, 34.5f, 1.4f, 0.8f);
+                        g.FillEllipse(em, 9 + i * 3.5f, 34.5f + ly, 1.4f, 0.8f);
+            if (stones)
+            {
+                var kst = g.Save();
+                g.SetClip(new RectangleF(0, 10 + 23f, 30, 8));
+                Przedmioty.Draw(g, "ogien-zar", mixField);   // przedni rzad nowych kamieni przed polanami
+                g.Restore(kst);
+                goto iskry;
+            }
             // kamienie wokol
             float[] sx2 = { 1, 6, 12.5f, 19, 24.5f };
             float[] sw = { 5.5f, 6.5f, 6, 6, 5 };
@@ -1218,7 +1252,7 @@ namespace Owieczka
         // kto zaspokaja potrzebe: true = zwierzaki same, false = potrzebna pomoc czlowieka
         public const int NHunger = 0, NBored = 1, NCold = 2, NDirty = 3;
         public static readonly bool[] SelfCare = { true, true, true, true };
-        public static readonly string[] PropKinds = { "miska", "kocyk", "ognisko", "balia", "choinka", "domek", "skrzynia", "woda", "lozko", "krzeslo", "stol", "kanapa" };
+        public static readonly string[] PropKinds = { "miska", "kocyk", "ognisko", "balia", "choinka", "domek", "skrzynia", "woda", "lozko", "krzeslo", "stol", "kanapa", "lozko1", "lozko3" };
 
         class Errand { public Prop Target; public int Until; public int Sign; public bool Run; public int TurnAt; }
         readonly Dictionary<IPet, Errand> errands = new Dictionary<IPet, Errand>();
@@ -1244,6 +1278,8 @@ namespace Owieczka
                 case "bączek": p = new SpinTop(cx, ScaleK); break;
                 case "woda": p = new WaterBowl(cx, ScaleK); break;
                 case "lozko": p = new Bunk(cx, ScaleK); break;
+                case "lozko1": p = new Bunk(cx, ScaleK, 1); break;
+                case "lozko3": p = new Bunk(cx, ScaleK, 3); break;
                 case "krzeslo": p = new Krzeslo(cx, ScaleK); break;
                 case "stol": p = new Stol(cx, ScaleK); break;
                 case "kanapa": p = new Kanapa(cx, ScaleK); break;
@@ -1258,7 +1294,7 @@ namespace Owieczka
         public void ToggleProp(string kind)
         {
             var old = Prop.All.FirstOrDefault(p => p.Kind == kind && !p.IsDisposed);
-            if (old != null) { old.Close(); return; }
+            if (old != null) { if (old.ConfirmRemove()) old.Close(); return; }
             PlaceProp(kind, Cursor.Position.X);
         }
 
@@ -1397,7 +1433,7 @@ namespace Owieczka
                     int cx, st;
                     if (!int.TryParse(f[2], out cx) || !int.TryParse(f[3], out st) || (f[1] != "roślina" && HasProp(f[1]))) continue;
                     var p = PlaceProp(f[1], cx);
-                    if (p != null) { p.State = st; p.Redraw(); }
+                    if (p != null) { p.State = st; if (p is Plant && f.Length > 4) ((Plant)p).Extra = f[4]; p.Redraw(); }
                 }
                 pendingProps.Clear();
             }
@@ -1447,7 +1483,9 @@ namespace Owieczka
         IEnumerable<string> PropLines()
         {
             foreach (var p in Prop.All)
-                if (!p.IsDisposed && p.Persist) yield return "prop\t" + p.Kind + "\t" + p.CX + "\t" + p.State;
+                if (!p.IsDisposed && p.Persist) yield return "prop\t" + p.Kind + "\t" + p.CX + "\t" + p.State + (p is Plant ? "\t" + ((Plant)p).Extra : "");
+            foreach (var d in SavePots()) yield return d;
+            foreach (var d in SaveWoreczki()) yield return d;
             foreach (var f in pendingProps) yield return string.Join("\t", f);      // jeszcze nie postawione: nie gubic przy zapisie
         }
 

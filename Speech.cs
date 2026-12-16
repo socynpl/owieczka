@@ -262,6 +262,9 @@ namespace Owieczka
         static readonly HashSet<string> symmetric = new HashSet<string> { "spotkanie", "przytulenie", "klotnia", "berek", "zgoda", "przyjazn" };
 
         // zdanie o zdarzeniu z perspektywy tego zwierzaka (czas przeszly, mala litera)
+        static readonly Dictionary<string, string> FindAcc = new Dictionary<string, string>
+            { { "patyk", "patyk" }, { "kamień", "kamień" }, { "moneta", "monetę" }, { "kość", "kość" }, { "nasiono", "nasiono" }, { "kryształ", "kryształ" }, { "wełna", "wełnę" } };
+
         public string PhraseOf(Mind m, Episode ep)
         {
             var info = TypeInfo(ep.Type);
@@ -279,8 +282,13 @@ namespace Owieczka
             }
             else { s = info.Me ?? ""; other = ep.Whom; }
             s = Resolve(m, s, other);
+            if (ep.Type == "znalezisko")
+            {
+                string acc;                                     // co dokladnie wykopal, zamiast "cos"
+                if (FindAcc.TryGetValue(ep.Extra ?? "", out acc)) s = s.Replace("coś z ziemi", acc + " z ziemi");
+            }
             if (ep.Extra == "cały dzień") s = "cały dzień " + s;
-            else if (ep.Where.StartsWith("przy ") && !s.Contains(ep.Where.Substring(5, Math.Min(4, ep.Where.Length - 5))) && ep.Type != "marzenie" && rnd.Next(3) == 0) s += " " + ep.Where;
+            else if (ep.Where.StartsWith("przy ") && !s.Contains(ep.Where.Substring(5, Math.Min(3, ep.Where.Length - 5))) && ep.Type != "marzenie" && rnd.Next(3) == 0) s += " " + ep.Where;
             return s;
         }
 

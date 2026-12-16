@@ -100,6 +100,8 @@ namespace Owieczka
             // ---- przedmioty na pulpicie
             Try("woda", () => { for (int s = 0; s <= WaterBowl.Full; s++) { var p = new WaterBowl(0, K); p.State = s; Add("przedmioty", "miska z wodą " + s, s == 0 ? "pusta" : "woda " + s + "/" + WaterBowl.Full, p.Snapshot()); Close(p); } });
             Try("lozko", () => { var p = new Bunk(0, K); Add("przedmioty", "łóżko piętrowe", "puste", p.Snapshot()); Close(p); });
+            Try("lozko1", () => { var p = new Bunk(0, K, 1); Add("przedmioty", "łóżko", "puste", p.Snapshot()); Close(p); });
+            Try("lozko3", () => { var p = new Bunk(0, K, 3); Add("przedmioty", "łóżko trzypiętrowe", "puste", p.Snapshot()); Close(p); });
             Try("miska", () => { for (int s = 0; s <= Bowl.Full; s++) { var p = new Bowl(0, K); p.State = s; Add("przedmioty", "miska " + s, s == 0 ? "pusta" : "jedzenie " + s + "/" + Bowl.Full, p.Snapshot()); Close(p); } });
             Try("balia", () => { for (int s = 0; s <= Tub.Full; s++) { var p = new Tub(0, K); p.State = s; Add("przedmioty", "balia " + s, s == 0 ? "pusta" : "woda " + s + "/" + Tub.Full, p.Snapshot()); Close(p); } });
             Try("kocyk", () => { var p = new Blanket(0, K); Add("przedmioty", "kocyk", "", p.Snapshot()); Close(p); });
@@ -110,6 +112,28 @@ namespace Owieczka
                     var p = new Fire(0, K); p.State = f;
                     Add("przedmioty", "ognisko " + f, f == 0 ? "wygasłe" : "opał " + f + "%", PropFrames(p, f == 0 ? 1 : 10, f == 0 ? 0 : 3), 120); Close(p);
                 }
+            });
+            // klatki do GIF-ow: kazdy styl ogniska x opal 100 / 40 / 0, krok co klatke jak w grze (60 ms)
+            Try("ognisko-gif", () =>
+            {
+                int old = Fire.Style;
+                string gd = Path.Combine(dir, "ognisko-gif"); Directory.CreateDirectory(gd);
+                for (int st = 0; st < Fire.StyleNames.Length; st++)
+                    foreach (int f in new[] { 100, 40, 0 })
+                    {
+                        Fire.Style = st;
+                        var p = new Fire(0, K); p.State = f;
+                        for (int i = 0; i < 60; i++) { Set(p, "frame", i); Call(p, "Step"); }
+                        int n = f == 0 ? 84 : 48;
+                        for (int i = 0; i < n; i++)
+                        {
+                            Set(p, "frame", 60 + i); Call(p, "Step");
+                            if (f > 0) p.State = f;
+                            using (var b = p.Snapshot()) b.Save(Path.Combine(gd, "s" + st + "-f" + f + "-" + i.ToString("000") + ".png"), ImageFormat.Png);
+                        }
+                        Close(p);
+                    }
+                Fire.Style = old;
             });
             Try("choinka", () =>
             {

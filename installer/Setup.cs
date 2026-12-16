@@ -186,7 +186,7 @@ namespace OwieczkaSetup
             if (Same(from, to)) return;
             if (File.Exists(SafeFile(from,"owieczka-pamiec.txt.pending")) || File.Exists(SafeFile(to,"owieczka-pamiec.txt.pending")))
                 throw new IOException("Dokończ odzyskiwanie profilu w Owieczce przed migracją.");
-            var files = new[] { "owieczka-pamiec.txt", "owieczka-dusze.txt", "owieczka-dzienniki.txt", "owieczka-pamiec.txt.sha256" };
+            var files = new[] { "owieczka-pamiec.txt", "owieczka-dusze.txt", "owieczka-dzienniki.txt", "owieczka-pamiec.txt.sha256", "owieczka-wypowiedzi.txt" };
             if (files.Any(n => File.Exists(SafeFile(to,n)))) throw new IOException("W miejscu docelowym istnieje już profil.");
             if (!File.Exists(SafeFile(from,files[0]))) throw new IOException("Brak pamięci źródłowej.");
             var stage = SafeFile(to, ".profil-" + Guid.NewGuid().ToString("N"));

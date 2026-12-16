@@ -168,6 +168,13 @@ namespace Owieczka
             if (isn >= 0 && isn + 1 < args.Length) { int sl; if (int.TryParse(args[isn + 1], out sl)) SnowOverlay.Level = sl; }
             if (SnowOverlay.Level > 0) SnowOverlay.Set(SnowOverlay.Level);
             Life.TrayNote += s => { try { tray.ShowBalloonTip(4000, "Owieczka", s, ToolTipIcon.None); } catch (Exception) { } };
+            PelnyEkran.Start();
+            if (Array.IndexOf(args, "--pelny-test") >= 0)
+            {
+                var pt = new Timer { Interval = 20000 };
+                pt.Tick += (s3, e3) => { pt.Stop(); PelnyEkran.TestUntil = Environment.TickCount + 10000; Social.Log("PELNY-TEST start, wlaczone " + PelnyEkran.On); };
+                pt.Start();
+            }
             Aktualizacje.Start(this, Hidden || Life.IsDiagnostic(args) || Array.IndexOf(args, "--cicho") >= 0);   // testy nie lacza sie z siecia
             if (Array.IndexOf(args, "--aktualizacje-test") >= 0) Aktualizacje.Test();
             if (Array.IndexOf(args, "--animacje-log") >= 0) XmlPet.AnimLog = true;
@@ -472,6 +479,29 @@ namespace Owieczka
                 tt.Start();
             }
             if (Array.IndexOf(args, "--n2-test") >= 0) { var pt1 = new Timer { Interval = 4000 }; pt1.Tick += (s1, e1) => { pt1.Stop(); social.Life.TestN2(); }; pt1.Start(); }
+            if (Array.IndexOf(args, "--kolejnosc-test") >= 0)
+            {
+                int kq = 0; var kti = new Timer { Interval = 1000 };
+                kti.Tick += (sk, ek) => { social.Life.KolejnoscProbka(); if (++kq % 30 == 0) social.Life.KolejnoscRaport(); };
+                kti.Start();
+            }
+            if (Array.IndexOf(args, "--imie-test") >= 0) { var it = new Timer { Interval = 30000 }; it.Tick += (s7, e7) => { it.Stop(); var lp = LivePets(); if (lp.Count < 2) return; var a7 = lp[0] as XmlPet; if (a7 == null) return; string o7 = social.Life.Of(a7).Name; Social.Log("IMIE-TEST podpowiedz: " + PetTip(a7).Replace("\n", " / ")); Social.Log("IMIE-TEST puste: " + social.Life.RenamePet(a7, "  ")); Social.Log("IMIE-TEST zajete: " + social.Life.RenamePet(a7, social.Life.Of(lp[1]).Name)); Social.Log("IMIE-TEST zmiana: " + (social.Life.RenamePet(a7, "Nowe|Imię\t") ?? "ok") + " -> " + social.Life.Of(a7).Name + ", podpowiedz: " + PetTip(a7).Replace("\n", " / ")); SaveNow(); }; it.Start(); }
+            if (Array.IndexOf(args, "--rosliny-test") >= 0) { var rt = new Timer { Interval = 6000 }; rt.Tick += (s6, e6) => { rt.Stop(); social.Life.TestRosliny(new List<IPet>(LivePets())); }; rt.Start(); }
+            if (Array.IndexOf(args, "--ustaw-test") >= 0)
+            {
+                var ut = new Timer { Interval = 8000 };
+                ut.Tick += (s7, e7) => { ut.Stop(); var lp = new List<IPet>(LivePets()); social.Life.UstawTest(lp); SaveNow(); Social.Log("STAN-PRZED " + social.Life.StanTest(lp)); };
+                ut.Start();
+            }
+            if (Array.IndexOf(args, "--stan-test") >= 0)
+            {
+                var st2 = new Timer { Interval = 35000 };
+                st2.Tick += (s8, e8) => { st2.Stop(); Social.Log("STAN-PO " + social.Life.StanTest(new List<IPet>(LivePets()))); };
+                st2.Start();
+            }
+            if (Array.IndexOf(args, "--woreczki-test") >= 0) { var wzt = new Timer { Interval = 6000 }; wzt.Tick += (s4, e4) => { wzt.Stop(); social.Life.TestWoreczki(new List<IPet>(LivePets())); }; wzt.Start(); }
+            if (Array.IndexOf(args, "--lozka-test") >= 0) { var lzt = new Timer { Interval = 6000 }; lzt.Tick += (s5, e5) => { lzt.Stop(); social.Life.TestLozka(new List<IPet>(LivePets())); }; lzt.Start(); }
+            if (Array.IndexOf(args, "--listy-test") >= 0) { var lt0 = Life.SoulNow; var lt = new Timer { Interval = 240000 }; lt.Tick += (s8, e8) => { lt.Stop(); social.Life.TestLetters(new List<IPet>(LivePets()), lt0); }; lt.Start(); }      // test listow: 4 min zycia, potem przeglad tematow
             if (Array.IndexOf(args, "--meble-test") >= 0) { var pt9 = new Timer { Interval = 4000 }; pt9.Tick += (s9, e9) => { pt9.Stop(); social.Life.TestMeble(); }; pt9.Start(); }
             if (Array.IndexOf(args, "--paczki-test") >= 0) { var pt0 = new Timer { Interval = 4000 }; pt0.Tick += (s0, e0) => { pt0.Stop(); social.Life.TestPaczki(); }; pt0.Start(); }
             int kt = Array.IndexOf(args, "--kocyk-test");
@@ -584,6 +614,7 @@ namespace Owieczka
 
         static string KindOf(IPet p) { var xp = p as XmlPet; return xp != null ? xp.Def.DisplayName : "Owieczka"; }
 
+        public List<string> NamesOf(string kind) { var l = new List<string>(); foreach (var p in LivePets()) if (KindOf(p) == kind) l.Add(social.Life.Of(p).Name); return l; }
         public int CountOf(string kind) { int n = 0; foreach (var p in LivePets()) if (KindOf(p) == kind) n++; return n; }
 
         public void RemoveOne(string kind)
@@ -765,7 +796,7 @@ namespace Owieczka
         ToolStripMenuItem ThingsMenu()
         {
             var things = new ToolStripMenuItem("Rzeczy dla zwierzaków");
-            string[] thingNames = { "Miska z karmą", "Kocyk", "Ognisko", "Balia z wodą", "Choinka do ubrania", "Domek do zbudowania", "Skrzynia na skarby", "Miska z wodą", "Łóżko piętrowe", "Krzesło", "Stół z krzesłami", "Kanapa" };
+            string[] thingNames = { "Miska z karmą", "Kocyk", "Ognisko", "Balia z wodą", "Choinka do ubrania", "Domek do zbudowania", "Skrzynia na skarby", "Miska z wodą", "Łóżko piętrowe", "Krzesło", "Stół z krzesłami", "Kanapa", "Łóżko", "Łóżko trzypiętrowe" };
             for (int i = 0; i < thingNames.Length; i++)
             {
                 string kind = Life.PropKinds[i];
@@ -884,6 +915,7 @@ namespace Owieczka
             // --- zachowanie
             var beh = new ToolStripMenuItem("Zachowanie");
             var ledges = new ToolStripMenuItem("Po czym chodzą");
+            beh.DropDownItems.Add(new ToolStripMenuItem("Chowaj zwierzaki i wycisz przy grze na pełnym ekranie", null, (s, e) => { PelnyEkran.Set(!PelnyEkran.On); save(); }) { Checked = PelnyEkran.On });
             ledges.DropDownItems.Add(new ToolStripMenuItem("Pasek zadań i dół ekranu (zawsze)") { Checked = true, Enabled = false });
             ledges.DropDownItems.Add(new ToolStripMenuItem("Okna (górne krawędzie)", null, (s, e) => { LedgeMap.UseWindows = !LedgeMap.UseWindows; save(); }) { Checked = LedgeMap.UseWindows });
             ledges.DropDownItems.Add(new ToolStripMenuItem("Elementy programów (przyciski, paski, panele)", null, (s, e) => { LedgeMap.UseElements = !LedgeMap.UseElements; save(); }) { Checked = LedgeMap.UseElements });
@@ -1158,6 +1190,35 @@ namespace Owieczka
         }
 
         // Menu zwierzaka budowane od nowa przy kazdym otwarciu (dusza, rzeczy i stan sterownikow zawsze aktualne).
+        // podpowiedz po najechaniu myszka na zwierzaka
+        public string PetTip(XmlPet p)
+        {
+            if (social == null || !p.Alive) return null;
+            string w = social.Life.WoreczekOpis(p);
+            return social.Life.Of(p).Name + (w != null ? "\n" + w : "") + "\nPrawy przycisk: zmień imię";
+        }
+
+        void RenamePet(XmlPet p)
+        {
+            string old = social.Life.Of(p).Name;
+            using (var f = new Form { Text = "Zmień imię", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, StartPosition = FormStartPosition.CenterScreen, TopMost = true, ShowInTaskbar = false, Font = MenuFont(), AutoScaleMode = AutoScaleMode.Dpi })
+            {
+                var lab = new Label { Text = "Nowe imię dla: " + old, AutoSize = true, Left = 12, Top = 12 };
+                var box = new TextBox { Text = old, Left = 12, Top = 40, Width = 260, MaxLength = 20 };
+                var ok = new Button { Text = "Zmień", DialogResult = DialogResult.OK, Left = 116, Top = 76, Width = 75 };
+                var no = new Button { Text = "Anuluj", DialogResult = DialogResult.Cancel, Left = 197, Top = 76, Width = 75 };
+                f.Controls.AddRange(new Control[] { lab, box, ok, no });
+                f.AcceptButton = ok; f.CancelButton = no; f.ClientSize = new Size(284, 112);
+                box.SelectAll();
+                while (f.ShowDialog() == DialogResult.OK)
+                {
+                    string err = social.Life.RenamePet(p, box.Text);
+                    if (err == null) { SaveNow(); break; }
+                    MessageBox.Show(f, err, "Zmień imię", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            }
+        }
+
         public ContextMenuStrip BuildPetMenu(XmlPet p, bool teraz = true)
         {
             var m = new ContextMenuStrip();
@@ -1208,6 +1269,29 @@ namespace Owieczka
             more.DropDownItems.Add("Informacje o pliku", null, (s, e) =>
                 MessageBox.Show(p.Def.InfoText(), p.Def.DisplayName, MessageBoxButtons.OK, MessageBoxIcon.Information));
             m.Items.Add(more);
+            m.Items.Add("Zmień imię…", null, (s, e) => RenamePet(p));
+            var wor = social.Life.Woreczek(p);
+            if (wor != null)
+            {
+                var wi = new ToolStripMenuItem(social.Life.WoreczekOpis(p));
+                if (wor.Count > 0) wi.DropDownItems.Add("Przełóż do skrzyni", null, (s, e) => { social.Life.WoreczekDoSkrzyni(p); SaveNow(); });
+                else wi.Enabled = false;
+                m.Items.Add(wi);
+            }
+            string potTxt = social.Life.PotMenuText(p);
+            if (potTxt != null) m.Items.Add(potTxt, null, (s, e) => { social.Life.PotMenuAction(p); SaveNow(); });
+            int pk, po;
+            if (social.Life.PotLook(p, out pk, out po))
+            {
+                var look = new ToolStripMenuItem("Wygląd doniczki");
+                var kol = new ToolStripMenuItem("Kolor");
+                for (int i = 0; i < Plant.Kolory.Length; i++) { int ii = i; kol.DropDownItems.Add(new ToolStripMenuItem(Plant.KoloryNazwy[i], null, (s, e) => { social.Life.SetPotLook(p, ii, -2); SaveNow(); }) { Checked = pk == i }); }
+                var ozd = new ToolStripMenuItem("Ozdoba");
+                ozd.DropDownItems.Add(new ToolStripMenuItem("bez ozdoby", null, (s, e) => { social.Life.SetPotLook(p, -1, -1); SaveNow(); }) { Checked = po == -1 });
+                for (int i = 0; i < Plant.Ozdoby.Length; i++) { int ii = i; ozd.DropDownItems.Add(new ToolStripMenuItem(Plant.OzdobyNazwy[i], null, (s, e) => { social.Life.SetPotLook(p, -1, ii); SaveNow(); }) { Checked = po == i }); }
+                look.DropDownItems.Add(kol); look.DropDownItems.Add(ozd);
+                m.Items.Add(look);
+            }
             m.Items.Add("Usuń tego zwierzaka…", null, (s, e) =>
             {
                 if (MessageBox.Show("Usunąć z ekranu: " + social.Life.Of(p).Name + "?", "Owieczka", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) p.Close();

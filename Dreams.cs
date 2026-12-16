@@ -183,25 +183,171 @@ namespace Owieczka
         }
 
         // ------------------------------------------------- listy: gdy program dzialal, a Ciebie dlugo nie bylo
+        // Waznosc bez premii za powtorzenia (czeste kopanie nie wygrywa samym licznikiem) plus premia za rzadkosc,
+        // losowanie sposrod 3 najlepszych, inny temat niz poprzedni list, najwyzej 2 listy na jedna nieobecnosc, kazdy o czym innym.
+        public static int LetterAwayMin = 45;
+        const int LettersPerAway = 2;
+        int letterAway = -1, lettersThisAway;
+        readonly HashSet<string> letterTypesThisAway = new HashSet<string>();
+        static readonly HashSet<string> ZwykleZnaleziska = new HashSet<string> { "patyk", "kamień", "moneta", "nasiono", "wełna", "" };
+
+        static double LetterBase(Episode x) { return x.Importance - 0.03 * x.Repeats; }
+
+        // kandydaci na temat listu, najlepszy pierwszy (po jednym na rodzaj zdarzenia)
+        List<KeyValuePair<Episode, double>> LetterCandidates(Mind m, DateTime since, ICollection<string> skip)
+        {
+            var day = SoulNow.AddHours(-24);
+            bool firstFind = m.Auto.Any(a => a.Type == "znalezisko" && a.Extra == "pierwszy raz" && a.When >= since);
+            var res = new List<KeyValuePair<Episode, double>>();
+            foreach (var x in m.Epi.Concat(m.Work))
+            {
+                if (!PublicEpisode(x) || x.Misty || x.When < since || x.Who == "Ty") continue;
+                if (x.Type == "wniosek" || x.Type == "ty_znikasz" || x.Type == "odejscie" || x.Type == m.LastLetterType || skip.Contains(x.Type)) continue;
+                var ti = TypeInfo(x.Type);
+                if (ti != null && ti.Has('U')) continue;
+                if (x.Type == "znalezisko" && ZwykleZnaleziska.Contains(x.Extra ?? "") && !firstFind) continue;     // patyk czy kamien to nie nowina
+                double b = LetterBase(x);
+                if (b < 0.45) continue;
+                int n = m.Epi.Where(y => y.Type == x.Type && y.When >= day).Sum(y => 1 + y.Repeats);
+                double sc = b + 0.15 / Math.Max(1, n);                          // rzadkie zdarzenie liczy sie bardziej niz setne
+                int i = res.FindIndex(kv => kv.Key.Type == x.Type);
+                if (i < 0) res.Add(new KeyValuePair<Episode, double>(x, sc));
+                else if (sc > res[i].Value) res[i] = new KeyValuePair<Episode, double>(x, sc);
+            }
+            return res.OrderByDescending(kv => kv.Value).ToList();
+        }
+
+        Episode PickLetter(List<KeyValuePair<Episode, double>> c)
+        {
+            var top = c.Take(3).ToList();
+            double sum = top.Sum(kv => kv.Value), r = rnd.NextDouble() * sum;
+            foreach (var kv in top) { r -= kv.Value; if (r <= 0) return kv.Key; }
+            return top[top.Count - 1].Key;
+        }
+
+        static string Pick(Random r, params string[] a) { return a[r.Next(a.Length)]; }
+
+        // tesknota za Toba: tym czesciej i mocniej, im dluzej Cie nie bylo i im bardziej zwierzak jest z Toba zwiazany
+        string Longing(Mind m, double awayMin)
+        {
+            double bond = (m.Warmth + m.Trust) / 2;                  // 0..1
+            double chance = 0.25 + bond * 0.6 + (awayMin >= 240 ? 0.2 : awayMin >= 90 ? 0.1 : 0);
+            if (rnd.NextDouble() >= chance) return null;
+            if (bond < 0.35) return Pick(rnd, "Ciekawe, gdzie jesteś.", "Zastanawia[łem|łam] się, kiedy wrócisz.");
+            if (awayMin >= 240)
+                return bond >= 0.7
+                    ? Pick(rnd, "Bardzo długo Cię nie było i bardzo za Tobą tęskni[łem|łam].", "Liczy[łem|łam] godziny do Twojego powrotu.", "Tak długo Cię nie było, że aż zasypia[łem|łam] przy ekranie, czekając na Ciebie.")
+                    : Pick(rnd, "Długo Cię nie było. Brakowało mi Ciebie.", "Bez Ciebie było jakoś pusto.");
+            if (awayMin >= 90)
+                return bond >= 0.7
+                    ? Pick(rnd, "Długo Cię nie było. Co chwilę wygląda[łem|łam], czy już wracasz.", "Bez Ciebie dzień strasznie się dłużył.", "Tęskni[łem|łam] za Tobą przez cały ten czas.")
+                    : Pick(rnd, "Trochę długo Cię nie było.", "Brakowało mi Ciebie.");
+            return bond >= 0.7
+                ? Pick(rnd, "Ledwo Cię nie było, a już mi Ciebie brakuje.", "Co chwilę zerka[łem|łam], czy już jesteś.", "Już za Tobą tęsknię.")
+                : Pick(rnd, "Trochę mi Ciebie brakowało.", "Zerka[łem|łam] czasem, czy już jesteś.");
+        }
+
+        string LetterText(Mind m, int st, Episode ep, List<Episode> more, double awayMin)
+        {
+            string p = PhraseOf(m, ep);
+            string tesk = Longing(m, awayMin);
+            if (st <= 2)
+            {
+                string young = Pick(rnd, "{P}!", "Hej! {P}!", "{P}! Naprawdę!", "{P}! Zobacz!").Replace("{P}", Cap(p));
+                if (tesk != null) young += " " + ((m.Warmth + m.Trust) / 2 < 0.35 ? "Wracaj!" : awayMin >= 90 ? Pick(rnd, "Tęsknię! Wracaj!", "Długo Cię nie ma! Tęsknię!") : Pick(rnd, "Tęsknię!", "Wracaj!"));
+                return young;
+            }
+            bool sad = (ep.Emotion == ESad || ep.Emotion == EAnger || ep.Emotion == EPain || ep.Emotion == EFear) && ep.EmoStr > 0.2;
+            string body = sad
+                ? Pick(rnd, "Kiedy Cię nie było, {p}.", "Nie było Cię, a {p}.", "Muszę Ci coś powiedzieć: {p}.")
+                : Pick(rnd, "Kiedy Cię nie było, {p}.", "Muszę Ci coś powiedzieć: {p}.", "Nie uwierzysz, ale {p}.", "Mam nowinę: {p}.", "Pod Twoją nieobecność {p}.");
+            body = body.Replace("{p}", p);
+            var linki = new List<string> { "A jeszcze {p}.", "Poza tym {p}.", "I jeszcze {p}." };
+            foreach (var e in more)
+            {
+                int i = rnd.Next(linki.Count);
+                body += " " + linki[i].Replace("{p}", PhraseOf(m, e));
+                linki.RemoveAt(i);
+            }
+            if (tesk != null) body += " " + tesk;
+            bool happy = !sad && m.T.Happy > 0.5;
+            if (tesk != null)            // po zdaniu o tesknocie zakonczenie bez powtorki "Tesknie."
+                body += " " + (happy ? Pick(rnd, "Opowiem Ci wszystko, kiedy wrócisz.", "Pokażę Ci, jak wrócisz.", "Wracaj szybko!")
+                                     : Pick(rnd, "Przytulisz mnie, jak wrócisz?", "Dobrze będzie, jak już wrócisz.", "Chcę Ci o tym opowiedzieć."));
+            else body += " " + (happy
+                ? Pick(rnd, "Opowiem Ci wszystko, kiedy wrócisz.", "Pokażę Ci, jak wrócisz.", "Wracaj szybko!", "Czekam na Ciebie.", "Szkoda, że Cię przy tym nie było.")
+                : Pick(rnd, "Chcę Ci o tym opowiedzieć.", "Przytulisz mnie, jak wrócisz?", "Tęsknię.", "Dobrze będzie, jak już wrócisz."));
+            return body;
+        }
+
+        // jeden list: temat i tresc dla zwierzaka (null, gdy nie ma o czym pisac)
+        Note2 ComposeLetter(Mind m, int st, DateTime since, ICollection<string> skip, double awayMin, out Episode ep)
+        {
+            ep = null;
+            var c = LetterCandidates(m, since, skip);
+            if (c.Count == 0) return null;
+            ep = PickLetter(c);
+            var chosen = ep;
+            var more = st >= 4 ? c.Where(kv => kv.Key != chosen && kv.Value >= 0.55).Select(kv => kv.Key).Take(2).ToList()
+                     : st == 3 ? c.Where(kv => kv.Key != chosen && kv.Value >= 0.6).Select(kv => kv.Key).Take(1).ToList()
+                     : new List<Episode>();
+            more = more.OrderBy(x => x.When).ToList();
+            return new Note2 { When = DateTime.Now, Text = Resolve(m, LetterText(m, st, ep, more, awayMin), null) + "\r\n\r\n— " + m.T.Name };
+        }
+
         void LetterTick(List<IPet> all, int now)
         {
-            if (now - soulAwaySince < 20 * 60000 || !worldTimers.Due("letters", now, 30000) || Envelope.Open.Count >= 2) return;
+            if (now - soulAwaySince < LetterAwayMin * 60000 || !worldTimers.Due("letters", now, 30000) || Envelope.Open.Count >= 2) return;
+            if (letterAway != soulAwaySince) { letterAway = soulAwaySince; lettersThisAway = 0; letterTypesThisAway.Clear(); }
+            if (lettersThisAway >= LettersPerAway) return;
+            DateTime since = SoulNow.AddMilliseconds(-(now - soulAwaySince) * SoulSpeed);
+            // pisze ten, kto ma najciekawsza nowine; drugi list (jesli bedzie) od kogos innego i o czym innym
+            IPet best = null; double bs = 0;
             foreach (var p in all)
             {
                 var m = MindOf(p);
                 if (Stage(m) < 2 || (DateTime.Now - m.LastLetter).TotalHours < 12) continue;
-                DateTime since = SoulNow.AddMilliseconds(-(now - soulAwaySince) * SoulSpeed);
-                var ep = m.Epi.Concat(m.Work).Where(x => PublicEpisode(x) && !x.Misty && x.When >= since && x.Importance > 0.6 && x.Type != "wniosek" && x.Type != "ty_znikasz" && x.Type != "odejscie" && x.Who != "Ty" && (TypeInfo(x.Type) == null || !TypeInfo(x.Type).Has('U'))).OrderByDescending(x => x.Importance).FirstOrDefault();
-                if (ep == null) continue;
-                m.LastLetter = DateTime.Now;
-                int st = Stage(m);
-                string body = st <= 2 ? Cap(PhraseOf(m, ep)) + "!" : "Kiedy Cię nie było, " + PhraseOf(m, ep) + ". " + (m.T.Happy > 0.5 ? "Opowiem Ci więcej, kiedy będziesz." : "Chcę Ci o tym opowiedzieć.");
-                var n = new Note2 { When = DateTime.Now, Text = Resolve(m, body, null) + "\r\n\r\n— " + m.T.Name };
-                m.Letters.Add(n);
-                var env = new Envelope(n, m.T.Name, p.CX + p.Facing * p.BodyWidth, ScaleK);
-                env.Start();
-                Social.Log("dusza: LIST " + m.T.Name + ": " + n.Text.Replace("\r\n", " "));
-                return;
+                var c = LetterCandidates(m, since, letterTypesThisAway);
+                if (c.Count > 0 && c[0].Value > bs) { bs = c[0].Value; best = p; }
+            }
+            if (best == null) return;
+            var bm = MindOf(best);
+            Episode ep;
+            var n = ComposeLetter(bm, Stage(bm), since, letterTypesThisAway, (now - soulAwaySince) / 60000.0, out ep);
+            if (n == null) return;
+            bm.LastLetter = DateTime.Now; bm.LastLetterType = ep.Type;
+            letterTypesThisAway.Add(ep.Type); lettersThisAway++;
+            bm.Letters.Add(n);
+            var env = new Envelope(n, bm.T.Name, best.CX + best.Facing * best.BodyWidth, ScaleK);
+            env.Start();
+            Social.Log("dusza: LIST " + bm.T.Name + " (" + ep.Type + "): " + n.Text.Replace("\r\n", " "));
+        }
+
+        // test (--listy-test): po krotkim zyciu kazdy zwierzak "pisze" listy na roznych etapach, bez kopert; wynik w logu
+        public void TestLetters(List<IPet> all, DateTime since)
+        {
+            foreach (var p in all)
+            {
+                var m = MindOf(p);
+                string keep = m.LastLetterType;
+                var c = LetterCandidates(m, since, new string[0]);
+                Social.Log("LISTY-TEST " + m.T.Name + " kandydaci: " + string.Join(", ", c.Select(kv => kv.Key.Type + (kv.Key.Extra != "" ? "/" + kv.Key.Extra : "") + "=" + kv.Value.ToString("0.00") + " (r" + kv.Key.Repeats + ")").ToArray()));
+                var all2 = m.Epi.Where(x => x.When >= since).GroupBy(x => x.Type).Select(g => g.Key + "x" + g.Sum(x => 1 + x.Repeats) + " max" + g.Max(x => x.Importance).ToString("0.00"));
+                Social.Log("LISTY-TEST " + m.T.Name + " wszystkie wspomnienia: " + string.Join(", ", all2.ToArray()));
+                double w0 = m.Warmth, t0 = m.Trust;
+                foreach (double bond in new[] { 0.2, 0.5, 0.85 })
+                    foreach (int away in new[] { 50, 120, 300 })
+                        foreach (int st in new[] { 2, 4 })
+                        {
+                            m.Warmth = m.Trust = bond;
+                            Episode ep;
+                            var n = ComposeLetter(m, st, since, new string[0], away, out ep);
+                            if (n == null) { Social.Log("LISTY-TEST " + m.T.Name + ": brak tematu"); continue; }
+                            m.LastLetterType = ep.Type;
+                            Social.Log("LISTY-TEST " + m.T.Name + " wiez " + bond + " nieobecnosc " + away + " min etap " + st + ": " + n.Text.Replace("\r\n", " "));
+                        }
+                m.Warmth = w0; m.Trust = t0;
+                m.LastLetterType = keep;
             }
         }
 

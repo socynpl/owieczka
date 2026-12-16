@@ -31,6 +31,44 @@ namespace Owieczka
         readonly Random frnd = new Random();
         int famAt;
 
+        // zmiana imienia: imie jest kluczem w rodzinie, parach i pamieci, wiec przepisujemy je wszedzie
+        public static string CleanName(string n)
+        {
+            n = new string((n ?? "").Where(c => !char.IsControl(c) && c != '|' && c != '\t').ToArray()).Trim();
+            while (n.Contains("  ")) n = n.Replace("  ", " ");
+            return n.Length > 20 ? n.Substring(0, 20).Trim() : n;
+        }
+
+        public string RenamePet(IPet p, string nn)
+        {
+            nn = CleanName(nn);
+            var t = Of(p); string old = t.Name;
+            if (nn.Length == 0) return "Imię nie może być puste.";
+            if (nn == old) return null;
+            if (traits.Values.Any(x => x != t && x.Name == nn)) return "Jest już zwierzak o imieniu " + nn + ".";
+            if (t.Gender == 0) Sex(p);                      // plec ustalona jeszcze ze starego imienia
+            t.Name = nn;
+            var word = new System.Text.RegularExpressions.Regex(@"(?<![\p{L}\p{N}])" + System.Text.RegularExpressions.Regex.Escape(old) + @"(?![\p{L}\p{N}])");
+            foreach (var x in traits.Values) if (!string.IsNullOrEmpty(x.Parents)) x.Parents = word.Replace(x.Parents, nn);
+            Func<string, string> pk = k => { var f = k.Split('|'); return f.Length == 2 ? PairKey(f[0] == old ? nn : f[0], f[1] == old ? nn : f[1]) : k; };
+            foreach (var k in wooed.Keys.ToList()) { int v = wooed[k]; wooed.Remove(k); wooed[pk(k)] = v; }
+            foreach (var k in couples.ToList()) { couples.Remove(k); couples.Add(pk(k)); }
+            foreach (var k in expecting.Keys.ToList())
+            {
+                var e = expecting[k]; if (e.Mother == old) e.Mother = nn; if (e.Father == old) e.Father = nn;
+                if (k == old) { expecting.Remove(k); expecting[nn] = e; }
+            }
+            foreach (var m in minds.Values)
+            {
+                if (m.Name == old) m.Name = nn;
+                foreach (var ep in m.Work.Concat(m.Epi).Concat(m.Auto)) { if (ep.Who == old) ep.Who = nn; if (ep.Whom == old) ep.Whom = nn; }
+                Dictionary<string, double> o;
+                if (m.Opin.TryGetValue(old, out o)) { m.Opin.Remove(old); m.Opin[nn] = o; }
+            }
+            Social.Log("zmiana imienia: " + old + " -> " + nn);
+            return null;
+        }
+
         static string PairKey(string a, string b) { return string.CompareOrdinal(a, b) < 0 ? a + "|" + b : b + "|" + a; }
         string PairKey(IPet a, IPet b) { return PairKey(Of(a).Name, Of(b).Name); }
         int Sex(IPet p) { var t = Of(p); if (t.Gender == 0) t.Gender = t.Name.Split(' ')[0].EndsWith("a") ? 2 : 1; return t.Gender; }

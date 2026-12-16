@@ -177,8 +177,9 @@ namespace Owieczka
                 foreach (var ep in m.Work)
                 {
                     if (ep.Importance < 0.2) continue;
-                    var same = m.Epi.LastOrDefault(x => PublicEpisode(x) && !x.Misty && x.Type == ep.Type && x.Who == ep.Who && x.Whom == ep.Whom && (ep.When - x.When).TotalMinutes < 30);
-                    if (same != null) { same.Importance = Math.Min(1, same.Importance + 0.03); same.EmoStr = Math.Max(same.EmoStr, ep.EmoStr); }
+                    var same = m.Epi.LastOrDefault(x => PublicEpisode(x) && !x.Misty && x.Type == ep.Type && x.Who == ep.Who && x.Whom == ep.Whom && (ep.When - x.When).TotalMinutes < 30
+                                                        && (ep.Type != "znalezisko" || x.Extra == ep.Extra));      // krysztal nie ginie w serii patykow
+                    if (same != null) { same.Importance = Math.Min(1, same.Importance + 0.03); same.Repeats++; same.EmoStr = Math.Max(same.EmoStr, ep.EmoStr); }
                     else m.Epi.Add(ep);
                 }
                 m.Work.Clear();

@@ -169,7 +169,7 @@ namespace Owieczka
         }
 
         // ------------------------------------------------- cisza przy lozku: nie przeszkadzac spiacym
-        static bool Spi(Bunk b) { return b.Top != null || b.Bottom != null; }
+        static bool Spi(Bunk b) { return b.AnySleeper; }
         Bunk PrzySpiacym(IPet p)
         {
             foreach (var b in Prop.All.OfType<Bunk>())
@@ -201,7 +201,7 @@ namespace Owieczka
             }
         }
 
-        static readonly string[] Ogladane = { "choinka", "roślina", "ognisko", "domek", "bączek", "skrzynia", "handlarz", "kocyk", "lozko", "balia" };
+        static readonly string[] Ogladane = { "choinka", "roślina", "ognisko", "domek", "bączek", "skrzynia", "handlarz", "kocyk", "lozko", "lozko1", "lozko3", "balia" };
 
         // idzie do przedmiotu i przez chwile sie nim zajmuje
         void DoCelu(XmlPet xp, Traits t, Lenie L, int now)

@@ -290,6 +290,7 @@ namespace Owieczka
         public override int State { get { return Stage; } set { Stage = Math.Max(0, Math.Min(Steps.Length, value)); } }
 // Wizyta przy drzwiach i pobyt w środku mają osobne czasy.
         const int Air = 21;
+        const float Ground = 1.5f;
         protected override int Interval { get { return 60; } }
         protected override bool Animated { get { return Done && (Inside > 0 || Privacy || door > 0 || hold > 0 || heat > 0 || finalFrame); } }
         int hold;
@@ -418,6 +419,7 @@ namespace Owieczka
             if (Stage >= 1 && Przedmioty.Has("domek-budowa-01"))
             {
                 var field = new RectangleF(7, 8, 60, 56);
+                g.TranslateTransform(0, Ground);          // rysunek ma cien pod fundamentem: kamienie maja stac na podlodze, nie nad nia
                 using (var sh = new SolidBrush(Color.FromArgb(50, 0, 0, 0))) g.FillEllipse(sh, 9, 60.5f, 56, 4);
                 if (Done) HouseArt(g,field);
                 else Przedmioty.Draw(g, "domek-budowa-0" + Stage, field);
@@ -472,112 +474,6 @@ namespace Owieczka
     }
 
     // ------------------------------------------------- roslina z nasiona: rosnie przez kilka dni, na koncu daje jablka
-    class Plant : Prop
-    {
-        int planted; double boost; double fruitTimer; int wateredAt, drops, lastStage = -1;
-        public int Fruit;
-        public static int NowMin { get { return (int)(DateTime.Now - new DateTime(2026, 1, 1)).TotalMinutes; } }
-        public Plant(int cx, int k) : base("roślina", cx, 44, 60, k) { planted = NowMin; }
-        public override bool Unique { get { return false; } }
-        public override int State { get { return planted - (int)boost; } set { planted = value; boost = 0; } }
-        public int AgeMin { get { return NowMin - planted + (int)boost; } }
-        public int Growth { get { int a = AgeMin; return a < 360 ? 0 : a < 1080 ? 1 : a < 2160 ? 2 : 3; } }      // 6 h, 18 h, 36 h
-        public bool Mature { get { return Growth == 3; } }
-        protected override bool Animated { get { return drops > 0; } }
-        protected override bool Smooth { get { return true; } }
-        public static readonly string[] GrowthNames = { "kiełek", "sadzonka", "młode drzewko", "jabłonka" };
-
-        protected override void Step()
-        {
-            double mins = 250 / 60000.0 * (Life.NeedsFast ? 1900 : 1);
-            if (Life.NeedsFast) boost += mins;
-            if (drops > 0) drops--;
-            if (Mature && Fruit < 3) { fruitTimer += mins; if (fruitTimer >= 120) { fruitTimer = 0; Fruit++; Redraw(); } }
-            int s = Growth;
-            if (s != lastStage) { if (lastStage >= 0) Social.Log("roslina urosla: " + GrowthNames[s]); lastStage = s; if (s == 3 && Fruit == 0) Fruit = 1; Redraw(); }
-        }
-
-        protected override void Used()
-        {
-            if (Mature) return;
-            if (wateredAt != 0 && NowMin - wateredAt < 60) { drops = 6; Dzwieki.Play("podlewanie"); return; }
-            wateredAt = NowMin; boost += 180; drops = 10; Dzwieki.Play("podlewanie");
-            Social.Log("czlowiek podlal rosline (rosnie o 3 godziny szybciej)");
-        }
-
-        static void Leaf(Graphics g, float x, float y, float w, float h, float angle, Color c)
-        {
-            var st = g.Save(); g.TranslateTransform(x, y); g.RotateTransform(angle);
-            using (var b = new SolidBrush(c)) g.FillEllipse(b, 0, -h / 2, w, h);
-            using (var p = new Pen(Color.FromArgb(90, 10, 60, 20), 0.3f)) g.DrawLine(p, 0, 0, w, 0);
-            g.Restore(st);
-        }
-
-        static readonly string[] StageArt = { "roslina-01-kielek", "roslina-02-sadzonka", "roslina-03-mlode-drzewko", "roslina-04-jablonka" };
-
-        protected override void Render(Graphics g)
-        {
-            if (Przedmioty.Has(StageArt[Growth]))
-            {
-                const float f = 0.165f;                   // doniczka ma te sama szerokosc w kazdym etapie
-                int s0 = Growth;
-                var sz = Przedmioty.Size(StageArt[s0]);
-                Przedmioty.DrawAt(g, StageArt[s0], 22, 60, f);
-                if (s0 == 3)
-                {
-                    float w = sz.Width * f, h = sz.Height * f, x0 = 22 - w / 2, y0 = 60 - h;
-                    float[][] at = { new[] { 0.26f, 0.30f }, new[] { 0.70f, 0.22f }, new[] { 0.50f, 0.42f } };
-                    for (int i = 0; i < Fruit && i < 3; i++)
-                        Przedmioty.Draw(g, "owoc-jablko", new RectangleF(x0 + at[i][0] * w - 2.6f, y0 + at[i][1] * h - 3f, 5.2f, 6f));
-                }
-                for (int i = 0; i < 4 && drops > 0; i++)
-                    using (var b = new SolidBrush(Color.FromArgb(220, 110, 180, 245))) g.FillEllipse(b, 14 + i * 5, 50 - ((drops + i * 2) % 5) * 2.2f, 1.2f, 2);
-                return;
-            }
-            float cx = 22, gy = 60;
-            using (var b = new LinearGradientBrush(new RectangleF(11, 55, 22, 6), Color.FromArgb(130, 86, 48), Color.FromArgb(72, 46, 26), 90f)) g.FillPie(b, 12, 55.5f, 20, 9, 180, 180);
-            int s = Growth;
-            Color l1 = Color.FromArgb(80, 175, 70), l2 = Color.FromArgb(45, 135, 55), bark = Color.FromArgb(118, 78, 42);
-            if (s == 0)
-            {
-                using (var p = new Pen(l2, 0.8f)) g.DrawLine(p, cx, gy - 4, cx, gy - 8);
-                Leaf(g, cx, gy - 8, 4, 2.2f, -35, l1); Leaf(g, cx, gy - 8, 4, 2.2f, 215, l1);
-            }
-            else if (s == 1)
-            {
-                using (var p = new Pen(l2, 1.1f)) g.DrawLine(p, cx, gy - 4, cx, gy - 18);
-                for (int i = 0; i < 3; i++) { Leaf(g, cx, gy - 9 - i * 4, 6, 3, -25, i % 2 == 0 ? l1 : l2); Leaf(g, cx, gy - 9 - i * 4, 6, 3, 205, i % 2 == 0 ? l2 : l1); }
-                Leaf(g, cx, gy - 18, 5, 2.6f, -90, l1);
-            }
-            else
-            {
-                float th = s == 2 ? 18 : 28, cr = s == 2 ? 9 : 15;
-                using (var b = new LinearGradientBrush(new RectangleF(cx - 3, gy - th - 5, 6, th + 2), Color.FromArgb(150, 100, 55), bark, 0f))
-                    g.FillPolygon(b, new[] { new PointF(cx - (s == 2 ? 1.2f : 2.4f), gy - 4), new PointF(cx - (s == 2 ? 0.8f : 1.5f), gy - th - 4), new PointF(cx + (s == 2 ? 0.8f : 1.5f), gy - th - 4), new PointF(cx + (s == 2 ? 1.2f : 2.4f), gy - 4) });
-                float cy = gy - th - 4 - cr * 0.55f;
-                float[][] blobs = { new[] { -0.55f, 0.25f, 0.75f }, new[] { 0.55f, 0.25f, 0.75f }, new[] { 0, -0.3f, 0.9f }, new[] { -0.2f, 0.35f, 0.7f }, new[] { 0.25f, 0.3f, 0.7f } };
-                foreach (var bl in blobs)
-                {
-                    float bx = cx + bl[0] * cr, by = cy + bl[1] * cr, br = bl[2] * cr;
-                    using (var path = new GraphicsPath())
-                    {
-                        path.AddEllipse(bx - br, by - br * 0.85f, br * 2, br * 1.7f);
-                        using (var pb = new PathGradientBrush(path)) { pb.CenterPoint = new PointF(bx - br * 0.3f, by - br * 0.4f); pb.CenterColor = Color.FromArgb(105, 195, 85); pb.SurroundColors = new[] { Color.FromArgb(30, 110, 50) }; g.FillPath(pb, path); }
-                    }
-                }
-                float[][] spots = { new[] { -0.5f, 0.35f }, new[] { 0.45f, 0.1f }, new[] { 0.05f, 0.55f } };
-                for (int i = 0; i < Fruit && i < 3; i++)
-                {
-                    float ax = cx + spots[i][0] * cr, ay = cy + spots[i][1] * cr;
-                    using (var b = new SolidBrush(Color.FromArgb(215, 35, 45))) g.FillEllipse(b, ax - 1.9f, ay - 1.9f, 3.8f, 3.8f);
-                    using (var b = new SolidBrush(Color.FromArgb(200, 255, 255, 255))) g.FillEllipse(b, ax - 1.2f, ay - 1.3f, 1.1f, 1);
-                }
-            }
-            for (int i = 0; i < 4 && drops > 0; i++)
-                using (var b = new SolidBrush(Color.FromArgb(220, 110, 180, 245))) g.FillEllipse(b, 14 + i * 5, gy - 8 - ((drops + i * 2) % 5) * 2.2f, 1.2f, 2);
-        }
-    }
-
     // ------------------------------------------------- baczek: zabawka od handlarza
     class SpinTop : Prop
     {
@@ -999,6 +895,7 @@ namespace Owieczka
                 if (item == "moneta") Dzwieki.Play("moneta");
                 if (item == "kryształ" || item == "kość") { p.Bop(); Cheer(p, 0.1); }
                 Social.Log("wykopal: " + Of(p).Name + " - " + item);
+                if (DoWoreczka(p, item)) return;
                 var chest = Find<Chest>();
                 if (chest != null && SameFloor(p, chest) && !errands.ContainsKey(p)) { carry[p] = item; GoTo(p, chest, Environment.TickCount); }      // zajety czyms innym odklada od razu
                 else Give(item, 1);
@@ -1007,29 +904,6 @@ namespace Owieczka
         }
 
         // zamiast kopac, zwierzak sadzi nasiono z zapasow (najwyzej trzy rosliny naraz)
-        bool TryPlant(IPet p, int now)
-        {
-            if (Have("nasiono") <= 0 || now - plantAt < 0 || !p.Free || !OnFloor(p)) return false;
-            if (Prop.All.Count(o => o is Plant && !o.IsDisposed) >= 3) return false;
-            // szuka wolnego kawalka ziemi: najpierw tuz przed soba, potem coraz dalej
-            var wa = Screen.FromPoint(new Point(p.CX, Math.Max(0, p.Feet - 1))).WorkingArea;
-            int x = 0; bool found = false;
-            for (int tries = 0; tries < 25 && !found; tries++)
-            {
-                x = tries == 0 ? p.CX + p.Facing * p.BodyWidth / 2 : p.CX + rnd.Next(-40 * tries, 40 * tries + 1);
-                x = Math.Max(wa.Left + 30 * ScaleK, Math.Min(wa.Right - 30 * ScaleK, x));
-                found = true;
-                foreach (var o in Prop.All) if (Math.Abs(o.CX - x) < o.PixW / 2 + 24 * ScaleK) { found = false; break; }
-            }
-            if (!found) return false;
-            Take("nasiono", 1);
-            plantAt = now + (NeedsFast ? 15000 : 3 * 60000);
-            if (!p.Play("bury")) p.Bop();
-            EmoteBubble.Show(p, "seed");
-            Later(1500, () => PlaceProp("roślina", x));
-            Social.Log("posadzil nasiono: " + Of(p).Name);
-            return true;
-        }
 
         IPet FreePet(List<IPet> all, Func<IPet, bool> busy, int nearX)
         {
@@ -1078,14 +952,7 @@ namespace Owieczka
                     foreach (var q0 in World.Pets()) { var q = q0; if (q.Sleeping) continue; Cheer(q, 0.15); Later(500 + rnd.Next(900), () => { if (q.Alive && q.Free) { q.Bop(); EmoteBubble.Show(q, "heart"); } }); }
                 }
             }
-            else if (plant != null)
-            {
-                if (plant.Fruit <= 0) return true;
-                plant.Fruit--; plant.Redraw();
-                p.Eat(); Feed(p, 0.6); Cheer(p, 0.05); Dzwieki.Play("chrupanie", 600);
-                EmoteBubble.Show(p, "apple");
-                Social.Log("zrywa jablko z jablonki: " + t.Name);
-            }
+            else if (plant != null) UseRoslina(p, t, plant, now);
             else if (top != null && tidyTops.Remove(p)) PutTopAway(p, top);
             else if (top != null)
             {
@@ -1169,6 +1036,8 @@ namespace Owieczka
             }
             ToysTick(all, now, busy);
             MebleTick(all, now, busy);
+            RoslinyTick(all, now, busy);
+            WoreczkiTick(all, now, busy);
             // niesione rzeczy, ktore nie dotarly do skrzyni, i tak nie przepadaja
             foreach (var kv in carry.ToList()) if (!errands.ContainsKey(kv.Key) || !kv.Key.Alive) { carry.Remove(kv.Key); Give(kv.Value, 1); }
 
@@ -1179,7 +1048,7 @@ namespace Owieczka
                 var t = Of(p);
                 if (!nextDig.TryGetValue(p, out at)) { nextDig[p] = now + (NeedsFast ? 6000 + rnd.Next(10000) : 60000 + rnd.Next(180000)); continue; }
                 if (now - at < 0 || p.Sleeping || busy(p) || errands.ContainsKey(p)) continue;
-                if (TryPlant(p, now)) { nextDig[p] = now + (NeedsFast ? 10000 : 120000); continue; }
+                if (TryPlant(p, now, all)) { nextDig[p] = now + (NeedsFast ? 10000 : 120000); continue; }
                 if (!Dig(p, now)) { nextDig[p] = now + 20000; continue; }
                 nextDig[p] = now + (NeedsFast ? 12000 + rnd.Next(10000) : (int)((180000 + rnd.Next(240000)) * (1.5 - t.Curious)));
             }

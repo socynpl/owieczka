@@ -31,6 +31,7 @@ namespace Owieczka
         public DateTime When, LastRecall;
         public int Emotion = -1; public double EmoStr, Importance;
         public string EventId=""; public int Recalls, Against;
+        public int Repeats;                // ile razy powtorzone i scalone (bez zapisu): do listow liczy sie waznosc bez tej premii
         public string Source = "ja";       // ja / widz / slysz:Imie / sen / wniosek / dawno
         public bool Misty, Chapter;
         public string Tag = "";            // pora dnia i pogoda w chwili zdarzenia
@@ -102,6 +103,7 @@ namespace Owieczka
         // kontakt
         public readonly List<Note2> Diary = new List<Note2>(), Letters = new List<Note2>(), Dreams = new List<Note2>();
         public DateTime LastSeen = DateTime.MinValue, LastLetter = DateTime.MinValue;
+        public string LastLetterType = "";          // temat ostatniego listu (bez zapisu): kolejny list jest o czym innym
         public string LastDream = ""; public bool DreamBad;
 
         // humor dnia (jak sie spalo) i mapa miejsc: gdzie bylo dobrze, a gdzie zle (pasy szerokosci ekranu, tylko podloga)
@@ -177,7 +179,11 @@ namespace Owieczka
             PT("dzieli sie jablkiem: ", "dzielenie", .5, .6, "", "podzieli[łem|łam] się jabłkiem", "{kto} podzieli<ł|ła> się jabłkiem", "apple");
             PT("je z miski: ", "miska", .2, .4, "", "jad[łem|łam] z miski", "{kto} jad<ł|ła> z miski", "hungry");
             PT("glodny: ", "glod", .3, -.4, "", "by[łem|łam] głodn[y|a]", "{kto} by<ł|ła> głodn<y|a>", "hungry");
-            PT("zrywa jablko z jablonki: ", "jablonka", .4, .5, "", "zerwa[łem|łam] jabłko z jabłonki", "{kto} zerwa<ł|ła> jabłko z jabłonki", "apple");
+            PT("straca jablko z jablonki: ", "jablonka", .4, .5, "", "strąci[łem|łam] jabłko z jabłonki", "{kto} strąci<ł|ła> jabłko z jabłonki", "apple");
+            PT("chowa do woreczka: ", "woreczek", .3, .4, "", "schowa[łem|łam] skarb do woreczka", "{kto} schowa<ł|ła> skarb do woreczka", "gem");
+            PT("podarowal prezent: ", "prezent", .55, .7, "", "da[łem|łam] prezent {komu}", "{kto} da<ł|ła> prezent {komu}", "gift");
+            PT("dal ci prezent: ", "prezent_ty", .6, .7, "U", "da[łem|łam] Ci prezent z woreczka", "{kto} da<ł|ła> Ci prezent", "gift");
+            PT("zatrzymal prezent na pamiatke: ", "prezent_zatrzymany", .35, .4, "U", "mog[łem|łam] zatrzymać swój skarb", "{kto} zatrzyma<ł|ła> swój skarb", "heart");
             PT("lis zakopal jablko", "zapas", .3, .2, "", "zakopa[łem|łam] jabłko na później", "{kto} zakopa<ł|ła> jabłko na później", "apple");
             PT("kradziez zapasu: ", "kradziez", .6, -.5, "S", "zabra[łem|łam] cudzy zapas", "{kto} zabra<ł|ła> cudzy zapas", "anger");
             // --- inni
@@ -216,6 +222,17 @@ namespace Owieczka
             PT("choinka: ", "choinka", .3, .4, "", "wiesza[łem|łam] ozdobę na choince", "{kto} wiesza<ł|ła> ozdobę na choince", "star");
             PT("posadzil nasiono: ", "sadzenie", .6, .5, "A", "posadzi[łem|łam] nasionko", "{kto} posadzi<ł|ła> nasionko", "seed");
             PT("roslina urosla: ", "roslina", .4, .4, "N", null, "nasza roślina urosła", "seed");
+            PT("zbiera nasiona slonecznika: ", "slonecznik", .35, .4, "A", "zebra[łem|łam] nasiona słonecznika", "{kto} zebra<ł|ła> nasiona słonecznika", "seed");
+            PT("czterolistna koniczyna: ", "czterolistna", .7, .7, "A", "znalaz[łem|łam] czterolistną koniczynę", "{kto} znalaz<ł|ła> czterolistną koniczynę", "star");
+            PT("skubie koniczyne: ", "koniczyna", .4, .5, "", "skuba[łem|łam] koniczynę", "{kto} skuba<ł|ła> koniczynę", "heart");
+            PT("tarza sie w kocimiecie: ", "kocimieta", .45, .7, "", "tarza[łem|łam] się w kocimiętce", "{kto} tarza<ł|ła> się w kocimiętce", "heart");
+            PT("zbiera borowki: ", "borowki", .4, .5, "", "zbiera[łem|łam] borówki", "{kto} zbiera<ł|ła> borówki", "apple");
+            PT("pilnuje grzybka: ", "grzybek", .35, .4, "", "pilnowa[łem|łam] grzybka", "{kto} pilnowa<ł|ła> grzybka", "heart");
+            PT("podziwia kwiat paproci: ", "paproc_patrzy", .5, .7, "", "podziwia[łem|łam] kwiat paproci", "{kto} podziwia<ł|ła> kwiat paproci", "star");
+            PT("kwiat paproci zakwitl", "paproc", .9, .8, "N", null, "zakwitł kwiat paproci", "star");
+            PT("podlewa swoja rosline: ", "podlewanie", .35, .4, "", "podla[łem|łam] swoją roślinkę", "{kto} podla<ł|ła> swoją roślinkę", "heart");
+            PT("stawia swoja doniczke: ", "doniczka", .3, .4, "", "postawi[łem|łam] swoją doniczkę", "{kto} postawi<ł|ła> swoją doniczkę", "seed");
+            PT("roslina zwiedla: ", "zwiedla", .45, -.4, "", "zwiędła moja roślinka", "{kto} zmartwi<ł|ła> się zwiędłą roślinką", "?");
             PT("uszyl kocyk z welny: ", "szycie", .6, .5, "A", "uszy[łem|łam] kocyk z wełny", "{kto} uszy<ł|ła> kocyk z wełny", "gift");
             PT("doklada drewna do ogniska: ", "drewno", .3, .3, "", "doł[ożyłem|ożyłam] drewna do ogniska", "{kto} doł<ożył|ożyła> drewna do ogniska", "stick");
             PT("ognisko zgaslo", "ogien_zgasl", .4, -.3, "N", null, "zgasło nam ognisko", "snow");
@@ -319,6 +336,7 @@ namespace Owieczka
             else { if (found.Count > 0) pc.Who = found[0].Value; if (found.Count > 1) pc.Whom = found[1].Value; }
             int c = what.IndexOf(": ", StringComparison.Ordinal);
             if (c > 0 && info.Has('N')) pc.Extra = what.Substring(c + 2).Trim();
+            if (type == "znalezisko") { int d = what.LastIndexOf(" - ", StringComparison.Ordinal); if (d > 0) pc.Extra = what.Substring(d + 3).Trim(); }     // co wykopal
             if (type == "prosba") { int o1 = what.IndexOf('('), o2 = what.IndexOf(')'); if (o1 >= 0 && o2 > o1) pc.Extra = what.Substring(o1 + 1, o2 - o1 - 1); }
             if (type == "ognisko" || type == "drewno") pc.Where = "przy ognisku";
             else if (type == "kocyk" || type == "kocyk_grzanie") pc.Where = "na kocyku";

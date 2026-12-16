@@ -193,7 +193,7 @@ namespace Owieczka
             if (t.Hunger < 0.7 || !p.Free || busy(p)) return;
             var bowl = Find<Bowl>();
             if (bowl != null && bowl.Food > 0 && SameFloor(p, bowl)) { GoTo(p, bowl, now); return; }
-            foreach (var o in Prop.All) { var pl = o as Plant; if (pl != null && pl.Fruit > 0 && SameFloor(p, pl)) { GoTo(p, pl, now); return; } }      // jablko z wlasnej jablonki
+            foreach (var o in Prop.All) { var pl = o as Plant; if (pl != null && !pl.IsDisposed && pl.FoodFor(Lozkowe.Species(p)) && SameFloor(p, pl)) { GoTo(p, pl, now); return; } }      // jablko z wlasnej jablonki
             if (p.IsSheep && Cd(p, "skubie", now, 20000)) { p.Eat(); return; }                 // owca po prostu sie pasie
             if (IsFox(p) && stashes.ContainsKey(p)) return;                                    // lis idzie po zapas (SpeciesTick)
             if (Cd(p, "burczy", now, 45000))
@@ -292,8 +292,8 @@ namespace Owieczka
                 if (!InHut(p)) GoTo(p, hut, now);
                 return;
             }
-            var bunk = Find<Bunk>();
-            if (bunk != null && t.Tired > 0.4 && bunk.FreeFor(p, t.Baby) && SameFloor(p, bunk)) { GoTo(p, bunk, now); return; }   // w lozku pod kocykiem tez sie ogrzeje
+            var bunk = BunkFor(p, t.Baby);
+            if (bunk != null && t.Tired > 0.4) { GoTo(p, bunk, now); return; }   // w lozku pod kocykiem tez sie ogrzeje
             // zgasle ognisko rozpalaja chetniej (juz przy lekkim chlodzie); nowe buduja dopiero, gdy jest naprawde zimno
             if (SelfCare[NCold] && (t.Cold > 0.7 || (fire != null && !fire.Burning && t.Cold > 0.35)))
             {
@@ -582,9 +582,9 @@ namespace Owieczka
             var wa = Screen.FromPoint(new Point(p.CX, Math.Max(0, p.Feet - 1))).WorkingArea;
             if (Math.Abs(p.Feet - wa.Bottom) > 8) return false;          // tylko z podlogi
             int target = wa.Left + (int)(wa.Width * (0.06 + 0.88 * t.FavSpot));
-            var bed = Find<Blanket>(); var home = Find<Hut>(); var bunk = Find<Bunk>();
+            var bed = Find<Blanket>(); var home = Find<Hut>(); var bunk = BunkFor(p, t.Baby);
             if (home != null && home.Done && SameFloor(p, home)) target = home.CX;                 // najlepiej spi sie we wlasnym domku
-            else if (bunk != null && bunk.FreeFor(p, t.Baby) && SameFloor(p, bunk)) target = bunk.BedCX;   // potem wolne lozko (zasypia przy nim i lozko go bierze)
+            else if (bunk != null) target = bunk.BedCX;   // potem wolne lozko (zasypia przy nim i lozko go bierze)
             else if (bed != null && bed.FreeFor(p) && SameFloor(p, bed)) { target = bed.CX; bed.Reserve(p); }   // wolny kocyk jest lepszy niz gola ziemia (tylko dla jednego)
             int dx = target - p.CX;
             int near = home != null && home.Done && target == home.CX ? Math.Max(4, Math.Min(40, home.DoorHalf - 6)) : 40;    // do domku wchodzi w drzwi

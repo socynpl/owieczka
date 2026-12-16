@@ -1746,10 +1746,21 @@ namespace Owieczka
             timer.Interval = 15;
         }
 
+        ToolTip nameTip; string tipText;
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (!dragging) return;
+            if (!dragging)
+            {
+                string tx = app.PetTip(this);
+                if (tx != tipText)
+                {
+                    if (nameTip == null) nameTip = new ToolTip { InitialDelay = 500, AutoPopDelay = 6000, ReshowDelay = 300, ShowAlways = true };
+                    nameTip.SetToolTip(this, tx ?? ""); tipText = tx;
+                }
+                return;
+            }
             Point c = Cursor.Position;
             long nowT = System.Diagnostics.Stopwatch.GetTimestamp();
             if (lastMoveT != 0)

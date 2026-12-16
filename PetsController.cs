@@ -12,6 +12,15 @@ namespace Owieczka
 {
     class PetsController : Form
     {
+        static string Gatunek(string k)
+        {
+            if (k.IndexOf("Rudka", StringComparison.OrdinalIgnoreCase) >= 0) return "Lisek";
+            if (k.IndexOf("Mruczek", StringComparison.OrdinalIgnoreCase) >= 0) return "Kotek";
+            if (k.IndexOf("Bela", StringComparison.OrdinalIgnoreCase) >= 0) return "Owieczka";
+            if (k.IndexOf("Tuptu", StringComparison.OrdinalIgnoreCase) >= 0) return "Jeżyk";
+            return k;
+        }
+
         class Btn { public string Id; public RectangleF R; public Action Do; }
 
         readonly SheepApp app;
@@ -279,10 +288,13 @@ namespace Owieczka
                 var txt = Color.FromArgb(255, 20, 40, 70);
                 float tx = display.Left + display.Width * 0.5f;
                 Label(g, "ZWIERZAK " + (kind + 1) + "/" + app.Kinds().Count, new RectangleF(tx, display.Top + 6 * u, display.Right - tx - 6 * u, 16 * u), fSmall, Color.FromArgb(255, 50, 80, 120), StringAlignment.Near);
-                Label(g, k, new RectangleF(tx, display.Top + 22 * u, display.Right - tx - 4 * u, 30 * u), fBig, txt, StringAlignment.Near);
+                // gatunek duzymi literami; "Bela", "Rudka"... to nazwy wzorow, a kazdy zwierzak ma wlasne imie
+                Label(g, Gatunek(k), new RectangleF(tx, display.Top + 22 * u, display.Right - tx - 4 * u, 30 * u), fBig, txt, StringAlignment.Near);
                 int cnt = app.CountOf(k);
-                Label(g, cnt == 0 ? "brak na ekranie" : "na ekranie: " + cnt, new RectangleF(tx, display.Top + 54 * u, display.Right - tx - 4 * u, 18 * u), fBtn, txt, StringAlignment.Near);
+                Label(g, "wzór: " + k + "  ·  " + (cnt == 0 ? "brak na ekranie" : "na ekranie: " + cnt), new RectangleF(tx, display.Top + 54 * u, display.Right - tx - 4 * u, 18 * u), fSmall, txt, StringAlignment.Near);
+                var imiona = app.NamesOf(k);
                 string look = (PetLook.HasHat(k) ? "w czapce" : "") + (def != null && def.HasScarf ? (PetLook.HasHat(k) ? ", " : "") + "szalik: " + PetDef.ScarfNames[def.Scarf].Split(' ')[0].ToLower() : "");
+                if (imiona.Count > 0) look = (imiona.Count == 1 ? "imię: " : "imiona: ") + string.Join(", ", imiona.GetRange(0, Math.Min(3, imiona.Count))) + (imiona.Count > 3 ? "…" : "");
                 Label(g, look, new RectangleF(tx, display.Top + 72 * u, display.Right - tx - 4 * u, 18 * u), fSmall, Color.FromArgb(255, 50, 80, 120), StringAlignment.Near);
 
                 foreach (var id in new[] { "prev", "next" }) { Button(g, id, false, Color.Empty); Arrow(g, id, white, 6); }

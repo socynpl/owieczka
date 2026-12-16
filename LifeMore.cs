@@ -25,6 +25,8 @@ namespace Owieczka
         }
         internal static string ProfilePath(string root, string[] args)
         {
+            int pt = Array.IndexOf(args, "--profil-test");               // staly folder testowy: kilka uruchomien na tym samym profilu
+            if (pt >= 0 && pt + 1 < args.Length) return Path.Combine(Path.GetFullPath(args[pt + 1]), "owieczka-pamiec.txt");
             if (IsDiagnostic(args)) root = Path.Combine(root, "profil-test", Guid.NewGuid().ToString("N"));
             return Path.Combine(root, "owieczka-pamiec.txt");
         }
@@ -80,7 +82,7 @@ namespace Owieczka
                     return;
                 }
                 var seenIds = new HashSet<string>();
-                string[] tags = { "set", "prop", "stock", "bond", "pet", "para", "zaloty", "oczekuje", "lampki", "sznur" };
+                string[] tags = { "set", "prop", "stock", "bond", "pet", "para", "zaloty", "oczekuje", "lampki", "sznur", "doniczka", "woreczek" };
                 if (new FileInfo(SavePath).Length == 0) throw new InvalidDataException();
                 foreach (var line in ReadProfileLines(SavePath))
                 {
@@ -122,9 +124,12 @@ namespace Owieczka
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "opieka") CareParse(f[2]);
                     else if (LoadFamily(f)) { }
                     else if (f[0] == "prop" && f.Length >= 4) pendingProps.Add(f);
+                    else if (f[0] == "doniczka") LoadPot(f);
+                    else if (f[0] == "woreczek") LoadWoreczek(f);
                     else if (f[0] == "stock" && f.Length >= 3) { int sn; if (int.TryParse(f[2], out sn)) Stock[f[1]] = sn; }
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "hukfw") Fireworks.SoundOn = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "dzwieki") Dzwieki.On = f[2] == "1";
+                    else if (f[0] == "set" && f.Length >= 3 && f[1] == "pelny") PelnyEkran.On = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "rakietki") Life.PetsLaunch = f[2] == "1";
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "brzmienia") XmasMusic.Sound = f[2] == "0" ? 3 : 0;          // stary zapis
                     else if (f[0] == "set" && f.Length >= 3 && f[1] == "brzmienie") { int sm; if (int.TryParse(f[2], out sm) && sm >= 0 && sm <= 3) XmasMusic.Sound = sm; }
@@ -274,6 +279,7 @@ namespace Owieczka
                 lines.AddRange(StockLines());
                 lines.Add("set\thukfw\t" + (Fireworks.SoundOn ? "1" : "0"));
                 lines.Add("set\tdzwieki\t" + (Dzwieki.On ? "1" : "0"));
+                lines.Add("set\tpelny\t" + (PelnyEkran.On ? "1" : "0"));
                 lines.Add("set\trakietki\t" + (Life.PetsLaunch ? "1" : "0"));
                 lines.Add("set\tstyl\t" + Theme.Style);
                 lines.Add("set\tbrzmienie\t" + XmasMusic.Sound);

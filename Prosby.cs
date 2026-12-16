@@ -22,7 +22,7 @@ namespace Owieczka
             if (t.Cold > 0.5 && !HasProp("ognisko")) r.Add(new Prosba { Kind = "ognisko", Need = t.Cold, Text = "Zimno mi… Rozpalisz nam ognisko?" });
             if (t.Hunger > 0.6 && !HasProp("miska")) r.Add(new Prosba { Kind = "miska", Need = t.Hunger, Text = "Burczy mi w brzuchu. Postawisz miskę z jedzeniem?" });
             if (th > 0.6 && !HasProp("woda")) r.Add(new Prosba { Kind = "woda", Need = th, Text = "Chce mi się pić. Postawisz miskę z wodą?" });
-            if (t.Tired > 0.75 && !HasProp("lozko") && !HasProp("domek")) r.Add(new Prosba { Kind = "lozko", Need = t.Tired, Text = "Chce mi się spać. Zrobisz nam łóżko?" });
+            if (t.Tired > 0.75 && !HasProp("lozko") && !HasProp("lozko1") && !HasProp("lozko3") && !HasProp("domek")) r.Add(new Prosba { Kind = "lozko", Need = t.Tired, Text = "Chce mi się spać. Zrobisz nam łóżko?" });
             if (t.Dirty > 0.7 && !HasProp("balia")) r.Add(new Prosba { Kind = "balia", Need = t.Dirty, Text = "Przydałaby się kąpiel. Postawisz balię?" });
             if (t.Cold > 0.6 && p.Sleeping == false && !HasProp("kocyk") && HasProp("ognisko")) r.Add(new Prosba { Kind = "kocyk", Need = t.Cold * 0.8, Text = "Wciąż mi zimno. Dasz mi kocyk?" });
             return r;
