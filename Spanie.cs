@@ -8,6 +8,28 @@ using System.Windows.Forms;
 
 namespace Owieczka
 {
+    // bledy w trakcie dzialania: do owieczka-blad.txt, ten sam blad najwyzej raz na minute (tick co ~60 ms nie zaleje pliku)
+    static class Bledy
+    {
+        static readonly Dictionary<string, DateTime> ostatnio = new Dictionary<string, DateTime>();
+        public static void Zapisz(string gdzie, Exception ex)
+        {
+            try
+            {
+                string klucz = gdzie + "|" + ex.GetType().Name + "|" + ex.TargetSite;
+                lock (ostatnio)
+                {
+                    DateTime t;
+                    if (ostatnio.TryGetValue(klucz, out t) && (DateTime.Now - t).TotalSeconds < 60) return;
+                    ostatnio[klucz] = DateTime.Now;
+                }
+                System.IO.File.AppendAllText(System.IO.Path.Combine(Application.StartupPath, "owieczka-blad.txt"), DateTime.Now + " [" + gdzie + "]\r\n" + ex + "\r\n\r\n");
+                Social.Log("BLAD w " + gdzie + ": " + ex.GetType().Name + " " + ex.Message);
+            }
+            catch (Exception) { }
+        }
+    }
+
     partial class Life
     {
         // Wczesny: od 75% zmeczenia, tylko prawdziwe legowiska (domek, lozko, kanapa, kocyk)
@@ -210,7 +232,7 @@ namespace Owieczka
                 var m = d.M;
                 bool znikl = (m.Cel != null && (m.Cel.IsDisposed || !SameFloor(p, m.Cel))) || (m.Przy != null && (!m.Przy.Alive || !SameLevel(m.Przy, p)));
                 int krok = d.Ostatni == 0 ? 0 : Math.Max(0, Math.Min(1000, now - d.Ostatni)); d.Ostatni = now;
-                if (!znikl && (!p.Free || busy(p)) && now - d.Start < 120000) { d.Do += krok; continue; }     // najwyzej 2 min czekania          // zajety (berek, scena): zegar drogi stoi
+                if (!znikl && (!p.Free || busy(p))) { if (now - d.Start < 120000) d.Do += krok; else { spac.Remove(p); Social.Log("SEN porzucony (zajety za dlugo): " + Of(p).Name); } continue; }     // zajety: zegar stoi, najwyzej 2 min          // zajety (berek, scena): zegar drogi stoi
                 if (!znikl && now - d.Do >= 0 && Math.Abs(m.X - p.CX) < p.BodyWidth * 1.5) { Dotarl(p, d); continue; }     // prawie na miejscu
                 if (znikl || now - d.Do >= 0) { Ponow(p, d, znikl ? "miejsce zniklo" : "za dlugo"); continue; }
                 if (m.Przy != null) { int side = p.CX < m.Przy.CX ? -1 : 1; m.X = m.Przy.CX + side * (int)((p.BodyWidth + m.Przy.BodyWidth) * 0.4); }
@@ -231,6 +253,7 @@ namespace Owieczka
             d.Odrzucone.Add(d.M.Cel ?? (object)d.M.Przy ?? d.M.Rodzaj);
             d.Proby++;
             if (!p.Alive || p.Dragged) return;
+            if (d.Tryb == Sen.Wczesny) { if (d.Proby < 2) Wybierz(p, d); return; }     // wczesny sen tylko w legowisku: bez niego jeszcze czuwa
             if (d.Proby >= 2 || !Wybierz(p, d)) Zasnij(p, d, null);          // po dwoch porazkach: tu, gdzie stoi
         }
 
@@ -263,7 +286,11 @@ namespace Owieczka
 
         bool Zasnij(IPet p, DrogaSnu d, MiejsceSnu m)
         {
-            if (!ZasnijJesliWolno(p)) return false;                           // zajete miejsce: odejdzie kawalek i zasnie tam
+            if (!ZasnijJesliWolno(p))                                         // zajete miejsce: odejdzie kawalek i zasnie tam
+            {
+                if (!szukaSnu.Contains(p) && !p.Sleeping) Of(p).Tired = 0.5;      // zwierzak bez animacji snu - po prostu odpoczal
+                return false;
+            }
             Po(p, d);
             Social.Log("doszedl i zasypia (" + (m != null ? m.Opis : "tu, gdzie stoi") + "): " + Of(p).Name + " (" + d.Powod + ")");
             return true;

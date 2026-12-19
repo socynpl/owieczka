@@ -186,10 +186,20 @@ namespace Owieczka
             {
                 wake.WaitOne();
                 var cmd = Interlocked.Exchange(ref pending, null);
-                while (cmd != null)
+                try
                 {
-                    if (cmd.Path == null) { CloseDevice(); stoppedEv.Set(); break; }
-                    cmd = PlayFile(cmd.Path, cmd.StartMs);       // zwraca nowe polecenie, jesli przerwano granie
+                    while (cmd != null)
+                    {
+                        if (cmd.Path == null) { CloseDevice(); stoppedEv.Set(); break; }
+                        cmd = PlayFile(cmd.Path, cmd.StartMs);       // zwraca nowe polecenie, jesli przerwano granie
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // zepsuty plik muzyki czy brzmienia nie moze zamknac calego programu: cisza i wpis w pliku bledow
+                    Bledy.Zapisz("muzyka", ex);
+                    try { CloseDevice(); } catch (Exception) { }
+                    try { stoppedEv.Set(); } catch (Exception) { }
                 }
             }
         }

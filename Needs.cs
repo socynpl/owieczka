@@ -293,7 +293,7 @@ namespace Owieczka
                 if (Math.Abs(fire.CX - p.CX) > p.BodyWidth * 2) GoTo(p, fire, now);
                 return;                                                     // siedzi przy ogniu i sie grzeje
             }
-            if (rug != null && (rug.FreeFor(p) || rug.Sleeper == p) && SameFloor(p, rug))      // kocyk z rezerwacja (nie odbiera go temu, kto tam idzie spac)
+            if (rug != null && ((rug.FreeFor(p) && Zarezerwowane(rug, p) == 0) || rug.Sleeper == p) && SameFloor(p, rug))      // kocyk z rezerwacja (nie odbiera go temu, kto tam idzie spac)
             {
                 if (Math.Abs(rug.CX - p.CX) > rug.PixW / 3) GoTo(p, rug, now);
                 return;

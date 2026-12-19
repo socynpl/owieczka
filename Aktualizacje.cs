@@ -206,6 +206,7 @@ namespace Owieczka
                     try { Process.Start(w.Strona); } catch (Exception) { }
                 return;
             }
+            if (Application.OpenForms.OfType<Pobieranie>().Any(f => !f.IsDisposed)) { var f0 = Application.OpenForms.OfType<Pobieranie>().First(); f0.Activate(); return; }     // jedno pobieranie naraz
             new Pobieranie(w).Show();
         }
 

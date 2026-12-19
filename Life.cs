@@ -411,32 +411,35 @@ namespace Owieczka
             lastTick = now;
             foreach (var p in all) Of(p);
             Cleanup(all);
-            SenTick(all, now, busy);
+            K("SenTick", () => SenTick(all, now, busy));
             var busy0 = busy; busy = q => busy0(q) || spac.ContainsKey(q);      // w drodze do spania nic go nie zaczepia
 
-            Needs(all, dt, now, busy);
-            LenistwoTick(all, now, busy);
-            Shake(all);
-            CursorReactions(all, now, busy);
-            Apples(all, now, busy);
-            UserPresence(all, now, busy);
-            Follow(all, now, busy);
-            Party(all, now, busy);
-            Balls(all, now, busy);
-            Music(all, now, busy);
-            Extras(all, now, busy);
-            SoulTick(all, now, busy);
-            ApplesBelow(all, now, busy);
-            Growing(all);
-            FamilyTick(all, now, busy);
-            DomoweTick(all, now, busy);
-            AutoSave(all, now);
+            K("Needs", () => Needs(all, dt, now, busy));
+            K("LenistwoTick", () => LenistwoTick(all, now, busy));
+            K("Shake", () => Shake(all));
+            K("CursorReactions", () => CursorReactions(all, now, busy));
+            K("Apples", () => Apples(all, now, busy));
+            K("UserPresence", () => UserPresence(all, now, busy));
+            K("Follow", () => Follow(all, now, busy));
+            K("Party", () => Party(all, now, busy));
+            K("Balls", () => Balls(all, now, busy));
+            K("Music", () => Music(all, now, busy));
+            K("Extras", () => Extras(all, now, busy));
+            K("SoulTick", () => SoulTick(all, now, busy));
+            K("ApplesBelow", () => ApplesBelow(all, now, busy));
+            K("Growing", () => Growing(all));
+            K("FamilyTick", () => FamilyTick(all, now, busy));
+            K("DomoweTick", () => DomoweTick(all, now, busy));
+            K("AutoSave", () => AutoSave(all, now));
             if (DemoApples && now - nextDemo >= 0 && all.Count > 0)
             {
                 nextDemo = now + 30000;
                 DropApple(all[rnd.Next(all.Count)].CX + rnd.Next(-250, 250));
             }
         }
+
+        // jeden podsystem z bledem nie wylacza pozostalych: wpis do owieczka-blad.txt i dalej
+        static void K(string co, Action a) { try { a(); } catch (Exception ex) { Bledy.Zapisz(co, ex); } }
 
         void Cleanup(List<IPet> all)
         {
@@ -466,7 +469,7 @@ namespace Owieczka
                 if (t.Tired >= 1 && rnd.Next(100) < 8)
                 {
                     if (IdzSpac(p, Sen.Zwykly, "zmeczenie")) continue;
-                    if (!p.Sleeping && !szukaSnu.Contains(p) && MiejsceDoSnuWolne(p)) t.Tired = 0.5;      // zwierzak bez animacji snu - po prostu odpoczal
+                    if (!p.Sleeping && !szukaSnu.Contains(p) && !Prowadzony(p) && MiejsceDoSnuWolne(p)) t.Tired = 0.5;      // zwierzak bez animacji snu - po prostu odpoczal
                 }
                 else if (t.Tired > ProgSennosci && Cd(p, "sen-wczesny", now, 30000)) IdzSpac(p, Sen.Wczesny, "senny");     // legowisko w zasiegu: idzie wczesniej
             }

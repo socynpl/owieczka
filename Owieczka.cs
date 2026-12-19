@@ -828,7 +828,8 @@ namespace Owieczka
 
         // ------------------------------------------------- menu programu (ikona w zasobniku) i menu zwierzaka
         // Wspolne czesci (sterowniki, rzeczy, zabawy) sa budowane tymi samymi funkcjami w obu menu.
-        Font MenuFont() { return Theme.XP ? new Font("Tahoma", 8.25f) : SystemFonts.MenuFont; }
+        static Font menuFontXP;
+        Font MenuFont() { if (!Theme.XP) return SystemFonts.MenuFont; return menuFontXP ?? (menuFontXP = new Font("Tahoma", 8.25f)); }      // jedna czcionka zamiast nowej przy kazdym menu
         void SaveNow() { social.Life.Save(LivePets()); }
 
         void FillTrayMenu(ContextMenuStrip menu)
@@ -1431,6 +1432,9 @@ namespace Owieczka
             if (Array.IndexOf(args, "--elements") >= 0) LedgeMap.UseElements = true;
             if (Array.IndexOf(args, "--dusza-test") >= 0) Life.SoulSpeed = 720;
             if (args.Length == 2 && args[0] == "--lampki-arkusz") { Lights.Scale = 1; Lights.SaveSheet(args[1]); return; }
+            // blad w ticku na watku okien: wpis do owieczka-blad.txt zamiast stosu okienek bledu (kazdy tick otwieralby nowe)
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (o, e) => Bledy.Zapisz("okna", e.Exception);
             AppDomain.CurrentDomain.UnhandledException += (o, e) => { try { File.AppendAllText(Path.Combine(Application.StartupPath, "owieczka-blad.txt"), DateTime.Now + "\r\n" + e.ExceptionObject + "\r\n\r\n"); } catch (Exception) { } };
             Native.SetProcessDPIAware();
             Application.EnableVisualStyles();

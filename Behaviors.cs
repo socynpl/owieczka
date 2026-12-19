@@ -856,8 +856,10 @@ namespace Owieczka
         void MorningStart(List<IPet> all, int now)
         {
             morningDone = Today;
-            foreach (var p in all) if (p.Sleeping) Obudz(p, "ranek", 0);       // zmeczony w lozku spi dalej
-            morningLead = all.OrderByDescending(p => Of(p).Energy).First();
+            var obudzeni = new HashSet<IPet>();
+            foreach (var p in all) if (p.Sleeping && Obudz(p, "ranek", 0)) obudzeni.Add(p);       // zmeczony w lozku spi dalej
+            morningLead = all.Where(p => !p.Sleeping || obudzeni.Contains(p)).OrderByDescending(p => Of(p).Energy).FirstOrDefault();
+            if (morningLead == null) return;                                    // wszyscy jeszcze spia: rozgrzewki nie ma
             morningUntil = now + 10000; morningBeatAt = now; morningBeat = 0;
             EmoteBubble.Show(morningLead, "note");
             Social.Log("poranna rozgrzewka prowadzi " + Of(morningLead).Name);
