@@ -377,7 +377,7 @@ namespace Owieczka
             foreach (var p in order)
             {
                 var m = MindOf(p);
-                if (p.Sleeping && gapMin > 60) p.WakeUp();
+                if (p.Sleeping && gapMin > 60) Obudz(p, "powitanie", 0);
                 string intent = m.Trust < 0.3 ? "powitanie_nieufne" : early ? "powitanie_wczesnie" : gapMin < 0 || gapMin < 60 ? "powitanie_krotko" : gapMin < 36 * 60 ? "powitanie_dzien" : "powitanie_dlugo";
                 if (gapMin >= 60) m.Emo[m.Trust < 0.3 ? ECurious : EJoy] = Math.Max(m.Emo[EJoy], m.Style == "lękowy" ? 0.9 : 0.6);
                 if (speakers < (gapMin > 36 * 60 ? 2 : 1))

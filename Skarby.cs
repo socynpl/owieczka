@@ -848,6 +848,21 @@ namespace Owieczka
         public static readonly string[] StockKinds = { "patyk", "kamień", "moneta", "kość", "nasiono", "wełna", "kryształ" };
         public readonly Dictionary<string, int> Stock = new Dictionary<string, int>();
         readonly Dictionary<IPet, string> carry = new Dictionary<IPet, string>();
+        readonly Dictionary<IPet, int> carryOd = new Dictionary<IPet, int>();       // do kiedy niesienie moze jeszcze nie miec drogi (zwloka, podnoszenie)
+
+        // jedno wejscie do niesienia rzeczy do skrzyni: inna sprawa ustepuje (dawniej GoTo po cichu nie ruszal, gdy zwierzak juz gdzies szedl)
+        void NiesDoSkrzyni(IPet p, string item, Chest chest, int zwlokaMs = 0)
+        {
+            carry[p] = item; carryOd[p] = Environment.TickCount + zwlokaMs + 1500;
+            spac.Remove(p); fetching.Remove(p);
+            Action idz = () =>
+            {
+                if (!p.Alive || !carry.ContainsKey(p) || chest.IsDisposed) return;
+                errands.Remove(p);
+                GoTo(p, chest, Environment.TickCount);
+            };
+            if (zwlokaMs > 0) Later(zwlokaMs, idz); else idz();
+        }
         readonly Dictionary<IPet, int> nextDig = new Dictionary<IPet, int>();
         IPet searcher, lastSearcher; string searchFor; int searchTries; string forcedFind;      // zwierzak, ktory szuka brakujacego materialu
         string wanted; int wantedUntil, forceDigAt, hutAt, plantAt, birdAt, moleAt, woolAt, quilAt;
@@ -897,7 +912,7 @@ namespace Owieczka
                 Social.Log("wykopal: " + Of(p).Name + " - " + item);
                 if (DoWoreczka(p, item)) return;
                 var chest = Find<Chest>();
-                if (chest != null && SameFloor(p, chest) && !errands.ContainsKey(p)) { carry[p] = item; GoTo(p, chest, Environment.TickCount); }      // zajety czyms innym odklada od razu
+                if (chest != null && SameFloor(p, chest) && !errands.ContainsKey(p)) NiesDoSkrzyni(p, item, chest);      // zajety czyms innym odklada od razu
                 else Give(item, 1);
             });
             return true;
@@ -996,7 +1011,7 @@ namespace Owieczka
                 case "wełna": Give("wełna", 2); break;
                 case "bączek": var t = PlaceProp("bączek", m.CX + (m.CX > Screen.PrimaryScreen.WorkingArea.Left + 300 ? -1 : 1) * 40 * ScaleK) as SpinTop; if (t != null) t.Twirl(); break;
                 default:
-                    foreach (var p in World.Pets()) { Feed(p, 0.5); Cheer(p, 0.1); if (!p.Sleeping) EmoteBubble.Show(p, "heart"); }
+                    foreach (var p in World.Pets()) { if (p.Sleeping) continue; Feed(p, 0.5); Cheer(p, 0.1); EmoteBubble.Show(p, "heart"); }      // spiacy nie je przez sen
                     break;
             }
             if (buyer != null) { buyer.Bop(); EmoteBubble.Show(buyer, "coin"); }
@@ -1041,7 +1056,15 @@ namespace Owieczka
             RoslinyTick(all, now, busy);
             WoreczkiTick(all, now, busy);
             // niesione rzeczy, ktore nie dotarly do skrzyni, i tak nie przepadaja
-            foreach (var kv in carry.ToList()) if (!errands.ContainsKey(kv.Key) || !kv.Key.Alive) { carry.Remove(kv.Key); if (!kv.Value.StartsWith(PamiatkaPrefix)) Give(kv.Value, 1); }
+            // niesienie przerwane: zwierzak upuszcza rzecz (widac ja na ziemi, ktos ja podniesie) zamiast teleportu do skrzyni
+            foreach (var kv in carry.ToList())
+            {
+                var cp = kv.Key; int od; carryOd.TryGetValue(cp, out od);
+                if (!cp.Alive) { carry.Remove(cp); carryOd.Remove(cp); if (!kv.Value.StartsWith(PamiatkaPrefix)) Give(kv.Value, 1); continue; }
+                if (errands.ContainsKey(cp) || now - od < 0) continue;
+                carryOd.Remove(cp);
+                Upusc(cp, kv.Value);
+            }
 
             // kopanie: z ciekawosci co kilka minut, a gdy brakuje materialu - od razu
             foreach (var p in all)

@@ -222,7 +222,7 @@ namespace Owieczka
                 if (bk == null || fr == null) { Close(); return; }
                 double k = wpx / 336.0;
                 int left = pet.CX - wpx / 2, top = (int)Math.Round(ty - 135 * k);
-                if (!back.Visible) back.Show();
+                if (!back.Visible) { if (PelnyEkran.Ukrywa(new Rectangle(left, top, bk.Width, bk.Height))) return; back.Show(); }
                 back.Put(bk, a, left, top);
                 Draw(fr, a, left, top);
                 if (age % 300 < 30)

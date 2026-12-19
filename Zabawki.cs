@@ -104,7 +104,7 @@ namespace Owieczka
                     if (sign != 0) p.FaceTo(sign);
                     p.Bop(); EmoteBubble.Show(p, "ball");
                     Social.Log("sprzata pilke: " + Of(p).Name);
-                    if (SameFloor(p, chest)) { carry[p] = "piłka"; GoTo(p, chest, now); }
+                    if (SameFloor(p, chest)) NiesDoSkrzyni(p, "piłka", chest);
                     else Give("piłka", 1);
                     continue;
                 }
@@ -122,7 +122,7 @@ namespace Owieczka
             p.Bop(); EmoteBubble.Show(p, "star");
             Social.Log("sprzata baczka: " + Of(p).Name);
             var chest = Find<Chest>();
-            if (chest != null && SameFloor(p, chest)) { carry[p] = "bączek"; GoTo(p, chest, Environment.TickCount); }
+            if (chest != null && SameFloor(p, chest)) NiesDoSkrzyni(p, "bączek", chest);
             else Give("bączek", 1);
         }
 

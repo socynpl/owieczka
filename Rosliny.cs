@@ -710,7 +710,7 @@ namespace Owieczka
                     if (sp != "tuptus") break;
                     if (!p.Play("sit")) p.Bop();
                     EmoteBubble.Show(p, "heart"); Cheer(p, 0.1);
-                    if (Plant.Noc && t.Tired > 0.5) p.Doze();
+                    if (Plant.Noc && t.Tired > 0.5) ZasnijTutaj(p, "przy grzybku");
                     Social.Log("pilnuje grzybka: " + t.Name);
                     return;
             }

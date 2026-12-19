@@ -139,7 +139,7 @@ namespace Owieczka
             t.Tick += (s, e) =>
             {
                 n++;
-                bool stop = u.IsDisposed || !p.Alive || !p.Free || p.Sleeping || p.Dragged || n > 100 || MusiOdlozyc(p) || errands.ContainsKey(p) || carry.ContainsKey(p);
+                bool stop = u.IsDisposed || !p.Alive || !p.Free || p.Sleeping || p.Dragged || n > 100 || MusiOdlozyc(p) || errands.ContainsKey(p) || carry.ContainsKey(p) || busy(p) || spac.ContainsKey(p);
                 if (!stop)
                 {
                     int dx = u.CX - p.CX;
@@ -150,7 +150,7 @@ namespace Owieczka
                         var chest = Find<Chest>();
                         if (!p.Play("sniff")) p.Bop();
                         Social.Log("podnosi upuszczona rzecz: " + Of(p).Name + " - " + u.Item);
-                        if (chest != null && SameFloor(p, chest)) { carry[p] = u.Item; Later(900, () => { if (p.Alive && carry.ContainsKey(p)) GoTo(p, chest, Environment.TickCount); }); }
+                        if (chest != null && SameFloor(p, chest)) NiesDoSkrzyni(p, u.Item, chest, 900);
                         else if (u.Item.StartsWith(PamiatkaPrefix)) PamiatkaOdlozona(p); else Give(u.Item, 1);
                     }
                     else if (n % 5 == 1) p.WalkTowards(Math.Sign(dx));
@@ -167,7 +167,7 @@ namespace Owieczka
             var wa = Screen.PrimaryScreen.WorkingArea;
             var chest = Find<Chest>() ?? PlaceProp("skrzynia", wa.Left + 120) as Chest;
             var ps = all.Where(q => q.Alive && !Of(q).Baby && !q.Sleeping).Take(2).ToList(); L("zwierzakow: " + ps.Count);
-            foreach (var p in ps) { carry[p] = "kamień"; GoTo(p, chest, Environment.TickCount); L("niesie: " + Of(p).Name); }
+            foreach (var p in ps) { NiesDoSkrzyni(p, "kamień", chest); L("niesie: " + Of(p).Name); }
             Later(2500, () => { if (ps.Count > 0) { ps[0].Doze(); L("usypiam: " + Of(ps[0]).Name); } if (ps.Count > 1) { ps[1].Eat(); L("je: " + Of(ps[1]).Name); } });
             Later(5000, () => L("lezy upuszczonych: " + upuszczone.Count + ", niesie: " + carry.Count));
             Later(20000, () => { if (ps.Count > 0) { ps[0].WakeUp(); L("budze: " + Of(ps[0]).Name); } });
@@ -435,6 +435,7 @@ namespace Owieczka
                 var r = o as Blanket; if (r != null && r.Sleeper == p) return "śpi pod kocykiem";
             }
             if (p.Sleeping) return InHut(p) ? "śpi w domku" : "śpi";
+            string sen = DokadIdzieSpac(p); if (sen != null) return sen;
             string item;
             if (carry.TryGetValue(p, out item)) return "niesie " + (item.StartsWith(PamiatkaPrefix) ? "pamiątkę" : item) + " do skrzyni";
             Prezent pr; if (prezenty.TryGetValue(p, out pr) && pr.To.Alive) return "niesie prezent dla " + NameCase(Of(pr.To).Name, 1);

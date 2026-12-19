@@ -9,7 +9,7 @@ if (-not $dst) { $dst = Join-Path $src 'GitHub' }
 if (-not (Test-Path -LiteralPath (Join-Path $src 'Owieczka.cs'))) { throw "To nie jest folder projektu Owieczki: $src" }
 if (-not (Test-Path -LiteralPath (Join-Path $dst '.git'))) { throw "Folder docelowy nie jest repozytorium git: $dst" }
 # nigdy nie publikujemy: profilu, kopii, dziennikow, sum, plikow tymczasowych, profili testowych i wewnetrznych instrukcji
-$xf = @('owieczka-*.txt*', '*.bak', '*.original', '*.pending', '*.sha256', '*.tmp', 'INSTRUKCJA-DLA-AI.md', '*.pyc', '*-dane.js')
+$xf = @('owieczka-*.txt*', '*.bak', '*.original', '*.pending', '*.sha256', '*.tmp', 'INSTRUKCJA-DLA-AI.md', '*.pyc', '*-dane.js', 'handlarz.html')
 $xd = @('profil-test', 'profil-narzedzi', '__pycache__', 'kopie-zapasowe', 'archiwum', 'gify')
 function Mirror($a, $b, [string[]]$extra) {
     robocopy $a $b @extra /XF @xf /XD @xd /NFL /NDL /NJH /NJS /NP | Out-Null

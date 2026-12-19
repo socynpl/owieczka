@@ -146,6 +146,8 @@ namespace Owieczka
             return Climber == null && Descender == null && sleepers.Skip(1).Any(s => s == null);
         }
 
+        public int WolneMiejsca(bool baby) { return baby ? (sleepers[0] == null ? 1 : 0) : sleepers.Count(s => s == null); }
+
         // zwierzak przy lozku idzie spac: na najnizsze wolne pietro (wyzej po drabince)
         public bool Take(IPet p, bool baby = false)
         {
@@ -383,14 +385,13 @@ namespace Owieczka
                 thirst[p] = th;
                 var t = Of(p);
                 if (!p.Free || busy(p) || errands.ContainsKey(p)) continue;
-                if (wb != null && th > 0.7 && !p.Sleeping && wb.Water > 0 && SameFloor(p, wb) && Cd(p, "idzie-pic", now, 20000)) { GoTo(p, wb, now); continue; }
+                if (wb != null && th > ProgPragnienia && !p.Sleeping && wb.Water > 0 && SameFloor(p, wb) && Cd(p, "idzie-pic", now, 20000)) { GoTo(p, wb, now); continue; }
                 var bunk = BunkFor(p, t.Baby);
                 if (bunk == null) continue;
                 if (p.Sleeping)
                 {
-                    if (Math.Abs(p.CX - bunk.BedCX) < bunk.PixW / 2) bunk.Take(p, t.Baby);          // zasnal tuz przy lozku
+                    if (Math.Abs(p.CX - bunk.BedCX) < bunk.PixW / 2 && Zarezerwowane(bunk, p) < bunk.WolneMiejsca(t.Baby)) bunk.Take(p, t.Baby);          // zasnal tuz przy lozku (nie zabiera miejsca temu, kto do niego idzie)
                 }
-                else if (t.Tired > 0.75 && Cd(p, "idzie-do-lozka", now, 30000)) GoTo(p, bunk, now);
             }
             foreach (var k in thirst.Keys.Where(k => !k.Alive).ToList()) thirst.Remove(k);
         }

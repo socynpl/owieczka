@@ -478,9 +478,8 @@ namespace Owieczka
             {
                 loudSince = 0;
                 foreach (var p in all)
-                    if (p.Sleeping && rnd.Next(100) < 50)
+                    if (p.Sleeping && rnd.Next(100) < 50 && Obudz(p, "glosna muzyka", 1))
                     {
-                        p.WakeUp();
                         EmoteBubble.Show(p, Of(p).Energy < 0.4 ? "anger" : "note");
                         Social.Log("glosna muzyka obudzila: " + Of(p).Name);
                     }
@@ -494,34 +493,6 @@ namespace Owieczka
             MuzykaRytm(all);                                     // tylko tanczacy w sesji (Lenistwo.cs)
         }
 
-        // ------------------------------------------------- wspolne spanie noca
-        readonly Dictionary<IPet, int> pileTries = new Dictionary<IPet, int>();
-
-        // true = zwierzak idzie jeszcze do przyjaciela, zeby spac obok niego
-        bool GoToSleepNearFriend(IPet p, List<IPet> all, int now)
-        {
-            if (!Night) return false;
-            var home = Find<Hut>();
-            if (home != null && home.Done && SameFloor(p, home)) return false;      // jest domek: wszyscy spia w nim razem (GoToFavSpot)
-            IPet best = null; double ba = 0.2;
-            foreach (var o in all)
-            {
-                if (o == p || !SameLevel(o, p)) continue;
-                double a = Affinity(p, o) + (o.Sleeping ? 0.2 : 0);
-                if (a > ba) { ba = a; best = o; }
-            }
-            if (best == null) return SleepUnderLights(p, now);
-            int dx = best.CX - p.CX;
-            int tries; pileTries.TryGetValue(p, out tries);
-            if (Math.Abs(dx) < p.BodyWidth * 1.3 || tries >= 5) { pileTries.Remove(p); return false; }
-            int nd; nudge.TryGetValue(p, out nd);
-            if (now - nd < 0) return true;
-            nudge[p] = now + 2500;
-            pileTries[p] = tries + 1;
-            p.WalkTowards(Math.Sign(dx));
-            if (tries == 0) { EmoteBubble.Show(p, "zzz"); Social.Log("idzie spac obok przyjaciela: " + Of(p).Name + " -> " + Of(best).Name); }
-            return true;
-        }
 
         // ------------------------------------------------- jablko pietro nizej
         void ApplesBelow(List<IPet> all, int now, Func<IPet, bool> busy)

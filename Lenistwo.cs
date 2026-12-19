@@ -43,7 +43,7 @@ namespace Owieczka
         bool PilnePotrzeby(IPet p, Traits t)
         {
             double th; thirst.TryGetValue(p, out th);
-            return t.Hunger > 0.65 || th > 0.65 || t.Dirty > 0.8 || t.Cold > 0.5;
+            return t.Hunger >= ProgGlodu || th >= ProgPragnienia || t.Dirty > ProgBrudu || t.Cold >= ProgZimna;      // te same progi, od ktorych zwierzak sam dziala
         }
 
         string Poza(XmlPet xp, Traits t)
@@ -60,7 +60,7 @@ namespace Owieczka
         string Dodatek(XmlPet xp, Traits t, Lenie L)
         {
             var l = new List<string>();
-            if (t.Cold > 0.3) l.Add(HasProp("ognisko") ? "warm_paws" : "shiver");
+            if (t.Cold > 0.3) l.Add(PrzyOgniu(xp) ? "warm_paws" : "shiver");
             l.Add("breathe_idle"); l.Add("breathe_idle");
             l.Add("groom_self"); l.Add("tailwag"); l.Add("look");
             if (L.Pose == "sit") { l.Add("knit"); if (t.Curious > 0.55 || t.Playful > 0.6) l.Add("hammer"); }
@@ -87,7 +87,7 @@ namespace Owieczka
                 if (!nextLaze.TryGetValue(p, out n)) { nextLaze[p] = now + 20000 + rnd.Next(40000); continue; }
                 if (now - n < 0) continue;
                 if (!p.Free || busy(p) || p.Sleeping || p.Dragged || Following(p) || Tanczy(p) || xp.Veil || xp.CarriedBy != null) { nextLaze[p] = now + 4000; continue; }
-                if (PilnePotrzeby(p, t) || t.Tired > 0.7) { nextLaze[p] = now + 20000; continue; }      // zmeczony szuka miejsca do spania, nie lenistwa
+                if (PilnePotrzeby(p, t) || (t.Tired > ProgSennosci && MaLegowisko(p)) || Prowadzony(p)) { nextLaze[p] = now + 20000; continue; }      // senny z legowiskiem idzie spac; bez niego moze odpoczac lezac
                 if (PrzySpiacym(p) != null) { nextLaze[p] = now + 5000; continue; }                    // przy lozku ze spiacym nie siada
                 double lz = Lenistwo(t);
                 if (rnd.NextDouble() > lz)
@@ -182,11 +182,11 @@ namespace Owieczka
             foreach (var p in all)
             {
                 var xp = p as XmlPet;
-                if (xp == null || p.Sleeping || p.Dragged || xp.Veil || xp.CarriedBy != null || !xp.Grounded) continue;
+                if (xp == null || p.Sleeping || p.Dragged || xp.Veil || xp.CarriedBy != null || !xp.Grounded || Prowadzony(p)) continue;     // je, pije, idzie gdzies - nie przeganiamy
                 var t = Of(p);
                 var b = PrzySpiacym(p);
                 if (b == null) continue;
-                if (t.Tired > 0.7 || t.Cold > 0.4 && b.FreeFor(p, t.Baby)) continue;        // sam chce spac (albo jest mu zimno) - zajmie wolne miejsce
+                if (t.Tired > ProgSennosci || t.Cold > 0.4 && b.FreeFor(p, t.Baby)) continue;        // sam chce spac (albo jest mu zimno) - zajmie wolne miejsce
                 if (WRuchu(xp.AnimName)) continue;                                            // tylko przechodzi obok - nie zawracamy go
                 int c; if (ciszaAt.TryGetValue(p, out c) && now - c < 60000) continue;        // po odejsciu minute spokoju
                 ciszaAt[p] = now;
@@ -266,7 +266,12 @@ namespace Owieczka
         {
             if (xp.Dragged || xp.CarriedBy != null || xp.Veil) { WstanZLenienia(xp, "przerwane", false); return; }
             if (xp.Sleeping) { lenie.Remove(xp); xp.Hold(0); Social.Log("lenistwo: " + t.Name + " zasnal"); return; }
-            if (t.Tired > 0.75) { WstanZLenienia(xp, "zmeczony, idzie spac", false); return; }      // spac idzie do lozka / na kocyk / do domku (Needs, DomoweTick)
+            if (t.Tired >= 1 || (t.Tired > ProgSennosci && MaLegowisko(xp)))                      // spac: wspolny wybor miejsca (Spanie.cs)
+            {
+                WstanZLenienia(xp, "zmeczony, idzie spac", false);
+                Later(400, () => { if (xp.Alive && !xp.Sleeping) IdzSpac(xp, t.Tired >= 1 ? Sen.Zwykly : Sen.Wczesny, "z lenienia"); });
+                return;
+            }
             if (PilnePotrzeby(xp, t) || Apple.All.Any(a => !a.IsDisposed && a.Landed && a.EatenBy == null && Math.Abs(a.CX - ((IPet)xp).CX) < 400 && t.Hunger > 0.3))
             { WstanZLenienia(xp, "potrzeba", false); return; }
             if (now - L.Until >= 0) { WstanZLenienia(xp, "koniec", true); return; }
@@ -378,7 +383,7 @@ namespace Owieczka
                 int u;
                 if (danceUntil.TryGetValue(p, out u))
                 {
-                    if (now - u < 0 && Of(p).Tired <= 0.75 && !PilnePotrzeby(p, Of(p))) continue;     // zmeczony albo glodny konczy taniec
+                    if (now - u < 0 && Of(p).Tired <= ProgSennosci && !PilnePotrzeby(p, Of(p))) continue;     // zmeczony albo glodny konczy taniec
                     danceUntil.Remove(p); xp.Hold(0);
                     danceNext[p] = now + 8000 + rnd.Next(20000);
                     if (xp.Has("idle")) xp.Play("idle");
@@ -387,7 +392,7 @@ namespace Owieczka
                 int nx; if (danceNext.TryGetValue(p, out nx) && now - nx < 0) continue;
                 if (!p.Free || busy(p) || lenie.ContainsKey(p) || p.Dragged) continue;
                 var t = Of(p);
-                if (t.Tired > 0.7 || PilnePotrzeby(p, t)) continue;
+                if (t.Tired > ProgSennosci || PilnePotrzeby(p, t)) continue;
                 double groove = 0.1 + t.Playful * 0.4 + t.Energy * 0.3 - t.Tired * 0.4 + (FavSongPlaying(t) ? 0.4 : 0);
                 if (rnd.NextDouble() < groove && xp.Has("dance"))
                 {

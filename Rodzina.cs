@@ -73,6 +73,28 @@ namespace Owieczka
         string PairKey(IPet a, IPet b) { return PairKey(Of(a).Name, Of(b).Name); }
         int Sex(IPet p) { var t = Of(p); if (t.Gender == 0) t.Gender = t.Name.Split(' ')[0].EndsWith("a") ? 2 : 1; return t.Gender; }
         IPet PetNamed(List<IPet> all, string n) { return all.FirstOrDefault(p => p.Alive && Of(p).Name == n); }
+
+        // pary maluch -> rodzic wedlug zapisanego pochodzenia (Traits.Parents), nie wedlug tego, za kim maluch akurat chodzi.
+        // Z dwojga rodzicow liczy sie ten na tym samym pietrze i blizej.
+        List<KeyValuePair<IPet, IPet>> Maluchy(List<IPet> all)
+        {
+            var l = new List<KeyValuePair<IPet, IPet>>();
+            foreach (var kid in all)
+            {
+                if (!kid.Alive) continue;
+                var t = Of(kid);
+                if (!t.Baby || string.IsNullOrEmpty(t.Parents)) continue;
+                IPet best = null;
+                foreach (var n in t.Parents.Split(new[] { " i " }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var par = PetNamed(all, n.Trim());
+                    if (par == null || par == kid) continue;
+                    if (best == null || (SameLevel(par, kid) && !SameLevel(best, kid)) || (SameLevel(par, kid) == SameLevel(best, kid) && Math.Abs(par.CX - kid.CX) < Math.Abs(best.CX - kid.CX))) best = par;
+                }
+                if (best != null) l.Add(new KeyValuePair<IPet, IPet>(kid, best));
+            }
+            return l;
+        }
         static T2 Pick<T2>(Random r, params T2[] xs) { return xs[r.Next(xs.Length)]; }
 
         public bool IsCouple(IPet a, IPet b) { return couples.Contains(PairKey(a, b)); }
@@ -375,9 +397,9 @@ namespace Owieczka
         // opieka: karmienie, kolysanka, ochrona, patrzenie w dol na malucha
         void Care(List<IPet> all, int now, Func<IPet, bool> busy)
         {
-            foreach (var kv in following.ToList())
+            foreach (var kv in Maluchy(all))
             {
-                IPet kid = kv.Key, par = kv.Value.Key;
+                IPet kid = kv.Key, par = kv.Value;
                 if (!kid.Alive || !par.Alive || !Of(kid).Baby || par.Sleeping) continue;
                 var tk = Of(kid);
                 if ((kid.Dragged || kid.Dropped) && Cd(par, "ochrona", now, 20000))
@@ -408,7 +430,7 @@ namespace Owieczka
                     {
                         if (!kid.Alive) return;
                         if (!kid.Play("baby_beg")) kid.Eat();
-                        tk.Hunger = Math.Max(0, tk.Hunger - 0.5);
+                        Feed(kid, 0.5);
                         EmoteBubble.Show(kid, "heart");
                     });
                     Social.Log("karmienie mlodego: " + Of(par).Name + " -> " + tk.Name);

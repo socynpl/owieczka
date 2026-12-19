@@ -569,6 +569,7 @@ namespace Owieczka
                 };
                 tut.Start();
             }
+            int spt = Array.IndexOf(args, "--spanie-test"); if (spt >= 0) { bool zd = spt + 1 < args.Length && args[spt + 1] == "domek"; var spx = new Timer { Interval = 7000 }; spx.Tick += (s14, e14) => { spx.Stop(); social.Life.TestSpania(zd); }; spx.Start(); }
             if (Array.IndexOf(args, "--upusc-test") >= 0) { var upt = new Timer { Interval = 7000 }; upt.Tick += (s13, e13) => { upt.Stop(); social.Life.TestUpusc(LivePets()); }; upt.Start(); }
             if (Array.IndexOf(args, "--dymek-test") >= 0)            // test: tresc dymka nad kazdym zwierzakiem co 6 s
             { var dyt = new Timer { Interval = 6000 }; dyt.Tick += (s10, e10) => { foreach (var xp in LivePets().OfType<XmlPet>()) Social.Log("DYMEK " + (PetTip(xp) ?? "-").Replace("\n", " | ")); }; dyt.Start(); }
@@ -746,7 +747,7 @@ namespace Owieczka
 
         public void AllSleep()
         {
-            foreach (var p in LivePets()) if (p.Free) p.Doze();
+            social.Life.WszyscySpac();                          // kazdy idzie do swojego miejsca (Spanie.cs)
         }
 
         public void AllWake() { foreach (var p in LivePets()) p.WakeUp(); }

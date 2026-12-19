@@ -59,7 +59,7 @@ namespace Owieczka
             public Okno() { CacheBitmap = true; Text = "łapki"; }
             protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x20; return cp; } }   // przepuszcza klikniecia
             protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
-            public void Put(Bitmap b, int x, int y) { if (!Visible) Show(); Draw(b, 255, x, y); }
+            public void Put(Bitmap b, int x, int y) { if (!Visible) { if (PelnyEkran.Ukrywa(new Rectangle(x, y, b.Width, b.Height))) return; Show(); } Draw(b, 255, x, y); }
             public int Ticks;
         }
 

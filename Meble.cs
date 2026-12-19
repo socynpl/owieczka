@@ -360,9 +360,7 @@ namespace Owieczka
             {
                 if (!p.Free || p.Sleeping || busy(p) || errands.ContainsKey(p) || !OnFloor(p) || Atlas.Species(p) == null) continue;
                 var t = Of(p);
-                // drzemka na kanapie w dzien (w nocy spia w domku)
-                if (sofa != null && t.Tired > 0.75 && !Night && sofa.HasFree && SameFloor(p, sofa) && Cd(p, "kanapa-drzemka", now, 60000))
-                { mebelCel[p] = "drzemka"; GoTo(p, sofa, now); continue; }
+                // drzemka na kanapie: wspolny wybor miejsca do snu (Spanie.cs)
                 int r = mrnd.Next(1000), x = NeedsFast ? 8 : 1;          // test potrzeb: czesciej
                 // maluch skacze po kanapie
                 if (sofa != null && t.Baby && r < 8 * x && sofa.HasFree && SameFloor(p, sofa) && Cd(p, "kanapa-skoki", now, NeedsFast ? 30000 : 5 * 60000))
@@ -384,7 +382,7 @@ namespace Owieczka
         {
             var sofa = o as Kanapa; var chair = o as Krzeslo; var table = o as Stol;
             if (sofa == null && chair == null && table == null) return false;
-            string cel; if (!mebelCel.TryGetValue(p, out cel)) cel = sofa != null ? (t.Tired > 0.6 ? "drzemka" : "kanapa") : chair != null ? "krzeslo" : "chowany";
+            string cel; if (!mebelCel.TryGetValue(p, out cel)) cel = sofa != null ? "kanapa" : chair != null ? "krzeslo" : "chowany";
             mebelCel.Remove(p);
             int ms = (20000 + mrnd.Next(20000));
             if (sofa != null)

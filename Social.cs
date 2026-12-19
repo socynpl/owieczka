@@ -394,16 +394,16 @@ namespace Owieczka
                     if (a.Sleeping != b.Sleeping)
                     {
                         IPet awake = a.Sleeping ? b : a;
-                        if (awake.Free && Ready(awake, now) && rnd.Next(100) < 3 && Life.MiejsceDoSnuWolne(awake))   // obok, ale nie na spiacym
+                        if (awake.Free && !Life.Prowadzony(awake) && Ready(awake, now) && rnd.Next(100) < 3 && Life.Of(awake).Tired > 0.4)
                         {
-                            awake.Doze();
                             Rest(awake, now, 20000);
-                            if (awake.Sleeping) { EmoteBubble.Show(awake, "zzz"); Log("zaraza sennoscia: " + awake); }
+                            if (Life.IdzSpac(awake, Life.Sen.Leniwy, "zaraza sennoscia")) Log("zaraza sennoscia: " + awake);      // wspolny wybor miejsca: przyjaciel obok ma punkty
                         }
                         continue;
                     }
                     if (a.Sleeping || b.Sleeping) continue;              // spiacy (np. dwoje na pietrowym lozku) sie nie spotykaja
                     if (!a.Free || !b.Free || !Ready(a, now) || !Ready(b, now) || Life.Following(a) && Life.Following(b)) continue;
+                    if (Life.Prowadzony(a) || Life.Prowadzony(b)) continue;                     // idzie do miski, lozka, skrzyni - nie zaczepiamy
                     long key = Key(a, b);
                     int until;
                     if (pairCooldown.TryGetValue(key, out until) && now - until < 0) continue;
@@ -429,7 +429,7 @@ namespace Owieczka
                 if (now - t < 0) continue;
                 var tr = Life.Of(p);
                 nextThink[p] = now + (int)((9000 + rnd.Next(14000)) * (1.4 - tr.Energy * 0.8));   // spokojniej (bylo 5-14 s)
-                if (!p.Free || p.Sleeping || !Ready(p, now) || InChase(p)) continue;
+                if (!p.Free || p.Sleeping || !Ready(p, now) || InChase(p) || Life.Prowadzony(p)) continue;
                 Life.Think(p, all, now);
                 IPet best = null;
                 int bestD = int.MaxValue;
@@ -445,7 +445,7 @@ namespace Owieczka
                 var tb = Life.Of(best);
                 int chase = (int)(4 + (tr.Playful + tb.Playful) * 12 - tb.Tired * 10);
                 int visit = chase + (int)(10 + tr.Social * 40 + Life.Affinity(p, best) * 20);
-                if (r < chase && chaser == null && best.Free && !best.Sleeping)
+                if (r < chase && chaser == null && best.Free && !best.Sleeping && !Life.Prowadzony(best))
                 {
                     chaser = p; runner = best; chaseUntil = now + 12000; chaseSwaps = 0; chaseNudge = 0; chaseGrace = now + 800;
                     EmoteBubble.Show(p, "!"); EmoteBubble.Show(best, "!");

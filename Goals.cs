@@ -121,7 +121,7 @@ namespace Owieczka
             if (f.Length < 2 || f[1] == "skrzynia" || errands.ContainsKey(p) || carry.ContainsKey(p) || Upuscil(p)) return;
             var chest = Find<Chest>();
             if (chest == null || !SameFloor(p, chest)) return;
-            carry[p] = PamiatkaPrefix + f[0]; GoTo(p, chest, Environment.TickCount);
+            NiesDoSkrzyni(p, PamiatkaPrefix + f[0], chest);
             Social.Log("niesie pamiatke do skrzyni: " + m.T.Name + " - " + f[0]);
         }
         public void PamiatkaOdlozona(IPet p)
@@ -241,7 +241,7 @@ namespace Owieczka
                 if (bi >= 0) cands.Add(new Goal { Kind = "miejsce", Target = bi.ToString(), Weight = 0.3 + m.Places[bi] * 0.35, Created = SoulNow });
             }
             if (NeedsOn && t.Bored>=0.75 && t.Tired<=0.85) cands.Add(new Goal{Kind="rozrywka",Weight=t.Bored,Created=SoulNow});
-            if(t.Tired>0.58)cands.Add(new Goal{Kind="pauza",Weight=t.Tired,Created=SoulNow});
+            if (t.Tired > 0.58 && t.Tired <= ProgSennosci && !lenie.ContainsKey(p)) cands.Add(new Goal { Kind = "pauza", Weight = t.Tired, Created = SoulNow });      // przy lenistwie i sennosci prowadzi kto inny
             if (cands.Count == 0) return;
 
             // wartosc = waga x pilnosc x szansa x zgodnosc z wartosciami - koszt; potem losowanie sposrod trzech najlepszych
@@ -357,7 +357,7 @@ namespace Owieczka
             int dx = tx - p.CX, reach = g.Kind == "pokaz" ? 160 : g.Kind == "przepros" ? (int)(p.BodyWidth * 1.3) : 45;
             if (Math.Abs(dx) > reach)
             {
-                if (!p.Free || busy(p)) return;
+                if (!p.Free || busy(p) || errands.ContainsKey(p) || fetching.ContainsKey(p) || carry.ContainsKey(p)) return;     // inna sprawa prowadzi: cel czeka
                 m.WalkNudge = now + 900;
                 if (Math.Abs(dx) > 350) p.RunTowards(Math.Sign(dx)); else p.WalkTowards(Math.Sign(dx));
                 return;
@@ -408,7 +408,7 @@ namespace Owieczka
                 case "pokaz": if (!string.IsNullOrEmpty(m.T.Trick)) { p.FaceTo(Math.Sign(Cursor.Position.X - p.CX)); DoTrick(p, m.T.Trick, false); } break;
                 case "szukaj": p.TurnAround(); EmoteBubble.Show(p, "?"); QueueSay(p, m, "odejscie_pyta", 0.7, "kto", g.Target.Split('|')[0], true); break;
                 case "swieta": if(!p.Play("hang_ornament"))p.Play("wave"); break;
-            case "rytual": p.TurnAround(); Later(1500, () => { if (p.Alive && p.Free) { p.Doze(); if (p.Sleeping) EmoteBubble.Show(p, "zzz"); } }); break;
+            case "rytual": p.TurnAround(); Later(1500, () => { if (p.Alive && p.Free) ZasnijTutaj(p, "rytual"); }); break;
                 case "pamiatka": p.Play("sniff"); QueueSay(p, m, "pamiatka", 0.5, "rzecz", m.Keepsake, true); break;
                 case "miejsce":
                     if (!p.Play(m.T.Tired > 0.5 || rnd.Next(3) == 0 ? "lie" : "sit")) p.Play("look");

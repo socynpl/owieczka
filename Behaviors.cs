@@ -203,7 +203,7 @@ namespace Owieczka
                 }
             }
             // 18. upal: czesciej odpoczywa
-            if (hot && rnd.Next(100) < 20) { EmoteBubble.Show(p, "sweat"); if (!p.Play("lie")) p.Doze(); return; }
+            if (hot && rnd.Next(100) < 20) { EmoteBubble.Show(p, "sweat"); if (!p.Play("lie")) IdzSpac(p, Sen.Leniwy, "upal"); return; }
             // 40. deszcz, 38. zle miejsce
             if (RainThink(p, all, now)) return;
             if (AvoidBadPlace(p, now)) return;
@@ -216,7 +216,7 @@ namespace Owieczka
                     prankCd = now + 10 * 60000;
                     Lights.Brightness = Math.Max(30, Lights.Brightness - 30); Lights.Refresh(true);
                     if (Lights.Controller != null && !Lights.Controller.IsDisposed) Lights.Controller.Invalidate();
-                    ZasnijJesliWolno(p); EmoteBubble.Show(p, "zzz");
+                    IdzSpac(p, Sen.Leniwy, "lampki");
                     Social.Log("spioch przygasil lampki: " + t.Name);
                     return;
                 }
@@ -418,7 +418,7 @@ namespace Owieczka
 
         void AteApple(IPet e)
         {
-            Fed(e, 0.3, 0.1);
+            Fed(e, 0, 0.1);                      // jedzenie liczy Feed; soczyste jablko dodaje troche picia
             if (grudgeUntil.Remove(e)) { EmoteBubble.Show(e, "heart"); Social.Log("jablko: " + Of(e).Name + " wybacza potrzasanie"); }
             IPet giver;
             if (sharedBy.TryGetValue(e, out giver))
@@ -431,9 +431,9 @@ namespace Owieczka
         // ------------------------------------------------- 6. mlode nasladuje rodzica
         void Imitate(List<IPet> all, int now, Func<IPet, bool> busy)
         {
-            foreach (var kv in following.ToList())
+            foreach (var kv in Maluchy(all))
             {
-                IPet kid = kv.Key, par = kv.Value.Key;
+                IPet kid = kv.Key, par = kv.Value;
                 if (!Of(kid).Baby || !kid.Alive || !par.Alive || busy(kid) || !Cd(kid, "nasladuje", now, 2500)) continue;
                 if (Math.Abs(kid.CX - par.CX) > 300 || !SameLevel(kid, par)) continue;
                 string act = par.Sleeping ? "sleep" : Recent(par, "apple", 2500) ? "eat" : Recent(par, "dance", 1500) ? "dance" : null;
@@ -579,7 +579,8 @@ namespace Owieczka
             {
                 bool night = away > 6 * 3600 || (DateTime.Now.Hour >= 6 && DateTime.Now.Hour < 11 && away > 3 * 3600);
                 if (night && morningDone != Today) { MorningStart(all, Environment.TickCount); return; }
-                foreach (var p in all) if (!p.Sleeping && p.Grounded) p.RunTowards(Math.Sign(c.X - p.CX));
+                if (SoulOn) return;                                        // z duszami wita Greet (Beliefs.cs) - jedno powitanie, nie trzy
+                foreach (var p in all) if (!p.Sleeping && p.Grounded && p.Free && !Prowadzony(p)) p.RunTowards(Math.Sign(c.X - p.CX));
                 Later(4000, () =>
                 {
                     int i = 0;
@@ -805,31 +806,6 @@ namespace Owieczka
             }
         }
 
-        bool SleepUnderLights(IPet p, int now)
-        {
-            if (!Lights.Shown || Lights.Strings.Count == 0 || UnderLights(p)) return false;
-            int bestX = 0, bestD = int.MaxValue;
-            foreach (var ls in Lights.Strings)
-            {
-                if (ls.IsDisposed || ls.Samples.Count < 2) continue;
-                foreach (var q in ls.Samples)
-                {
-                    if (q.Y >= p.Feet - 5 || p.Feet - q.Y > 450) continue;
-                    int d = (int)Math.Abs(q.X - p.CX);
-                    if (d < bestD) { bestD = d; bestX = (int)q.X; }
-                }
-            }
-            if (bestD > 1500) return false;
-            int tries; pileTries.TryGetValue(p, out tries);
-            if (tries >= 6) { pileTries.Remove(p); return false; }
-            int nd; nudge.TryGetValue(p, out nd);
-            if (now - nd < 0) return true;
-            nudge[p] = now + 2500;
-            pileTries[p] = tries + 1;
-            p.WalkTowards(Math.Sign(bestX - p.CX));
-            if (tries == 0) { EmoteBubble.Show(p, "moon"); Social.Log("idzie spac pod lampkami: " + Of(p).Name); }
-            return true;
-        }
 
         readonly HashSet<IPet> onCable = new HashSet<IPet>();
         void CableTick(List<IPet> all)
@@ -880,7 +856,7 @@ namespace Owieczka
         void MorningStart(List<IPet> all, int now)
         {
             morningDone = Today;
-            foreach (var p in all) if (p.Sleeping) p.WakeUp();
+            foreach (var p in all) if (p.Sleeping) Obudz(p, "ranek", 0);       // zmeczony w lozku spi dalej
             morningLead = all.OrderByDescending(p => Of(p).Energy).First();
             morningUntil = now + 10000; morningBeatAt = now; morningBeat = 0;
             EmoteBubble.Show(morningLead, "note");
@@ -922,7 +898,7 @@ namespace Owieczka
             {
                 if (!Cd(p, "fajerwerk", now, 1800)) continue;
                 var t = Of(p);
-                if (p.Sleeping) { if (rnd.Next(100) < 50) { p.WakeUp(); EmoteBubble.Show(p, "!"); } continue; }
+                if (p.Sleeping) { if (rnd.Next(100) < 50 && Obudz(p, "fajerwerki", 1)) EmoteBubble.Show(p, "!"); continue; }
                 if (!p.Free) continue;
                 if (t.Brave < 0.35) { if (!p.Play("curl")) p.Startle(rnd.Next(2) == 0 ? -1 : 1); EmoteBubble.Show(p, "!"); Cheer(p, -0.02); }
                 else

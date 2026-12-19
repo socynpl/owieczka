@@ -411,6 +411,8 @@ namespace Owieczka
             lastTick = now;
             foreach (var p in all) Of(p);
             Cleanup(all);
+            SenTick(all, now, busy);
+            var busy0 = busy; busy = q => busy0(q) || spac.ContainsKey(q);      // w drodze do spania nic go nie zaczepia
 
             Needs(all, dt, now, busy);
             LenistwoTick(all, now, busy);
@@ -460,15 +462,13 @@ namespace Owieczka
                 double rate = (0.3 + (1 - t.Energy) * 0.9) / 400 * TiredMul(p);
                 t.Tired = Math.Min(1, t.Tired + dt * rate);
                 t.Happy += (MoodTarget(t) + DayBias(t) - t.Happy) * dt / 300;        // humor powoli wraca do poziomu, na jaki pozwalaja potrzeby (i humor dnia)
-                if (t.Tired >= 1 && p.Free && !busy(p) && !errands.ContainsKey(p) && rnd.Next(100) < 8)      // w drodze do czegos najpierw dochodzi
+                if (!p.Free || busy(p) || errands.ContainsKey(p)) continue;      // w drodze do czegos najpierw dochodzi
+                if (t.Tired >= 1 && rnd.Next(100) < 8)
                 {
-                    if (GoToSleepNearFriend(p, all, now)) continue;
-                    if (GoToFavSpot(p, t, now)) continue;
-                    if (!MiejsceDoSnuWolne(p) && WolneMiejsceDoSnu(p, p.CX) >= 0) { ZasnijJesliWolno(p); continue; }     // najpierw odchodzi od balii czy spiacego
-                    p.Doze();
-                    if (p.Sleeping) { EmoteBubble.Show(p, "zzz"); Social.Log("zmeczony, zasypia: " + t.Name); }
-                    else t.Tired = 0.5;      // zwierzak bez animacji snu - po prostu odpoczal
+                    if (IdzSpac(p, Sen.Zwykly, "zmeczenie")) continue;
+                    if (!p.Sleeping && !szukaSnu.Contains(p) && MiejsceDoSnuWolne(p)) t.Tired = 0.5;      // zwierzak bez animacji snu - po prostu odpoczal
                 }
+                else if (t.Tired > ProgSennosci && Cd(p, "sen-wczesny", now, 30000)) IdzSpac(p, Sen.Wczesny, "senny");     // legowisko w zasiegu: idzie wczesniej
             }
         }
 
@@ -614,11 +614,11 @@ namespace Owieczka
                     if (p.Sleeping)
                     {
                         if (t.Greedy > 0.7 && Math.Abs(dx) < 500 && !a.Noticed.Contains(p))
-                        { p.WakeUp(); EmoteBubble.Show(p, "!"); a.Noticed.Add(p); Social.Log("lakomczuch budzi sie na jablko: " + t.Name); }
+                        { a.Noticed.Add(p); if (Obudz(p, "jablko", 1)) { EmoteBubble.Show(p, "!"); Social.Log("lakomczuch budzi sie na jablko: " + t.Name); } }
                         continue;
                     }
+                    if (busy(p) || errands.ContainsKey(p) || carry.ContainsKey(p)) continue;          // w drodze gdzie indziej nie zjada mijanego jablka
                     if (Math.Abs(dx) <= Math.Max(8, p.BodyWidth / 4)) { winner = p; break; }
-                    if (busy(p) && !a.Noticed.Contains(p)) continue;
                     if (!a.Noticed.Contains(p)) { a.Noticed.Add(p); EmoteBubble.Show(p, "!"); }
                     int nd; nudge.TryGetValue(p, out nd);
                     if (now - nd < 0) continue;
@@ -658,8 +658,7 @@ namespace Owieczka
                 foreach (var p in all)
                     if (p.Free && !busy(p) && !errands.ContainsKey(p) && rnd.Next(1000) < 6)
                     {
-                        ZasnijJesliWolno(p);
-                        if (p.Sleeping) { EmoteBubble.Show(p, "zzz"); zNudow.Add(p); }
+                        IdzSpac(p, Sen.Leniwy, "nuda");
                     }
             }
             else if (userAway && idle < 2)
@@ -671,13 +670,13 @@ namespace Owieczka
                 foreach (var p in all)
                 {
                     // budzi tylko drzemiacych z nudow; zmeczony spioch (np. w lozku) spi dalej
-                    if (p.Sleeping && zNudow.Contains(p) && Of(p).Tired < 0.5) { p.WakeUp(); EmoteBubble.Show(p, "!"); }
+                    if (p.Sleeping && zNudow.Contains(p) && Obudz(p, "powrot czlowieka", 0)) EmoteBubble.Show(p, "!");
                     else if (p.Free && !p.Sleeping) EmoteBubble.Show(p, "heart");
                     if (!p.Sleeping && (best == null || Of(p).Social > Of(best).Social)) best = p;
                 }
                 zNudow.Clear();
                 // najbardziej towarzyski biegnie sie przywitac
-                if (best != null && Of(best).Social > 0.5) { best.RunTowards(Math.Sign(c.X - best.CX)); EmoteBubble.Show(best, "heart"); }
+                if (!SoulOn && best != null && Of(best).Social > 0.5 && best.Free && !Prowadzony(best)) { best.RunTowards(Math.Sign(c.X - best.CX)); EmoteBubble.Show(best, "heart"); }
                 WelcomeBack(all, awayMax);
                 awayMax = 0;
             }
@@ -733,7 +732,9 @@ namespace Owieczka
             foreach (var kv in following.ToList())
             {
                 IPet p = kv.Key, lead = kv.Value.Key;
-                if (now - kv.Value.Value >= 0 || !p.Alive || !lead.Alive || p.Sleeping || lead.Sleeping || p.Dragged) { following.Remove(p); continue; }
+                bool rodzic = Of(p).Baby && Of(p).Parents.Contains(Of(lead).Name);          // maluch za rodzicem: drzemka nie zrywa wiezi
+                if (now - kv.Value.Value >= 0 || !p.Alive || !lead.Alive || (!rodzic && (p.Sleeping || lead.Sleeping || p.Dragged))) { following.Remove(p); continue; }
+                if (p.Sleeping || lead.Sleeping || p.Dragged) continue;
                 if (!p.Free || busy(p) || errands.ContainsKey(p) || !SameLevel(p, lead)) continue;
                 int nd; nudge.TryGetValue(p, out nd);
                 if (now - nd < 0) continue;

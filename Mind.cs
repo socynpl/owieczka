@@ -637,11 +637,7 @@ namespace Owieczka
             if (m.Stress > 0.75 && p.Free && !p.Sleeping && rnd.Next(240) == 0) { p.Startle(-p.Facing); EmoteBubble.Show(p, "sweat"); }
         }
 
-        bool PropWarmNear(IPet p)
-        {
-            foreach (var o in Prop.All) if (!o.IsDisposed && (o.Kind == "ognisko" || o.Kind == "kocyk") && Math.Abs(o.CX - p.CX) < 80) return true;
-            return false;
-        }
+        bool PropWarmNear(IPet p) { return Cieplo(p); }          // ta sama miara co przy zimnie (Props.cs: Ciepla)
 
         public static string BodyWord(double v, string low, string mid, string high) { return v < 0.33 ? low : v < 0.66 ? mid : high; }
     }

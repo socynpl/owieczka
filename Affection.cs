@@ -309,9 +309,9 @@ namespace Owieczka
         // rodzic daje buziaka mlodemu, ktore za nim chodzi
         void ParentKiss(List<IPet> all, int now)
         {
-            foreach (var kv in following.ToList())
+            foreach (var kv in Maluchy(all))
             {
-                IPet kid = kv.Key, par = kv.Value.Key;
+                IPet kid = kv.Key, par = kv.Value;
                 if (!Of(kid).Baby || !kid.Alive || !par.Alive || kid.Sleeping || par.Sleeping || !par.Free) continue;
                 if (Math.Abs(kid.CX - par.CX) > par.BodyWidth || !SameLevel(kid, par) || !Cd(par, "buziak-mlode", now, 90000) || prnd.Next(100) > 30) continue;
                 par.FaceTo(Math.Sign(kid.CX - par.CX)); par.Bop();

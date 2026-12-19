@@ -73,7 +73,6 @@ namespace Owieczka
         readonly Dictionary<IPet, KeyValuePair<string, int>> lastTrick = new Dictionary<IPet, KeyValuePair<string, int>>();
         readonly Dictionary<IPet, int> nextTrick = new Dictionary<IPet, int>();
         readonly Dictionary<IPet, Stash> stashes = new Dictionary<IPet, Stash>();
-        readonly Dictionary<IPet, int> bedUntil = new Dictionary<IPet, int>();
         int needsAt, lullabyAt = Environment.TickCount;
         string favSongSeen = "";
 
@@ -119,10 +118,14 @@ namespace Owieczka
             t.Bored = Math.Max(0, t.Bored - amount);
         }
 
-        void Feed(IPet p, double amount)
+        // kazde jedzenie (miska, jablko, stol, roslina, zapas, smakolyki, karmienie malucha) ma te same skutki:
+        // mniej glodu, troche pragnienia i cos do strawienia (kupka) - niezaleznie od tego, skad pochodzi
+        public void Feed(IPet p, double amount)
         {
             var t = Of(p);
             t.Hunger = Math.Max(0, t.Hunger - amount);
+            Thirsty(p, amount * 0.5);
+            Fed(p, amount * 0.5, 0);
         }
 
         // ------------------------------------------------- co sekunde
@@ -190,7 +193,7 @@ namespace Owieczka
         // ------------------------------------------------- 1. glod
         void HungerActs(IPet p, Traits t, List<IPet> all, int now, Func<IPet, bool> busy)
         {
-            if (t.Hunger < 0.7 || !p.Free || busy(p)) return;
+            if (t.Hunger < ProgGlodu || !p.Free || busy(p)) return;
             var bowl = Find<Bowl>();
             if (bowl != null && bowl.Food > 0 && SameFloor(p, bowl)) { GoTo(p, bowl, now); return; }
             foreach (var o in Prop.All) { var pl = o as Plant; if (pl != null && !pl.IsDisposed && pl.FoodFor(Atlas.Species(p)) && SameFloor(p, pl)) { GoTo(p, pl, now); return; } }      // jablko z wlasnej jablonki
@@ -274,26 +277,27 @@ namespace Owieczka
         // ------------------------------------------------- 3. zimno
         void ColdActs(IPet p, Traits t, List<IPet> all, int now, Func<IPet, bool> busy)
         {
-            if (t.Cold < 0.6 || !p.Free || busy(p)) return;
+            if (t.Cold < ProgZimna || !p.Free || busy(p)) return;
+            var dusza = SoulOf(p); if (dusza != null && dusza.Cur != null && dusza.Cur.Kind == "sposob") return;     // wyuczony sposob na zimno juz prowadzi
             var fire = Find<Fire>(); var rug = Find<Blanket>();
-            if (fire != null && fire.Burning && SameFloor(p, fire))
-            {
-                if (Math.Abs(fire.CX - p.CX) > p.BodyWidth * 2) GoTo(p, fire, now);
-                return;                                                     // siedzi przy ogniu i sie grzeje
-            }
-            if (rug != null && (rug.Sleeper == null || rug.Sleeper == p) && SameFloor(p, rug))
-            {
-                if (Math.Abs(rug.CX - p.CX) > rug.PixW / 3) GoTo(p, rug, now);
-                return;
-            }
+            // kolejnosc jak przy spaniu: domek wygrywa, potem legowisko (lozko, kocyk - wybiera Spanie.cs), potem ognisko
             var hut = Find<Hut>();
             if (hut != null && hut.Done && SameFloor(p, hut))                 // w domku cieplo: idzie tam i zostaje
             {
                 if (!InHut(p)) GoTo(p, hut, now);
                 return;
             }
-            var bunk = BunkFor(p, t.Baby);
-            if (bunk != null && t.Tired > 0.4) { GoTo(p, bunk, now); return; }   // w lozku pod kocykiem tez sie ogrzeje
+            if (t.Tired > 0.4 && IdzSpac(p, Sen.Wczesny, "zimno")) return;     // senny i zmarzniety: pod kocyk albo do lozka
+            if (fire != null && fire.Burning && SameFloor(p, fire))
+            {
+                if (Math.Abs(fire.CX - p.CX) > p.BodyWidth * 2) GoTo(p, fire, now);
+                return;                                                     // siedzi przy ogniu i sie grzeje
+            }
+            if (rug != null && (rug.FreeFor(p) || rug.Sleeper == p) && SameFloor(p, rug))      // kocyk z rezerwacja (nie odbiera go temu, kto tam idzie spac)
+            {
+                if (Math.Abs(rug.CX - p.CX) > rug.PixW / 3) GoTo(p, rug, now);
+                return;
+            }
             // zgasle ognisko rozpalaja chetniej (juz przy lekkim chlodzie); nowe buduja dopiero, gdy jest naprawde zimno
             if (SelfCare[NCold] && (t.Cold > 0.7 || (fire != null && !fire.Burning && t.Cold > 0.35)))
             {
@@ -549,7 +553,7 @@ namespace Owieczka
             EmoteBubble.Show(who, t.Tired > 0.45 ? "zzz" : "moon");
             if (t.Tired > 0.45 && rnd.Next(100) < 55)
             {
-                if (!ZasnijJesliWolno(who)) return;
+                if (!IdzSpac(who, Sen.Zwykly, "kolysanka")) return;
                 Social.Log("kolysanka uspila: " + t.Name);
             }
             else if (!who.Play("sit_front") && !who.Play("wait")) who.Play("look");     // slucha kolysanki na siedzaco
@@ -575,7 +579,6 @@ namespace Owieczka
 
         bool FavSongPlaying(Traits t) { return XmasMusic.Playing && !string.IsNullOrEmpty(t.FavSong) && XmasMusic.Title == t.FavSong; }
 
-        // przed snem zwierzak idzie do swojego ulubionego miejsca (jesli jest na tym samym poziomie i niedaleko)
         // ------------------------------------------------- miejsce do spania na ziemi: nie za balia, ogniskiem czy meblem i nie na innym spiacym
         // (kocyk i domek sa do spania; pamiatka i list leza na ziemi i nie zaslaniaja)
         static bool Przeszkoda(Prop o) { return !(o is Blanket || o is Hut || o is Keepsake || o is Envelope); }
@@ -658,26 +661,6 @@ namespace Owieczka
             tm.Start();
         }
 
-        bool GoToFavSpot(IPet p, Traits t, int now)
-        {
-            if (t.FavSpot < 0) return false;
-            var wa = Screen.FromPoint(new Point(p.CX, Math.Max(0, p.Feet - 1))).WorkingArea;
-            if (Math.Abs(p.Feet - wa.Bottom) > 8) return false;          // tylko z podlogi
-            int target = wa.Left + (int)(wa.Width * (0.06 + 0.88 * t.FavSpot));
-            var bed = Find<Blanket>(); var home = Find<Hut>(); var bunk = BunkFor(p, t.Baby);
-            if (home != null && home.Done && SameFloor(p, home)) target = home.CX;                 // najlepiej spi sie we wlasnym domku
-            else if (bunk != null) target = bunk.BedCX;   // potem wolne lozko (zasypia przy nim i lozko go bierze)
-            else if (bed != null && bed.FreeFor(p) && SameFloor(p, bed)) { target = bed.CX; bed.Reserve(p); }   // wolny kocyk jest lepszy niz gola ziemia (tylko dla jednego)
-            else { int w = WolneMiejsceDoSnu(p, target); if (w >= 0) target = w; }                // ulubione miejsce, ale nie za balia ani na kims
-            int dx = target - p.CX;
-            int near = home != null && home.Done && target == home.CX ? Math.Max(4, Math.Min(40, home.DoorHalf - 6)) : 40;    // do domku wchodzi w drzwi
-            int until;
-            if (!bedUntil.TryGetValue(p, out until)) { if (Math.Abs(dx) < Math.Max(near, 10) + (near < 40 ? 0 : 10)) return false; bedUntil[p] = until = now + 20000; EmoteBubble.Show(p, "zzz"); Social.Log("idzie spac w ulubione miejsce: " + t.Name); }
-            if (Math.Abs(dx) < near || now - until >= 0) { bedUntil.Remove(p); return false; }
-            int nd; nudge.TryGetValue(p, out nd);
-            if (now - nd >= 0) { nudge[p] = now + 1500; p.WalkTowards(Math.Sign(dx)); }
-            return true;
-        }
 
         public static string SpotName(double f) { return f < 0 ? "-" : f < 0.33 ? "lewa strona ekranu" : f < 0.66 ? "środek ekranu" : "prawa strona ekranu"; }
         public static string TrickName(string t) { string n; return !string.IsNullOrEmpty(t) && TrickNames.TryGetValue(t, out n) ? n : null; }

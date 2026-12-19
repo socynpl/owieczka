@@ -371,7 +371,7 @@ namespace Owieczka
         public BlanketCover() { CacheBitmap = true; Text = "kocyk - przykrycie"; }
         protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x20; return cp; } }
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); LedgeMap.ExcludeFromCapture(Handle); }
-        public void Put(Bitmap b, byte a, int x, int y) { if (!Visible) Show(); Draw(b, a, x, y); }
+        public void Put(Bitmap b, byte a, int x, int y) { if (!Visible) { if (PelnyEkran.Ukrywa(new Rectangle(x, y, b.Width, b.Height))) return; Show(); } Draw(b, a, x, y); }
     }
 
     class Blanket : Prop
@@ -1350,7 +1350,7 @@ namespace Owieczka
                 if (bowl.Food <= 0) return;
                 bowl.Food--; if (bowl.Food == 0) bowl.EmptyAt = now;
                 bowl.Knock(); bowl.Redraw();
-                Jedzenie.Crumbs(p); Thirsty(p, 0.3);
+                Jedzenie.Crumbs(p);
                 p.Eat(); Feed(p, 0.6); Cheer(p, 0.05); Dzwieki.Play("chrupanie", 600);
                 EmoteBubble.Show(p, "heart");
                 Social.Log("je z miski: " + t.Name + " (zostalo porcji: " + bowl.Food + ")");
@@ -1370,7 +1370,7 @@ namespace Owieczka
             }
             else if (o is Blanket)
             {
-                if (t.Tired > 0.25 || t.Cold > 0.4) { p.Doze(); EmoteBubble.Show(p, "zzz"); }
+                if (t.Tired > 0.25 || t.Cold > 0.4) ZasnijTutaj(p, "kocyk");
                 else { if (!p.Play("wait")) p.Play("look"); EmoteBubble.Show(p, "heart"); }
                 Social.Log("grzeje sie na kocyku: " + t.Name);
             }
@@ -1414,22 +1414,27 @@ namespace Owieczka
         bool PropWarm(IPet p, Traits t, double dt)
         {
             bool warm = false;
-            if (InHut(p)) { t.Cold = Math.Max(0, t.Cold - dt / 12.0); warm = true; }
-            foreach (var o in Prop.All)
+            foreach (double s in Ciepla(p)) { t.Cold = Math.Max(0, t.Cold - dt / s); warm = true; }
+            return warm;
+        }
+
+        // jedna miara ciepla dla calej gry (zimno, stres, lenienie): zrodla, przy ktorych zwierzak stoi lub spi;
+        // liczba = ile sekund grzania na cale zimno (mniej = cieplej). Zgasle ognisko nie grzeje.
+        IEnumerable<double> Ciepla(IPet p)
+        {
+            if (InHut(p)) yield return 12.0;
+            foreach (var o in Prop.All.ToList())
             {
                 if (o.IsDisposed || Math.Abs(p.Feet - o.Bottom) > 10) continue;
                 int d = Math.Abs(o.CX - p.CX);
-                var fire = o as Fire;
-                if (fire != null && fire.Burning && d < p.BodyWidth * 2 + 20 * ScaleK) { t.Cold = Math.Max(0, t.Cold - dt / 12.0); warm = true; }
-                else if (o is Blanket && (((Blanket)o).Sleeper == p || d < o.PixW / 2 + p.BodyWidth / 3))
-                {
-                    // pod kocykiem jest najcieplej
-                    t.Cold = Math.Max(0, t.Cold - dt / (((Blanket)o).Sleeper == p ? 12.0 : 40.0)); warm = true;
-                }
-                else if (o is Bunk && ((Bunk)o).Holds(p)) { t.Cold = Math.Max(0, t.Cold - dt / 12.0); warm = true; }   // w lozku pod kocykiem tez cieplo
+                var fire = o as Fire; var rug = o as Blanket; var bunk = o as Bunk;
+                if (fire != null && fire.Burning && d < p.BodyWidth * 2 + 20 * ScaleK) yield return 12.0;
+                else if (rug != null && (rug.Sleeper == p || d < o.PixW / 2 + p.BodyWidth / 3)) yield return rug.Sleeper == p ? 12.0 : 40.0;   // pod kocykiem najcieplej
+                else if (bunk != null && bunk.Holds(p)) yield return 12.0;                                                                       // w lozku pod kocykiem tez cieplo
             }
-            return warm;
         }
+        public bool Cieplo(IPet p) { return Ciepla(p).Any(); }
+        bool PrzyOgniu(IPet p) { var f = Find<Fire>(); return f != null && f.Burning && Math.Abs(p.Feet - f.Bottom) <= 10 && Math.Abs(f.CX - p.CX) < p.BodyWidth * 2 + 20 * ScaleK; }
 
         void RestoreProps()
         {

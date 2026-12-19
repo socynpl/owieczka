@@ -36,6 +36,10 @@ namespace Owieczka
 
         public static void Set(bool on) { On = on; if (!on && Active) Leave(); }
 
+        // okienka, ktore same sie pokazuja ("if (!Visible) Show()"), pytaja tu przed pokazaniem: przy pelnym ekranie na tym monitorze
+        // nie wolno im wrocic (ShowWindow(SW_HIDE) z HideAll ustawia im Visible = false, wiec bez tego pokazywalyby sie co klatke)
+        public static bool Ukrywa(Rectangle r) { return Active && screen.IntersectsWith(r); }
+
         static bool FullNow(out Rectangle scr)
         {
             scr = Rectangle.Empty;
